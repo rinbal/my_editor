@@ -64,8 +64,8 @@ def paint_code_boxes(view, painter: QPainter, color: QColor) -> None:
         rect = layout.blockBoundingRect(block)
         if rect.top() - dy > height:
             break
-        if not rich_text.is_code_block(block):
-            block = block.next()
+        if not rich_text.is_code_block(block) or not block.isVisible():
+            block = block.next()            # (a paragraph not shown has no box)
             continue
         first, last = rich_text.code_run(block)
         # A block's rect runs from its first line to its last, its top
@@ -94,7 +94,7 @@ def paint_quote_bars(view, painter: QPainter, color: QColor) -> None:
         if rect.top() - dy > height:
             break
         depth = rich_text.quote_depth(block)
-        if depth:
+        if depth and block.isVisible():
             fmt = block.blockFormat()
             previous = block.previous()
             above = rich_text.quote_depth(previous) if previous.isValid() else 0

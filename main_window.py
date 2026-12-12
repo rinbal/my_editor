@@ -4697,6 +4697,7 @@ class MainWindow(QMainWindow):
         self._attach_highlighter(ed, path)
 
         container, notice = self._editor_container(ed)
+        self._show_as_it_reads(ed)
 
         idx = self.tabs.addTab(container, os.path.basename(path))
         self.tabs.setCurrentIndex(idx)
@@ -6196,6 +6197,12 @@ class MainWindow(QMainWindow):
         caret, scrolled = ed.textCursor().position(), ed.verticalScrollBar().value()
         self._set_editor_content(ed, path, content)
         self._attach_highlighter(ed, path)
+        if getattr(ed, "_own_view", None) and not getattr(ed, "_markdown_source", False):
+            # No longer a file opened as its text: its tab shows what the
+            # window shows (_show_as_it_reads).
+            ed._own_view = None
+            if ed is self.current_editor():
+                self._apply_view(ed)
         ed._recovered_title = ""
         ed._changed_on_disk = False
 
@@ -8579,6 +8586,7 @@ class MainWindow(QMainWindow):
         vbox.addWidget(splitter, 1)
         ed._view_splitter = splitter
         ed._view_side = WRITE           # the side used last, for a narrow Split
+        ed._own_view = None             # the tab's own view (_show_as_it_reads)
         ed._preview_pane = None
         ed._split_fits = None
         return container, notice
@@ -8591,14 +8599,35 @@ class MainWindow(QMainWindow):
         return (ed is not None and getattr(ed, "_view_splitter", None) is not None
                 and (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)))
 
+    def _view_choice(self, ed) -> str:
+        """The view chosen for a tab: its own while it has one
+        (_show_as_it_reads), else the window's."""
+        return getattr(ed, "_own_view", None) or self.view_mode
+
+    def _show_as_it_reads(self, ed) -> None:
+        """A Markdown file opened as its text holds what the editor cannot
+        show as it looks (HTML, mostly), and is first of all something to
+        read: its tab shows it as it reads beside its text, and the reading
+        side where there is room for one only (_shown_view). That is the
+        tab's own view until one is chosen (_choose_view). Only while the
+        window shows the text alone, and while nothing is to be published:
+        then the preview is what an article's readers get, its HTML as
+        text."""
+        if (getattr(ed, "_markdown_source", False) and self.view_mode == WRITE
+                and not self.nostr_state.active):
+            ed._own_view = SPLIT
+
     def _shown_view(self, ed) -> str:
         """What the tab shows: WRITE, PREVIEW or SPLIT. Split needs room for
         two readable columns; narrower, the side used last shows (Q-N)."""
         if not self._previewable(ed):
             return WRITE
-        if self.view_mode == SPLIT and not self._split_fits(ed):
+        choice = self._view_choice(ed)
+        if choice == SPLIT and not self._split_fits(ed):
+            if ed._own_view:
+                return PREVIEW              # shown to be read (_show_as_it_reads)
             return ed._view_side if ed._view_side in (WRITE, PREVIEW) else WRITE
-        return self.view_mode
+        return choice
 
     @staticmethod
     def _split_fits(ed) -> bool:
@@ -8664,6 +8693,8 @@ class MainWindow(QMainWindow):
         while Split is the choice, Write and Preview flip the side shown,
         and Split comes back when there is room."""
         ed = self.current_editor()
+        if ed is not None:
+            ed._own_view = None             # a view chosen is the window's
         if (mode == SPLIT and ed is not None and getattr(ed, "_view_splitter", None) is not None
                 and not self._split_fits(ed)):
             self._fold_for_split(ed)
@@ -8744,7 +8775,7 @@ class MainWindow(QMainWindow):
     def _width_settled(self, ed) -> None:
         if not (shiboken6.isValid(ed) and ed is self.current_editor()):
             return
-        if self.view_mode != SPLIT:
+        if self._view_choice(ed) != SPLIT:
             self._sync_view_switch(ed, self._shown_view(ed))
         elif ed._split_fits is not None and ed._split_fits != self._split_fits(ed):
             self._apply_view(ed)
