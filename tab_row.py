@@ -628,6 +628,7 @@ class DocumentTabBar(QTabBar):
             return
         self._arranging = True
         try:
+            self._watch()               # (a widget may be put beside the row at any time)
             count = self.count()
             fits, room = self.fitting(count) if count else (0, 0)
             current = max(0, self.currentIndex())
@@ -713,6 +714,16 @@ class DocumentTabBar(QTabBar):
             else:
                 QTimer.singleShot(0, self, self._arrange_if_changed)
         return super().eventFilter(watched, event)
+
+    def moveEvent(self, event) -> None:
+        # The tab widget gave the row another place: something beside it
+        # came, went or changed its width.
+        super().moveEvent(event)
+        QTimer.singleShot(0, self, self._arrange_if_changed)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        QTimer.singleShot(0, self, self._arrange_if_changed)
 
     def _arrange_if_changed(self) -> None:
         if not self.count():

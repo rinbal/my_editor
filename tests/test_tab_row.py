@@ -141,6 +141,34 @@ def test_the_document_in_front_is_always_in_the_row_which_moves_no_further_than_
     assert bar.in_row()[0] == 0 and not bar.isTabVisible(13)
 
 
+def test_the_row_gives_room_to_a_widget_put_at_its_start_later():
+    """As the layout control is, with the toolbar hidden and nothing
+    beside the document: the row starts after it and is no wider than
+    what is left, also when that widget changes its size."""
+    tabs, bar = row([f"Note {number}.md" for number in range(1, 15)])
+
+    def settled():
+        for _turn in range(4):
+            QApplication.processEvents()
+        return sum(widths(bar))
+    before = settled()
+    start, control = QWidget(), QWidget()       # a holder with something in it, as in the window
+    layout = QHBoxLayout(start)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(control)
+    control.setFixedSize(120, 20)
+    tabs.setCornerWidget(start, Qt.Corner.TopLeftCorner)
+    start.show()
+    assert settled() == before - 120 and bar.geometry().left() >= 120
+    assert min(widths(bar)) >= tab_row.MIN_TAB
+    assert bar.geometry().right() < tabs.cornerWidget(Qt.Corner.TopRightCorner).geometry().left()
+    control.setFixedSize(60, 20)
+    assert settled() == before - 60
+    tabs.setCornerWidget(None, Qt.Corner.TopLeftCorner)
+    start.hide()
+    assert settled() == before
+
+
 def test_a_waiting_document_has_no_close_button_in_the_row():
     tabs, bar = row([f"Note {number}.md" for number in range(1, 15)])
     first, fits = bar.in_row()
