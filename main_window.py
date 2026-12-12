@@ -34,7 +34,7 @@ from PySide6.QtGui import (
 from PySide6.QtPrintSupport import QPrintDialog, QPrintPreviewDialog
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QMainWindow, QFileDialog, QInputDialog, QLineEdit, QMenu,
-    QWidget, QVBoxLayout, QPlainTextEdit, QTextEdit, QTabWidget, QToolButton, QHBoxLayout, QPushButton, QTabBar, QLabel, QDialog, QSplitter,
+    QWidget, QVBoxLayout, QPlainTextEdit, QTextEdit, QTabWidget, QToolButton, QHBoxLayout, QLabel, QDialog, QSplitter,
     QProgressDialog, QToolTip
 )
 
@@ -76,6 +76,7 @@ from commands import (
 )
 import front_matter
 import tab_details
+import tab_row
 import multilingual_authoring
 import media_badge
 import media_files
@@ -549,10 +550,12 @@ class MainWindow(QMainWindow):
         self.setAcceptDrops(True)
 
         self.tabs = QTabWidget()
+        # The row of open documents (tab_row): equal tabs that share the
+        # row, and one list of all that is open at its end.
         self.tabs.setTabBar(ContextTabBar(self))
         self.tabs.setTabsClosable(False)
-        self.tabs.tabBar().setExpanding(False)
-        self.tabs.setMovable(True)
+        # (The row moves its tabs along itself: tab_row.)
+        self.tabs.tabBar().close_requested.connect(self.close_tab)
         self.tabs.tabBar().setContextMenuPolicy(Qt.CustomContextMenu)
         self.tabs.tabBar().customContextMenuRequested.connect(self._on_tab_context_menu)
 
@@ -579,6 +582,8 @@ class MainWindow(QMainWindow):
         corner_row.setSpacing(6)
         corner_row.addWidget(self.submission_pill)
         corner_row.addWidget(self.update_button)
+        # The list of all open documents, right after the last tab.
+        corner_row.insertWidget(0, self.tabs.tabBar().list_button)
         corner_row.addWidget(self.plus_btn)
         corner_row.addWidget(self.profile_chip)
         self.tabs.setCornerWidget(corner, Qt.TopRightCorner)
@@ -1120,13 +1125,19 @@ class MainWindow(QMainWindow):
                the toolbar band to the bottom (Apple's thin divider). The
                panels beside it draw no edge of their own. */
             QSplitter#central_splitter::handle {{ background: {border}; }}
+            /* The row of open documents draws itself (tab_row); the line
+               under it is the pane's, one pixel under the row, so the tab in
+               front stands on the page without a line between them. */
             QTabWidget::pane {{
                 border-top: 1px solid {border};
                 background: {bg};
+                position: absolute;
+                top: -1px;
             }}
             QTabBar {{
                 background: {menu_bg};
             }}
+            /* The other tab rows in the window (a spreadsheet's sheets). */
             QTabBar::tab {{
                 background: {menu_bg};
                 color: {menu_fg};
@@ -1148,11 +1159,6 @@ class MainWindow(QMainWindow):
                 border: 1px solid {border};
             }}
             QTabBar QToolButton:hover {{ background: {bg}; }}
-            QPushButton#TabClose {{
-                color: {muted}; background: transparent; border: none;
-                border-radius: 4px; font-size: 18px; padding: 0px;
-            }}
-            QPushButton#TabClose:hover {{ color: {fg}; background: {border}; }}
             QStatusBar {{
                 background: {menu_bg};
                 color: {menu_fg};
@@ -1680,6 +1686,13 @@ class MainWindow(QMainWindow):
         if index < 0:
             return
         self.tabs.setTabText(index, self._compose_tab_title(ed))
+        # What the row cannot tell from the text alone (a title may end in
+        # "*" or ".js"): changes not saved, and whether the name is a file's.
+        says = getattr(self.tabs.tabBar(), "set_facts", None)
+        if says is not None:
+            says(index, unsaved=ed.document().isModified() and not is_pristine_welcome(ed),
+                 file=bool(getattr(ed, "_file_path", None))
+                 and not getattr(ed, "_recovered_title", ""))
         # Where the file is, for whoever wonders: on the tab, where it does
         # not take room from the text.
         self.tabs.setTabToolTip(index, getattr(ed, "_file_path", None) or "")
@@ -3053,6 +3066,16 @@ class MainWindow(QMainWindow):
         add(Command("nav.last_tab", _("Go to Last Tab"), NAVIGATION,
                     platform_keys("Ctrl+9", "Alt+9")),
             triggered=lambda: self._show_tab(self.tabs.count() - 1))
+        # The list at the end of the tab row, by key: Control-Command-A on a
+        # Mac, beside the sidebar's keys; elsewhere Alt+0, beside Alt+1 to 9
+        # for the tabs themselves. (Shift-Command-Backslash, the Mac's own
+        # for all tabs, cannot be typed on a German keyboard.)
+        self.act_all_tabs = add(
+            Command("nav.all_tabs", _("Show All Tabs"), NAVIGATION,
+                    platform_keys("Meta+Ctrl+A", "Alt+0"),
+                    listed_as=_("Show all open documents"),
+                    keywords=(_("tabs"), _("documents"), _("search"))),
+            triggered=lambda: self.tabs.tabBar().show_list())
         add(Command("nav.next_pane", _("Next Pane"), NAVIGATION, "F6",
                     listed_as=_("Move to the next pane"), keywords=(_("focus"), _("panel"))),
             triggered=lambda: self._move_to_pane(+1))
@@ -3264,6 +3287,8 @@ class MainWindow(QMainWindow):
         # The panes first, as Apple's View menus have them.
         m_view.addAction(self.act_window_sidebar)
         m_view.addAction(self.act_file_list)
+        # Where Finder and Safari have theirs.
+        m_view.addAction(self.act_all_tabs)
         m_view.addSeparator()
         m_view.addAction(self.act_view_write)
         m_view.addAction(self.act_view_preview)
@@ -4090,15 +4115,31 @@ class MainWindow(QMainWindow):
 
     def _attach_close_button(self, idx: int, container: QWidget):
         # Closing a tab is not destructive (unsaved changes are asked
-        # about), so the button is the tab's own quiet color, not red; the
-        # window's stylesheet (TabClose) gives it its colors per theme.
-        close_btn = QPushButton("×")
-        close_btn.setObjectName("TabClose")
-        close_btn.setFixedSize(24, 24)
-        close_btn.setToolTip(_("Close Tab"))
-        close_btn.setAccessibleName(_("Close Tab"))
-        close_btn.clicked.connect(lambda: self.close_tab(self.tabs.indexOf(container)))
-        self.tabs.tabBar().setTabButton(idx, QTabBar.RightSide, close_btn)
+        # about), so the button is the tab's own quiet color, not red. It
+        # shows on the tab in front and under the pointer, at the side the
+        # system's own tabs have it (tab_row).
+        close_btn = tab_row.TabCloseButton()
+        close_btn.clicked.connect(lambda: self._close_clicked(container))
+        self.tabs.tabBar().setTabButton(idx, tab_row.close_side(), close_btn)
+
+    def _close_clicked(self, container: QWidget) -> None:
+        """A tab's close button, clicked: its tab closes; with Option
+        (Alt) held, every other tab, as in a Mac's own windows."""
+        if QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier:
+            self._close_other_tabs(container)
+        else:
+            self.close_tab(self.tabs.indexOf(container))
+
+    def _close_other_tabs(self, kept: QWidget) -> None:
+        """Close every tab but ``kept``, from the last one on; it stops at
+        a document whose changes the person decides to go back to."""
+        for index in range(self.tabs.count() - 1, -1, -1):
+            widget = self.tabs.widget(index)
+            if widget is kept:
+                continue
+            self.close_tab(index)
+            if self.tabs.indexOf(widget) >= 0:
+                return                      # not closed: asked, and kept open
 
     def close_tab(self, index: int):
         w = self.tabs.widget(index)

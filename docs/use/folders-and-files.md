@@ -58,6 +58,16 @@ The bar above a viewer offers only what makes sense for the file:
 
 The file list's right-click menu has the same commands. When an office file is open in another app, the viewer says so and shows the last saved version.
 
+
+## Open documents
+
+Every open file has a tab in the row above it. The tabs share the row: each is as wide as the others, and they get narrower as you open more, down to a name you can still read. A note shows its name without `.md`.
+
+- **Close** a tab with the × on it, which shows on the tab in front and under the pointer. Hold **Option** (**Alt**) while you click it to close all the other tabs. A dot in its place says the document has changes that are not saved.
+- **Many documents.** The ones that no longer fit wait in a list. The button at the end of the row says how many, and opens the list: the document in front first, then the others by when you last used them. Type to find one by its name, and press **Return** to bring it forward. **View > Show All Tabs** (**⌃⌘A** / **Alt+0**) opens the same list.
+- **Keys.** Besides [the keys for tabs](shortcuts.md), the arrow keys, **Home**, **End** and **Delete** work while the row has the focus.
+- **Drag** a tab to another place in the row.
+
 ## Room for the text
 
 The sidebar, the file list and the other panels open beside the text, never over it: the window grows to make room, so the text keeps its place and its width. Closing a panel gives the room back. When the screen is full, the text gives way, but never below a readable line; if even that does not fit, the file list folds away first.
