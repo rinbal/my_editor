@@ -1,34 +1,51 @@
 # Folders and files
 
-MyEditor shows your folders the way the Finder and Apple Notes do: the sidebar on the left, the files of the folder you choose beside it, and the file you open on the right. The disk is the truth. There is no database and no hidden copy: what you move, rename or delete here happens to the real file, and what you change in the Finder or Explorer shows here at once.
+MyEditor shows the folders of your computer the way the Finder and Explorer do: the sidebar on the left, the files of the folder you choose beside it, and the file you open on the right. The disk is the truth. There is no library of MyEditor's own, no database and no hidden copy: what you move, rename or delete here happens to the real file, and what you change in the Finder or Explorer shows here at once.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/folders-dark.png">
   <img src="../images/folders-light.png" alt="The sidebar with a trip folder, its notes, PDF and spreadsheet in the file list, and the selected note open on the right" width="720">
 </picture>
 
+## Folders, files, or only the document
+
+The control with three small pictures at the top left of the window chooses what stands beside your document. Each picture shows the window it gives:
+
+- **Folders, Files and Document**: the sidebar, the file list and the document.
+- **Files and Document**: the file list and the document. The folder's name above the list is then a menu, so you can still go to another folder.
+- **Document Only**: nothing beside the document.
+
+The control is always the first thing at the top left, whichever column that is. (With the toolbar hidden by **View > Show Toolbar** and nothing beside the document, that is the start of the tab row.) **View > Show Sidebar** (**⌃⌘S** on a Mac) and **View > Show File List** (**⌃⌘L**) step between the same three: showing the sidebar shows the list with it, and hiding the list hides the sidebar too.
+
 ## The sidebar
 
-Choose **File > Add Folder to Sidebar…** (**⌃⌘T** on a Mac), or **Add Folder…** in the sidebar, to add a folder: your notes, a project, a shared drive. Add as many as you like. The sidebar has two parts:
+Choose **File > Add Folder to Sidebar…** (**⌃⌘T** on a Mac), or **Add Folder…** in the sidebar, to add a folder of your computer: your notes, a project, a shared drive. Add as many as you like. The sidebar has two parts:
 
-- **Library** gathers files from every folder you added: **Recents** (changed most lately), **Notes**, **Media** (pictures, films and sound) and **Documents** (PDFs, spreadsheets and everything else).
-- **Folders** lists each folder you added, with its subfolders under it.
+- **Recents** (the files changed most lately) and **All Files** gather files from every folder you added.
+- **On My Mac** (**This PC** on Windows, **On This Computer** on Linux) lists each folder you added, with its subfolders under it. They are the same folders you see in the Finder or Explorer.
 
 Right-click a folder for **New Note**, **New Folder**, **Add Files…**, **Show in Finder** (**Show in Explorer**, **Show in File Manager**), **Copy Path**, **Rename…** and **Move to Trash**. **Remove from Sidebar** only forgets a folder here; nothing on the disk changes.
 
-**View > Hide Sidebar** (**⌃⌘S** on a Mac) hides it when you only want to write.
-
 ## The file list
 
-The list beside the sidebar shows the files of what you chose there, newest first, grouped by day (**Today**, **Yesterday**, **Previous 7 Days** and so on). A note shows its first line, a picture its size in pixels, any other file its size on the disk.
+The list beside the sidebar shows the files of what you chose there, newest first, grouped by day (**Today**, **Yesterday**, **Previous 7 Days** and so on). Each row says a little about its file:
 
-- **List or gallery**: the two buttons at the top switch between a list and a gallery of small pictures.
-- **All, Notes, Media, Files**: the switch under the search field shows one kind only.
-- **Search**: finds files by name, and notes by their first line.
-- **Quick Look**: select a file and press **Space** to see it in a panel over the window. The arrow keys move through the list and the panel follows. **Space** or **Escape** closes it.
-- **New Note** (the **+** button) makes a note in the folder shown.
+- a **note** shows its first line, how many words it has and how many pictures;
+- a **picture** shows its size in pixels and on the disk, any other file its size on the disk;
+- **Open** marks a file that is open in a tab.
 
-**View > Show File List** (**⌃⌘L** on a Mac) hides and shows the list.
+Above the list:
+
+- **View** (the button with the lines): **as List** or **as Gallery**, and **Sort by Date Modified** or **Sort by Name**.
+- **New Note** (the pencil) makes a note in the folder shown.
+- **Search** finds files by name, and notes by their first line.
+- **All, Notes, Media, Documents**: the switch under the search field shows one kind only.
+
+Select a file and press **Space** for **Quick Look**: a panel over the window. The arrow keys move through the list and the panel follows. **Space** or **Escape** closes it.
+
+### Info
+
+**Info** under the list says where the selected file really is and what it holds: **Where** (the folders that lead to it, from your home folder, under the names the Finder shows), when it was **Modified** and **Created**, and for a note its **Length**, what it **Contains** (pictures and links) and its **Tags**. Click a folder in **Where** to go there, or **Show in Finder** (**Show in Explorer**, **Show in File Manager**) to see the file in its place on the disk. Click **Info** to fold it away.
 
 ## Move, rename and delete
 
@@ -70,6 +87,6 @@ Every open file has a tab in the row above it. The tabs share the row: each is a
 
 ## Room for the text
 
-The sidebar, the file list and the other panels open beside the text, never over it: the window grows to make room, so the text keeps its place and its width. Closing a panel gives the room back. When the screen is full, the text gives way, but never below a readable line; if even that does not fit, the file list folds away first.
+The sidebar, the file list and the other panels open beside the text, never over it: the window grows to make room, so the text keeps its place and its width. Closing a panel gives the room back. When the screen is full, the text gives way, but never below a readable line; if even that does not fit, the sidebar folds away first, and choosing a folder in it brings the file list back in its place.
 
 Drag the thin line between a panel and the text to make the panel wider or narrower. MyEditor remembers each width.

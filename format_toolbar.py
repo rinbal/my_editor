@@ -388,15 +388,33 @@ class FormatToolbar(QToolBar):
         holder.layout().addWidget(widget)
         return holder
 
+    def band_part(self, name: str) -> QWidget:
+        """A piece of the toolbar's band outside the toolbar itself, drawn
+        as the band is (its ground, the line under it): the leading end
+        that holds the window's layout control, and the stretch that
+        stands in for the toolbar on a tab with nothing to format, so the
+        band and the tab row under it stay where they are from tab to tab."""
+        parts = self.__dict__.setdefault("_band_parts", {})
+        part = parts.get(name)
+        if part is None:
+            part = QWidget()
+            part.setObjectName(name)
+            part.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+            parts[name] = part
+            self._style_trailing()
+        return part
+
     def _style_trailing(self) -> None:
-        holder = getattr(self, "_trailing", None)
-        if holder is None:
-            return
         background, border = ((DARK_MENU_BG, DARK_BORDER) if self._dark
                               else (LIGHT_MENU_BG, LIGHT_BORDER))
-        holder.setStyleSheet(f"#FormatBarTrailing {{ background: {background};"
-                             f" border: none; border-bottom: 1px solid {border}; }}"
-                             + button_rules("#FormatBarTrailing", self._dark))
+        parts = dict(self.__dict__.get("_band_parts") or {})
+        holder = getattr(self, "_trailing", None)
+        if holder is not None:
+            parts["FormatBarTrailing"] = holder
+        for name, part in parts.items():
+            part.setStyleSheet(f"#{name} {{ background: {background};"
+                               f" border: none; border-bottom: 1px solid {border}; }}"
+                               + button_rules(f"#{name}", self._dark))
 
     # -- what the window tells it ------------------------------------------------
 

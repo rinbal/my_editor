@@ -188,6 +188,39 @@ def reveal(path: str) -> bool:
     return open_with_default(os.path.dirname(os.path.abspath(path)))
 
 
+def computer_label() -> str:
+    """This computer, in the words its own system uses for what is kept
+    on it: Notes on a Mac lists such notes under "On My Mac", Explorer
+    calls it "This PC", GNOME's Files "On This Computer"."""
+    platform = _platform()
+    if platform == MAC:
+        return _("On My Mac")
+    if platform == WINDOWS:
+        return _("This PC")
+    return _("On This Computer")
+
+
+@functools.lru_cache(maxsize=256)
+def _mac_shown_path(path: str) -> Optional[Tuple[str, ...]]:
+    _workspace, _url, file_manager = _mac_appkit()
+    shown = file_manager.defaultManager.componentsToDisplayForPath_(path)
+    return tuple(str(name) for name in shown) if shown is not None else None
+
+
+@_never_raises(None)
+def shown_path(path: str) -> Optional[Tuple[str, ...]]:
+    """The names the system's file manager shows for the folders that
+    lead to ``path``, outermost first, where it has names of its own for
+    them: on a Mac the Finder's path bar ("Dokumente" for Documents in
+    German, "iCloud Drive" for its folder in the Library, a disk by its
+    name and not as "Volumes"). None where the folders show under the
+    names they have on the disk (Windows, Linux), or when the system
+    cannot say."""
+    if _platform() != MAC:
+        return None
+    return _mac_shown_path(os.path.abspath(path))
+
+
 def reveal_label() -> str:
     """The words for ``reveal`` on this system."""
     platform = _platform()

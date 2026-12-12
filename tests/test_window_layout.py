@@ -206,7 +206,7 @@ class _Window:
             widget.setMinimumWidth(150)
             widget.setMaximumWidth(400)
             self.made[name] = widget
-            self.panels.register(name, widget, side=side, collapse_rank=0 if name == "file_list"
+            self.panels.register(name, widget, side=side, collapse_rank=0 if name == "sidebar"
                                  else 1, default_width=200)
         self.top.setGeometry(500, 100, 1000, 600)
         self.top.show()

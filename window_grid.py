@@ -25,9 +25,9 @@ otherwise stretch over the find bar.
 
 from __future__ import annotations
 
-from typing import Callable, Iterable, Optional, Tuple
+from typing import Callable, Iterable, Optional, Sequence, Tuple
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QTimer
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer
 from PySide6.QtWidgets import QStackedWidget, QTabWidget, QWidget
 
 # What a panel is told: (toolbar height, search band height).
@@ -53,6 +53,33 @@ def band_heights(side: QWidget, toolbar: QWidget, tabs: QTabWidget) -> Tuple[int
     # row before the content; band 2 ends on it with its own line.
     content_top = content.mapTo(side, QPoint(0, 0)).y()
     return toolbar_height, max(0, content_top - toolbar_height)
+
+
+def tab_run(pane: QWidget, stops: Sequence[QWidget]) -> None:
+    """Tab goes through ``stops``, a side panel's controls, in the order
+    given and in one run, entered from the stop before the panel. A
+    control moved into a panel (the window's layout control) joins the
+    focus chain at its end; this puts it where it stands on screen. The
+    last of ``stops`` is one that has always been the panel's: the stop
+    before the panel is looked for from there."""
+    stops = [stop for stop in stops if stop.focusPolicy() != Qt.FocusPolicy.NoFocus]
+    if not stops:
+        return
+    mine = set(map(id, stops))
+    before = stops[-1].previousInFocusChain()
+    for _step in range(5000):
+        if before is None or before is stops[-1]:
+            before = None                   # nothing but the panel (it stands alone)
+            break
+        if (id(before) not in mine and before is not pane and not pane.isAncestorOf(before)
+                and before.focusPolicy() != Qt.FocusPolicy.NoFocus):
+            break
+        before = before.previousInFocusChain()
+    else:
+        before = None
+    chain = ([before] if before is not None else []) + stops
+    for first, second in zip(chain, chain[1:]):
+        QWidget.setTabOrder(first, second)
 
 
 class BandAligner(QObject):

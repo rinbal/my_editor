@@ -291,6 +291,50 @@ def plus(color: QColor) -> QIcon:
     return _icon(draw, color)
 
 
+def compose(color: QColor) -> QIcon:
+    """A pencil on a sheet: New Note, as Notes and Mail draw a new one."""
+    def draw(painter: QPainter, ink: QColor) -> None:
+        painter.setPen(_pen(ink, 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        sheet = QPainterPath()
+        sheet.moveTo(QPointF(8.5, 3.5))
+        sheet.lineTo(QPointF(5, 3.5))
+        sheet.quadTo(QPointF(3.2, 3.5), QPointF(3.2, 5.3))
+        sheet.lineTo(QPointF(3.2, 13))
+        sheet.quadTo(QPointF(3.2, 14.8), QPointF(5, 14.8))
+        sheet.lineTo(QPointF(12.7, 14.8))
+        sheet.quadTo(QPointF(14.5, 14.8), QPointF(14.5, 13))
+        sheet.lineTo(QPointF(14.5, 9.5))
+        painter.drawPath(sheet)
+        pencil = QPainterPath()
+        pencil.moveTo(QPointF(7.6, 10.4))
+        pencil.lineTo(QPointF(8.1, 8.1))
+        pencil.lineTo(QPointF(13.6, 2.6))
+        pencil.lineTo(QPointF(15.4, 4.4))
+        pencil.lineTo(QPointF(9.9, 9.9))
+        pencil.closeSubpath()
+        painter.setPen(_pen(ink, 1.3))
+        painter.drawPath(pencil)
+    return _icon(draw, color)
+
+
+def view_options(color: QColor) -> QIcon:
+    """Lines of a list with a small chevron: how the files are shown
+    (as a list or a gallery, and in which order)."""
+    def draw(painter: QPainter, ink: QColor) -> None:
+        painter.setPen(_pen(ink, 1.6))
+        for y in (5.0, 9.0, 13.0):
+            painter.drawLine(QPointF(2.5, y), QPointF(10, y))
+        painter.setPen(_pen(ink, 1.4))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        chevron = QPainterPath()
+        chevron.moveTo(QPointF(12.2, 7.8))
+        chevron.lineTo(QPointF(14.2, 10))
+        chevron.lineTo(QPointF(16.2, 7.8))
+        painter.drawPath(chevron)
+    return _icon(draw, color)
+
+
 def more(color: QColor) -> QIcon:
     """Two chevrons to the right: a toolbar's buttons that have no room."""
     def draw(painter: QPainter, ink: QColor) -> None:
@@ -624,7 +668,64 @@ def _draw_info(painter: QPainter, ink: QColor) -> None:
     painter.drawEllipse(QPointF(9, 5.6), 1.1, 1.1)
 
 
-_GLYPHS = {"search": _draw_search, "pages": _draw_pages, "lock": _draw_lock,
+def _draw_window(painter: QPainter, ink: QColor, columns) -> None:
+    """A window with side columns filled in: ``columns`` is
+    ``(left, width, strength)`` for each, in the glyph's own units."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(2, 3.5, 14, 11), 2.4, 2.4)
+    painter.setPen(Qt.PenStyle.NoPen)
+    for left, width, strength in columns:
+        fill = QColor(ink)
+        fill.setAlphaF(fill.alphaF() * strength)
+        painter.setBrush(fill)
+        painter.drawRoundedRect(QRectF(left, 5.2, width, 7.6), 0.9, 0.9)
+
+
+def _draw_layout_folders(painter: QPainter, ink: QColor) -> None:
+    """Folders, files and text: two columns at the left of the window."""
+    _draw_window(painter, ink, ((3.7, 2.6, 1.0), (7.1, 2.6, 0.45)))
+
+
+def _draw_layout_files(painter: QPainter, ink: QColor) -> None:
+    """Files and text: one column at the left of the window."""
+    _draw_window(painter, ink, ((3.7, 3.4, 0.45),))
+
+
+def _draw_layout_text(painter: QPainter, ink: QColor) -> None:
+    """Text only: the window with nothing beside it."""
+    _draw_window(painter, ink, ())
+
+
+def _draw_plus(painter: QPainter, ink: QColor) -> None:
+    painter.setPen(_pen(ink, 1.7))
+    painter.drawLine(QPointF(9, 3.5), QPointF(9, 14.5))
+    painter.drawLine(QPointF(3.5, 9), QPointF(14.5, 9))
+
+
+def _draw_folder_open(painter: QPainter, ink: QColor) -> None:
+    """An arrow leaving a box: show the file where it lies on the disk."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    path = QPainterPath()
+    path.moveTo(QPointF(8, 4.5))
+    path.lineTo(QPointF(4.6, 4.5))
+    path.quadTo(QPointF(3.5, 4.5), QPointF(3.5, 5.6))
+    path.lineTo(QPointF(3.5, 13.4))
+    path.quadTo(QPointF(3.5, 14.5), QPointF(4.6, 14.5))
+    path.lineTo(QPointF(12.4, 14.5))
+    path.quadTo(QPointF(13.5, 14.5), QPointF(13.5, 13.4))
+    path.lineTo(QPointF(13.5, 10))
+    painter.drawPath(path)
+    painter.drawLine(QPointF(8.5, 9.5), QPointF(14.5, 3.5))
+    painter.drawLine(QPointF(10.5, 3.5), QPointF(14.5, 3.5))
+    painter.drawLine(QPointF(14.5, 3.5), QPointF(14.5, 7.5))
+
+
+_GLYPHS = {"layout_folders": _draw_layout_folders, "layout_files": _draw_layout_files,
+           "layout_text": _draw_layout_text, "plus": _draw_plus,
+           "reveal": _draw_folder_open,
+           "search": _draw_search, "pages": _draw_pages, "lock": _draw_lock,
            "video": _draw_video, "audio": _draw_audio, "document": _draw_document,
            "alert": _draw_alert, "article": _draw_article, "note": _draw_note,
            "curation": _draw_curation, "clock": _draw_clock, "text": _draw_text,

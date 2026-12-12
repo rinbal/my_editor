@@ -17,6 +17,7 @@ from PySide6.QtCore import QCoreApplication, QMimeData, QPointF, Qt, QUrl  # noq
 from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
+import default_apps  # noqa: E402
 import library_actions  # noqa: E402
 from library_set import LibrarySet  # noqa: E402
 from library_sidebar import (  # noqa: E402
@@ -107,8 +108,10 @@ def test_the_library_rows_count_every_folder(tmp_path, libraries, sidebar):
     libraries.add_root(str(tmp_path / "b"))
     settle(libraries, sidebar)
     assert sidebar.stack.currentWidget() is sidebar.view
-    assert row_titles(sidebar, HEADER) == ["Library", "Folders"]
-    assert counts(sidebar) == {"recents": 7, "notes": 2, "media": 2, "documents": 3}
+    # The folders are the computer's own, named as its system names it;
+    # which kinds show is the file list's filter, not the sidebar's.
+    assert row_titles(sidebar, HEADER) == [default_apps.computer_label()]
+    assert counts(sidebar) == {"recents": 7, "all": 7}
 
 
 def test_folders_show_two_levels_and_no_more(tmp_path, libraries, sidebar):
@@ -139,12 +142,38 @@ def test_choosing_a_row_says_what_to_show(tmp_path, libraries, sidebar):
     sidebar.rebuild()
     said = []
     sidebar.selection_changed.connect(lambda kind, path: said.append((kind, path)))
-    sidebar.view.setCurrentIndex(sidebar.model_.index(sidebar.model_.row_of(LIBRARY, "notes")))
+    sidebar.view.setCurrentIndex(sidebar.model_.index(sidebar.model_.row_of(LIBRARY, "all")))
     sidebar.view.setCurrentIndex(sidebar.model_.index(
         sidebar.model_.row_of(FOLDER, str(tmp_path / "root" / "Drafts"))))
-    assert said == [("notes", ""), ("folder", str(tmp_path / "root" / "Drafts"))]
-    assert sidebar.select("media", announce=True)
-    assert said[-1] == ("media", "")
+    assert said == [("all", ""), ("folder", str(tmp_path / "root" / "Drafts"))]
+    assert sidebar.select("recents", announce=True)
+    assert said[-1] == ("recents", "")
+    assert not sidebar.select("notes")             # the list's filter, no row here
+
+
+def test_add_folder_stands_after_the_folders_and_asks_for_one(tmp_path, libraries, sidebar):
+    (tmp_path / "root").mkdir()
+    libraries.add_root(str(tmp_path / "root"))
+    sidebar.rebuild()
+    last = rows(sidebar)[-1]
+    assert (last.kind, last.title) == ("action", "Add Folder…") and not last.selectable
+    asked = []
+    sidebar.add_folder_requested.connect(lambda: asked.append(True))
+    rect = sidebar.view.visualRect(sidebar.model_.index(len(rows(sidebar)) - 1))
+    QTest.mouseClick(sidebar.view.viewport(), Qt.MouseButton.LeftButton, pos=rect.center())
+    assert asked == [True]
+    assert sidebar.current() == ("folder", str(tmp_path / "root"))   # the choice stays
+    # The other buttons do not ask (a right click is the context menu's).
+    QTest.mouseClick(sidebar.view.viewport(), Qt.MouseButton.RightButton, pos=rect.center())
+    assert asked == [True]
+    # The keys reach it and press it as they press a button.
+    sidebar.select("folder", str(tmp_path / "root"))
+    sidebar.view.setFocus()
+    QTest.keyClick(sidebar.view, Qt.Key.Key_Down)
+    QTest.keyClick(sidebar.view, Qt.Key.Key_Return)
+    QTest.keyClick(sidebar.view, Qt.Key.Key_Space)
+    assert asked == [True, True, True]
+    assert sidebar.current() == ("folder", str(tmp_path / "root"))
 
 
 def test_the_keyboard_moves_opens_and_closes(tmp_path, libraries, sidebar):
@@ -165,7 +194,7 @@ def test_the_keyboard_moves_opens_and_closes(tmp_path, libraries, sidebar):
     assert activated == [str(tmp_path / "root" / "Drafts")]
     QTest.keyClick(sidebar.view, Qt.Key.Key_Up)
     QTest.keyClick(sidebar.view, Qt.Key.Key_Up)
-    assert sidebar.current()[0] == "documents"
+    assert sidebar.current()[0] == "all"
 
 
 def test_a_top_folder_is_removed_from_the_sidebar_not_trashed(tmp_path, libraries, sidebar):

@@ -127,7 +127,7 @@ def test_a_folder_lists_its_files_newest_first_under_day_headers(tmp_path, libra
     assert titles(pane) == ["Folders", "Sub", "Today", "Today", "Yesterday", "yesterday.png",
                             "Previous 7 Days", "week.pdf", "Previous 30 Days", "month.txt"]
     assert pane.title_label.text() == "root"
-    assert pane.subtitle_label.text() == "4 files"
+    assert pane.subtitle_label.text() == "4 files · 1 folder"
     assert pane.current_folder() == str(root)
 
 
@@ -152,18 +152,20 @@ def test_a_library_section_spans_folders_and_names_each_rows_folder(tmp_path, li
     libraries.add_root(str(tmp_path / "a"))
     libraries.add_root(str(tmp_path / "b"))
     assert wait_until(lambda: not libraries.is_indexing())
-    pane.show_section("notes")
+    pane.show_section("all")
     QCoreApplication.processEvents()
-    assert sorted(t for t in titles(pane) if t not in ("Today",)) == ["One", "Two"]
+    assert sorted(t for t in titles(pane) if t not in ("Today",)) == ["One", "Two", "pic.png"]
     assert pane.spans_folders()
     assert pane.current_folder() is None
-    assert pane.title_label.text() == "Notes"
+    assert pane.title_label.text() == "All Files"
     one = pane.model_.row(pane.model_.row_of(str(tmp_path / "a" / "One.md"))).entry
     pane.fact(one)
     assert wait_until(lambda: pane.fact(one) == "first line")
     spoken = pane.model_.data(index_of(pane, tmp_path / "a" / "One.md"),
                               Qt.ItemDataRole.AccessibleTextRole)
-    assert spoken.startswith("One, ") and spoken.endswith("first line, a")
+    # Its name, when it changed, its first line (and its length once that
+    # is read), then its folder.
+    assert spoken.startswith("One, ") and "first line" in spoken and spoken.endswith(", a")
 
 
 def test_search_finds_names_and_words_inside_notes(tmp_path, libraries, pane):
@@ -235,12 +237,12 @@ def test_the_gallery_shows_the_same_files_without_headers(tmp_path, libraries, p
         write(root / name)
     libraries.add_root(str(root))
     pane.show_folder(str(root))
-    pane.gallery_button.click()
+    pane.act_gallery.trigger()                      # View > as Gallery
     assert pane.view_mode() == "gallery"
     assert all(not r.is_header for r in pane.model_.rows())
     assert len(pane.model_.rows()) == 5
     assert not pane.grab().isNull()
-    pane.list_button.click()
+    pane.act_list.trigger()
     assert pane.view_mode() == "list"
     assert pane.model_.rows()[0].is_header
 
@@ -523,7 +525,7 @@ def test_the_scope_names_documents_as_the_sidebar_does(pane):
 
 
 def test_tab_goes_from_the_heads_buttons_to_search_then_the_scope(pane):
-    order, widget = [], pane.list_button
+    order, widget = [], pane.view_button
     for _step in range(12):
         order.append(widget)
         widget = widget.nextInFocusChain()
@@ -533,6 +535,107 @@ def test_tab_goes_from_the_heads_buttons_to_search_then_the_scope(pane):
     position = {id(w): i for i, w in reversed(list(enumerate(order)))}
     assert (position[id(pane.new_note_button)] < position[id(pane.search)]
             < position[id(chosen)] < position[id(pane.view)])
+
+
+def test_sorted_by_name_the_files_run_from_a_to_z_without_day_headers(tmp_path, libraries, pane):
+    now = noon_today()
+    root = tmp_path / "root"
+    write(root / "b.md", "", now - 60)
+    write(root / "A.md", "", now - 4 * DAY)
+    write(root / "c.pdf", "", now - DAY)
+    (root / "Sub").mkdir()
+    libraries.add_root(str(root))
+    pane._now = now
+    pane.show_folder(str(root))
+    said = []
+    pane.view_changed.connect(lambda: said.append(pane.sort()))
+    pane.act_sort_name.trigger()                    # View > Sort by Name
+    assert titles(pane) == ["Folders", "Sub", "Files", "A", "b", "c.pdf"]
+    assert said == ["name"]
+    pane.act_sort_date.trigger()
+    assert titles(pane)[2:4] == ["Today", "b"]
+
+
+def test_a_notes_row_says_its_first_line_its_length_and_its_pictures(tmp_path, libraries, pane):
+    root = tmp_path / "root"
+    write(root / "Walk.md", "Along the harbour at six.\n\n![The quay](quay.jpg)\n")
+    write(root / "Empty.md", "")
+    libraries.add_root(str(root))
+    pane.show_folder(str(root))
+    walk, empty = (pane.model_.row(pane.model_.row_of(str(root / name))).entry
+                   for name in ("Walk.md", "Empty.md"))
+    assert wait_until(lambda: pane.row_facts(walk) == "5 words · 1 picture")
+    assert wait_until(lambda: pane.first_line(walk) == "Along the harbour at six.")
+    # An empty note says so in place of a first line, and has no facts.
+    assert wait_until(lambda: pane.first_line(empty) == "")
+    assert wait_until(lambda: pane.note_facts(empty) is not None) and pane.row_facts(empty) == ""
+
+
+def test_a_file_open_in_a_tab_says_so_on_its_row(tmp_path, libraries, pane):
+    root = tmp_path / "root"
+    write(root / "Plan.md", "Plan")
+    write(root / "Other.md", "Other")
+    libraries.add_root(str(root))
+    pane.is_open = lambda path: path == str(root / "Plan.md")
+    pane.show_folder(str(root))
+    spoken = [pane.model_.data(index_of(pane, root / name), Qt.ItemDataRole.AccessibleTextRole)
+              for name in ("Plan.md", "Other.md")]
+    assert spoken[0].endswith(", Open") and "Open" not in spoken[1]
+
+
+def test_info_says_where_the_chosen_file_is_and_what_it_holds(tmp_path, libraries, pane):
+    root = tmp_path / "root"
+    write(root / "Sub" / "Walk.md", "---\ntags: [Harbour, Report]\n---\n\nAlong the [quay](q.md).\n")
+    libraries.add_root(str(root))
+    pane.show_folder(str(root / "Sub"))
+    # Nothing chosen: the folder shown, and what it holds.
+    pane._show_info()
+    assert pane.info.name_label.text() == "Sub"
+    assert ("Contains", "1 file") in pane.info.facts()
+    assert pane.select_path(str(root / "Sub" / "Walk.md"))
+    assert wait_until(lambda: (pane._show_info(), dict(pane.info.facts()).get("Tags"))[1]
+                      == "Harbour, Report")
+    facts = dict(pane.info.facts())
+    assert pane.info.name_label.text() == "Walk.md"
+    assert facts["Length"] == "3 words · 1 min read" and facts["Contains"] == "1 link"
+    # Where: the folders that lead to it; those in the sidebar are links
+    # that open them in the list.
+    assert ">Sub</a>" in facts["Where"] and "root" in facts["Where"]
+    went = []
+    pane.folder_opened.connect(went.append)
+    pane.info.folder_requested.emit(str(root))
+    assert went == [str(root)] and pane.current_folder() == str(root)
+    # Folded to its first line, and said so (the host remembers it).
+    said = []
+    pane.info.folded_changed.connect(said.append)
+    pane.info.heading.click()
+    assert said == [True] and pane.info.body.isHidden()
+    assert pane.info.heading.accessibleName() == "Show Info"
+
+
+def test_the_title_is_a_menu_of_the_sidebars_places_while_the_sidebar_is_hidden(
+        tmp_path, libraries, pane):
+    from library_sidebar import FOLDER, LIBRARY, Row
+    root = tmp_path / "root"
+    write(root / "a.md")
+    libraries.add_root(str(root))
+    pane.show_folder(str(root))
+    pane.places = lambda: [Row(LIBRARY, "recents", "Recents"), Row(FOLDER, str(root), "root")]
+    pane.show()
+    assert pane.title_label.isVisible() and not pane.title_button.isVisible()
+    pane.set_places_shown(True)
+    assert pane.title_button.isVisible() and not pane.title_label.isVisible()
+    assert pane.title_button.text() == "root"
+    pane._fill_places_menu()
+    actions = [a for a in pane._places_menu.actions() if not a.isSeparator()]
+    assert [a.text() for a in actions] == ["Recents", "root", "Add Folder…"]
+    assert [a.isChecked() for a in actions[:2]] == [False, True]
+    chosen, asked = [], []
+    pane.place_chosen.connect(lambda kind, path: chosen.append((kind, path)))
+    pane.add_folder_requested.connect(lambda: asked.append(True))
+    actions[0].trigger()
+    actions[2].trigger()
+    assert chosen == [("recents", "")] and asked == [True]
 
 
 def test_an_empty_folder_says_so_and_offers_a_new_note(tmp_path, libraries, pane):

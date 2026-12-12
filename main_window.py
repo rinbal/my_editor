@@ -106,6 +106,7 @@ from side_panels import RIGHT, PanelSplitter, SidePanels, inner_room
 import library_actions
 import link_rewrite
 import regular_files
+from layout_control import FILES_LAYOUT, FOLDERS_LAYOUT, LayoutControl
 from library_window import FILE_LIST_PANEL, SIDEBAR_PANEL, LibraryWindow
 from sheet_window import SheetWindow
 import link_url
@@ -587,34 +588,6 @@ class MainWindow(QMainWindow):
         corner_row.addWidget(self.plus_btn)
         corner_row.addWidget(self.profile_chip)
         self.tabs.setCornerWidget(corner, Qt.TopRightCorner)
-        # The sidebar's button at the start of the tab row, where Safari
-        # and Finder keep theirs: there on every kind of tab (the format
-        # toolbar is not, on a PDF or a picture), and reached with Tab.
-        self._sidebar_toggle = QToolButton()
-        self._sidebar_toggle.setCheckable(True)
-        self._sidebar_toggle.setAutoRaise(True)
-        self._sidebar_toggle.setAccessibleName(_("Sidebar"))
-        self._sidebar_toggle.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self._sidebar_toggle.setIconSize(QSize(format_icons.SIZE, format_icons.SIZE))
-        self._sidebar_toggle.clicked.connect(
-            lambda: self._library_window.toggle_pane(SIDEBAR_PANEL))
-        # And the file list's, beside it.
-        self._file_list_toggle = QToolButton()
-        self._file_list_toggle.setCheckable(True)
-        self._file_list_toggle.setAutoRaise(True)
-        self._file_list_toggle.setAccessibleName(_("File List"))
-        self._file_list_toggle.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self._file_list_toggle.setIconSize(QSize(format_icons.SIZE, format_icons.SIZE))
-        self._file_list_toggle.clicked.connect(
-            lambda: self._library_window.toggle_pane(FILE_LIST_PANEL))
-        leading = QWidget()
-        leading_row = QHBoxLayout(leading)
-        leading_row.setContentsMargins(2, 0, 0, 0)
-        leading_row.setSpacing(0)
-        leading_row.addWidget(self._sidebar_toggle)
-        leading_row.addWidget(self._file_list_toggle)
-        self.tabs.setCornerWidget(leading, Qt.TopLeftCorner)
-
         self.status = ContextStatusBar()
         self.setStatusBar(self.status)
         # Silent while backups succeed; when the document's backup cannot be
@@ -3472,8 +3445,30 @@ class MainWindow(QMainWindow):
         bar_row = QHBoxLayout(self.format_bar)
         bar_row.setContentsMargins(0, 0, 0, 0)
         bar_row.setSpacing(0)
+        # The band's leading end: the layout control stands here while
+        # nothing stands beside the document (_place_layout_control).
+        self._bar_leading = self.format_toolbar.band_part("FormatBarLeading")
+        leading_row = QHBoxLayout(self._bar_leading)
+        leading_row.setContentsMargins(0, 0, 0, 0)
+        leading_row.setSpacing(0)
+        self._bar_leading.hide()
+        # What stands in for the toolbar on a tab with nothing to format.
+        self._bar_fill = self.format_toolbar.band_part("FormatBarFill")
+        self._bar_fill.hide()
+        bar_row.addWidget(self._bar_leading, 0)
         bar_row.addWidget(self.format_toolbar, 1)
+        bar_row.addWidget(self._bar_fill, 1)
         bar_row.addWidget(self._view_switch_holder, 0)
+        # Which columns stand beside the document: one control, at the
+        # top of the first column (layout_control.py).
+        self._layout_control = LayoutControl(dark=self.is_dark_theme)
+        self._layout_holder = QWidget()
+        holder_row = QHBoxLayout(self._layout_holder)
+        holder_row.setContentsMargins(10, 0, 6, 0)
+        holder_row.addWidget(self._layout_control, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._layout_host = ""
+        self._layout_control.chosen.connect(
+            lambda layout: self._library_window.set_layout(layout))
         # Tabs made before the switch existed show their view now.
         QTimer.singleShot(0, lambda: self._apply_view(self.current_editor()))
         v.addWidget(self.format_bar, 0)
@@ -3612,8 +3607,45 @@ class MainWindow(QMainWindow):
             panels=(self._drafts_panel.align_bands, self._align_article_details_band),
             parent=self)
         self._band_aligner.add_panel(self._file_list.align_bands)
+        self._band_aligner.add_panel(self._library_sidebar.align_bands)
         self._band_aligner.align()
         self._library_window.show_panes_at_start()
+
+    def _place_layout_control(self, layout: str) -> None:
+        """The layout control on the layout shown, at the far leading edge
+        of the window's top band: on the sidebar while the folders show,
+        on the file list while it is the first column, else at the start
+        of the toolbar. It is always the first thing at the window's top
+        left, whichever column that is."""
+        self._layout_control.set_current(layout)
+        # With the toolbar hidden and nothing beside the document, the
+        # tab row is the window's top: the control stands at its start,
+        # so there is always a way back to the files in sight.
+        alone = "bar" if self.show_toolbar else "tabs"
+        host = {FOLDERS_LAYOUT: "sidebar", FILES_LAYOUT: "files"}.get(layout, alone)
+        if host == self._layout_host:
+            return
+        was, self._layout_host = self._layout_host, host
+        # Out of where it stood, then into its new place.
+        row = self._bar_leading.layout()
+        row.removeWidget(self._layout_holder)
+        if was == "tabs":
+            self.tabs.setCornerWidget(None, Qt.Corner.TopLeftCorner)
+        if host != "sidebar":
+            self._library_sidebar.set_leading(None)
+        if host != "files":
+            self._file_list.set_leading(None)
+        if host == "sidebar":
+            self._library_sidebar.set_leading(self._layout_holder)
+        elif host == "files":
+            self._file_list.set_leading(self._layout_holder)
+        elif host == "tabs":
+            self.tabs.setCornerWidget(self._layout_holder, Qt.Corner.TopLeftCorner)
+            self._layout_holder.show()
+        else:
+            row.addWidget(self._layout_holder)
+            self._layout_holder.show()
+        self._bar_leading.setVisible(host == "bar")
 
     def _align_article_details_band(self, toolbar_height: int, _search_height: int) -> None:
         self._article_details_panel.align_band(toolbar_height)
@@ -3636,11 +3668,6 @@ class MainWindow(QMainWindow):
 
     def _paint_paper_toggle(self) -> None:
         ink = QColor(DARK_FG if self.is_dark_theme else LIGHT_FG)
-        if getattr(self, "_sidebar_toggle", None) is not None:
-            self._sidebar_toggle.setIcon(format_icons.sidebar(ink))
-            self._sidebar_toggle.setToolTip(tooltip_for(self.act_window_sidebar, _("Sidebar")))
-            self._file_list_toggle.setIcon(format_icons.bulleted_list(ink))
-            self._file_list_toggle.setToolTip(tooltip_for(self.act_file_list, _("File List")))
         if getattr(self, "_paper_toggle", None) is None:
             return
         self.act_paper_mode.setIcon(format_icons.page(ink))
@@ -8032,6 +8059,8 @@ class MainWindow(QMainWindow):
         self.show_toolbar = bool(shown)
         save_setting("show_toolbar", self.show_toolbar)
         self._update_editor_commands()
+        if getattr(self, "_library_window", None) is not None:
+            self._place_layout_control(self._library_window.layout())
 
     def _toggle_style(self, style: str) -> None:
         ed = self.current_editor()
@@ -8152,7 +8181,13 @@ class MainWindow(QMainWindow):
             # styles, and neither has a table cell.
             self.format_toolbar.setVisible(self.show_toolbar and bool(kind))
             if getattr(self, "format_bar", None) is not None:
-                self.format_bar.setVisible(self.show_toolbar and bool(kind))
+                # The band stays on every kind of tab, so the tab row
+                # under it never moves and the layout control keeps its
+                # place; a tab with nothing to format shows it empty.
+                # As tall as the toolbar it stands in for.
+                self._bar_fill.setMinimumHeight(self.format_toolbar.sizeHint().height())
+                self._bar_fill.setVisible(not kind)
+                self.format_bar.setVisible(self.show_toolbar)
         # Format > Style, and every pop-up of it (the toolbar's, the format
         # bar's), which follow its action.
         if getattr(self, "m_style", None) is not None:
@@ -8494,6 +8529,7 @@ class MainWindow(QMainWindow):
             self.format_toolbar.set_dark(self.is_dark_theme)
         if getattr(self, 'view_switch', None) is not None:
             self.view_switch.set_dark(self.is_dark_theme)
+            self._layout_control.set_dark(self.is_dark_theme)
         self._paint_pane_toggles()
         self._paint_paper_toggle()
         if hasattr(self, 'update_button'):
@@ -8675,9 +8711,10 @@ class MainWindow(QMainWindow):
         return ed._view_splitter.width() >= SPLIT_MIN_WIDTH
 
     # The panes Split folds away when the text has no room for two
-    # columns, in this order (as panel_layout folds them: the file list
-    # first); they come back when Split is left.
-    _SPLIT_FOLDS = (FILE_LIST_PANEL, SIDEBAR_PANEL)
+    # columns, in this order (as panel_layout folds them: the sidebar
+    # first, so the folders never stand without the list); they come
+    # back when Split is left.
+    _SPLIT_FOLDS = (SIDEBAR_PANEL, FILE_LIST_PANEL)
 
     def _room_by_folding(self) -> list:
         """(pane, width it gives the text) for each library pane open now,
@@ -8697,7 +8734,7 @@ class MainWindow(QMainWindow):
         return room >= SPLIT_MIN_WIDTH
 
     def _fold_for_split(self, ed) -> None:
-        """Fold the file list, then the sidebar, as far as Split needs."""
+        """Fold the sidebar, then the file list, as far as Split needs."""
         width = ed._view_splitter.width()
         folded = self.__dict__.setdefault("_folded_for_split", [])
         for name, gives in self._room_by_folding():
@@ -11940,6 +11977,11 @@ class MainWindow(QMainWindow):
             # panels hidden first (with them it could not be that narrow).
             self.hide()
             self._side_panels.hide_all(passing)
+            # The window's narrowest width still counts the panels just
+            # hidden until its layout has run: now, not after it closed.
+            self._central_splitter.refresh()
+            QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
+            self.layout().activate()
             self.setGeometry(rect)
         save_setting(WINDOW_GEOMETRY_KEY,
                      bytes(self.saveGeometry().toBase64()).decode("ascii"))
