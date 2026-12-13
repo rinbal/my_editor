@@ -249,6 +249,32 @@ def test_the_layout_control_keeps_its_place_on_every_kind_of_tab(window, folder)
     assert window._layout_control.isVisible()
 
 
+def test_in_a_narrow_window_the_layout_control_stands_at_the_start_of_the_tab_row(window):
+    """The control does not make the window's narrowest width wider: where
+    the toolbar cannot hold it beside Undo, Redo and the view switch, it
+    stands at the start of the tab row, in sight, and goes back when
+    there is room."""
+    from PySide6.QtCore import Qt
+    window.show()
+    window._library_window.set_layout("document")
+    window.resize(1000, 600)
+    settle()
+    assert window._layout_host == "bar" and window._layout_control.isVisible()
+    narrowest = window.minimumSizeHint().width()
+    assert narrowest < 420
+    window.resize(narrowest, 600)
+    settle()
+    assert window.width() < 420
+    assert window._layout_host == "tabs" and window._layout_control.isVisible()
+    assert window.tabs.cornerWidget(Qt.Corner.TopLeftCorner) is window._layout_holder
+    row = window.tabs.tabBar()
+    assert row.geometry().left() >= window._layout_holder.geometry().right()
+    window.resize(1000, 600)
+    settle()
+    assert window._layout_host == "bar" and window._layout_control.isVisible()
+    assert window.tabs.cornerWidget(Qt.Corner.TopLeftCorner) is None
+
+
 def test_a_file_open_in_a_tab_is_marked_in_the_list(window, folder):
     window.show()
     library = window._library_window

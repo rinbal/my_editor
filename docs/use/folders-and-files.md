@@ -15,7 +15,7 @@ The control with three small pictures at the top left of the window chooses what
 - **Files and Document**: the file list and the document. The folder's name above the list is then a menu, so you can still go to another folder.
 - **Document Only**: nothing beside the document.
 
-The control is always the first thing at the top left, whichever column that is. (With the toolbar hidden by **View > Show Toolbar** and nothing beside the document, that is the start of the tab row.) **View > Show Sidebar** (**⌃⌘S** on a Mac) and **View > Show File List** (**⌃⌘L**) step between the same three: showing the sidebar shows the list with it, and hiding the list hides the sidebar too.
+The control is always the first thing at the top left, whichever column that is. (With nothing beside the document that is the start of the toolbar; with the toolbar hidden by **View > Show Toolbar**, or in a very narrow window, the start of the tab row.) **View > Show Sidebar** (**⌃⌘S** on a Mac) and **View > Show File List** (**⌃⌘L**) step between the same three: showing the sidebar shows the list with it, and hiding the list hides the sidebar too.
 
 ## The sidebar
 

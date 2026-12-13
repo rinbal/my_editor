@@ -230,6 +230,14 @@ def tooltip_for(action: QAction, title: str = "") -> str:
     return _("{command} ({keys})").format(command=title, keys=keys) if keys else title
 
 
+class _GivingWay(QWidget):
+    """A piece of the band that asks for no width of its own in the
+    narrowest window (FormatToolbar.band_part)."""
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802, Qt's name
+        return QSize(0, super().minimumSizeHint().height())
+
+
 class FormatToolbar(QToolBar):
     """The format toolbar. ``actions`` maps HISTORY's and LAYOUT's names
     to the window's commands; ``style_menu`` is Format > Style and
@@ -388,16 +396,20 @@ class FormatToolbar(QToolBar):
         holder.layout().addWidget(widget)
         return holder
 
-    def band_part(self, name: str) -> QWidget:
+    def band_part(self, name: str, *, gives_way: bool = False) -> QWidget:
         """A piece of the toolbar's band outside the toolbar itself, drawn
         as the band is (its ground, the line under it): the leading end
         that holds the window's layout control, and the stretch that
         stands in for the toolbar on a tab with nothing to format, so the
-        band and the tab row under it stay where they are from tab to tab."""
+        band and the tab row under it stay where they are from tab to tab.
+        One that ``gives_way`` asks for no width in the narrowest window:
+        what it holds is then put elsewhere (the layout control at the
+        start of the tab row), so the window may be as narrow as without
+        it."""
         parts = self.__dict__.setdefault("_band_parts", {})
         part = parts.get(name)
         if part is None:
-            part = QWidget()
+            part = _GivingWay() if gives_way else QWidget()
             part.setObjectName(name)
             part.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
             parts[name] = part

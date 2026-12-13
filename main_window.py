@@ -3447,7 +3447,7 @@ class MainWindow(QMainWindow):
         bar_row.setSpacing(0)
         # The band's leading end: the layout control stands here while
         # nothing stands beside the document (_place_layout_control).
-        self._bar_leading = self.format_toolbar.band_part("FormatBarLeading")
+        self._bar_leading = self.format_toolbar.band_part("FormatBarLeading", gives_way=True)
         leading_row = QHBoxLayout(self._bar_leading)
         leading_row.setContentsMargins(0, 0, 0, 0)
         leading_row.setSpacing(0)
@@ -3469,6 +3469,10 @@ class MainWindow(QMainWindow):
         self._layout_host = ""
         self._layout_control.chosen.connect(
             lambda layout: self._library_window.set_layout(layout))
+        # A band too narrow for the control beside the toolbar's least
+        # sends it to the tab row (_host_alone); looked at once the layout
+        # has settled, never in the middle of it.
+        _WidthWatcher(self.format_bar, lambda: QTimer.singleShot(0, self._place_layout_again))
         # Tabs made before the switch existed show their view now.
         QTimer.singleShot(0, lambda: self._apply_view(self.current_editor()))
         v.addWidget(self.format_bar, 0)
@@ -3621,8 +3625,7 @@ class MainWindow(QMainWindow):
         # With the toolbar hidden and nothing beside the document, the
         # tab row is the window's top: the control stands at its start,
         # so there is always a way back to the files in sight.
-        alone = "bar" if self.show_toolbar else "tabs"
-        host = {FOLDERS_LAYOUT: "sidebar", FILES_LAYOUT: "files"}.get(layout, alone)
+        host = {FOLDERS_LAYOUT: "sidebar", FILES_LAYOUT: "files"}.get(layout) or self._host_alone()
         if host == self._layout_host:
             return
         was, self._layout_host = self._layout_host, host
@@ -3646,6 +3649,27 @@ class MainWindow(QMainWindow):
             row.addWidget(self._layout_holder)
             self._layout_holder.show()
         self._bar_leading.setVisible(host == "bar")
+
+    def _host_alone(self) -> str:
+        """Where the layout control stands with nothing beside the
+        document: at the start of the toolbar ("bar"), or at the start of
+        the tab row ("tabs") while the toolbar is hidden or the window is
+        too narrow for the control beside Undo, Redo and the view switch.
+        So the window is no wider at its narrowest than without the
+        control, and the control is in sight at every width."""
+        if not self.show_toolbar:
+            return "tabs"
+        needed = (self._layout_holder.sizeHint().width()
+                  + self.format_toolbar.minimumSizeHint().width()
+                  + self._view_switch_holder.sizeHint().width())
+        return "bar" if self.format_bar.width() >= needed else "tabs"
+
+    def _place_layout_again(self) -> None:
+        """The toolbar's band has another width: the layout control where
+        it now belongs."""
+        library = getattr(self, "_library_window", None)
+        if library is not None and shiboken6.isValid(self.format_bar):
+            self._place_layout_control(library.layout())
 
     def _align_article_details_band(self, toolbar_height: int, _search_height: int) -> None:
         self._article_details_panel.align_band(toolbar_height)
