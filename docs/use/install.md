@@ -143,9 +143,11 @@ Your documents are never touched: they stay wherever you saved them.
 MyEditor keeps your settings, saved accounts and backups, so installing it
 again brings everything back. To delete them too, tick **Also delete my
 settings** before you click Uninstall. On a Mac and on Linux
-they go to the Trash, in a folder named **MyEditor Settings**. When you remove
-MyEditor from **Settings > Apps** on Windows, the uninstaller asks the same
-question at the end.
+they go to the Trash, in a folder named **MyEditor Settings**; if the Trash
+can't take them, they stay where they are. On Windows they are deleted, as
+Windows uninstallers do. When you remove MyEditor from **Settings > Apps** on
+Windows, the uninstaller asks the same question at the end. An install for all
+users of a Windows computer leaves everyone's settings alone.
 
 > If you saved the private key of a Nostr account in MyEditor, it is part of
 > these settings, so back it up first with **Back Up Account** in the
