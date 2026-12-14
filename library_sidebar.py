@@ -1,22 +1,28 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The folder sidebar: the Library across every folder, then the folders.
+"""The folder sidebar: the folders of this computer that MyEditor shows.
 
-Two levels at most, as Apple's guidelines ask of a sidebar:
+MyEditor keeps no library of its own. The sidebar lists folders that are
+on the disk, as the Finder's and Explorer's sidebars do, and everything
+done here (a rename, a move, the Trash) is done to those same files.
+The section of folders is named as the system names what is on the
+computer itself ("On My Mac", "This PC"), so nobody takes it for a
+place inside the app:
 
-    Library
       Recents                     the files changed most lately
-      Notes             42        notes and plain text
-      Media             17        pictures, films and sound
-      Documents          9        PDFs, spreadsheets, documents, the rest
+      All Files         68        every file in every folder below
 
-    Folders
+    On My Mac
     v Writing           12        a folder the person added (its own files)
         Drafts          30        its subfolders (every file in them)
         Research         4
     > Projects           3
+      + Add Folder…               another folder of this computer
 
-Deeper folders are reached through the file list beside the sidebar.
+Two levels at most, as Apple's guidelines ask of a sidebar; deeper
+folders are reached through the file list beside it. Which kinds of
+file show is the file list's question (its All, Notes, Media, Documents
+filter), not the sidebar's: the sidebar says where, the filter what.
 The counts come from the libraries' indexes, so they appear once a
 folder has been read (off the GUI thread). Folder icons wear the
 system's accent colour, as in the Finder.
@@ -24,9 +30,13 @@ system's accent colour, as in the Finder.
 Folders take files: dragged from the file list they move (links follow,
 library_actions.py), dragged in from the Finder or Explorer they are
 copied. A right click offers what can be done to a folder; the top
-level adds Remove from Sidebar, which only forgets the folder here.
-Nothing critical sits at the bottom edge: with no folder yet, the
-sidebar says so at the top and offers Add Folder there.
+level adds Remove from Sidebar, which only forgets the folder here and
+leaves it on the disk. Nothing critical sits at the bottom edge: with no
+folder yet, the sidebar says so at the top and offers Add Folder there.
+
+The band at its top is level with the window's toolbar and holds the
+layout control while the sidebar is the window's first column
+(``set_leading``).
 
 The widget knows nothing about the window: ``selection_changed`` says
 what to show, ``add_folder_requested`` asks the host to pick a folder
@@ -53,7 +63,9 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QAbstractItemView,
+    QHBoxLayout,
     QLabel,
     QListView,
     QMenu,
@@ -69,14 +81,20 @@ import file_kinds
 import format_icons
 import library_actions
 import theme
-from default_apps import reveal_label
+import window_grid
+from default_apps import computer_label, reveal_label
 from i18n import _
 from library_set import LibrarySet
 
-HEADER, LIBRARY, FOLDER = "header", "library", "folder"
-RECENTS, NOTES, MEDIA, DOCUMENTS = "recents", "notes", "media", "documents"
+HEADER, LIBRARY, FOLDER, ACTION = "header", "library", "folder", "action"
+# The rows across every folder; an ACTION row's key.
+RECENTS, ALL_FILES = "recents", "all"
+SECTIONS = (RECENTS, ALL_FILES)
+ADD_FOLDER = "add_folder"
+NOTES, MEDIA, DOCUMENTS = "notes", "media", "documents"
 
-# The kinds each Library row gathers (file_kinds.KINDS).
+# The kinds the file list's filter lets through under each of its words
+# (file_kinds.KINDS).
 SECTION_KINDS = {
     NOTES: frozenset({file_kinds.NOTE, file_kinds.TEXT}),
     MEDIA: frozenset({file_kinds.IMAGE, file_kinds.VIDEO, file_kinds.AUDIO}),
@@ -107,7 +125,7 @@ class Row:
 
     @property
     def selectable(self) -> bool:
-        return self.kind != HEADER
+        return self.kind in (LIBRARY, FOLDER)
 
     @property
     def is_root(self) -> bool:
@@ -153,8 +171,10 @@ class SidebarModel(QAbstractListModel):
 
     def flags(self, index):
         row = self.row(index.row())
-        if row is None or not row.selectable:
+        if row is None or row.kind == HEADER:
             return Qt.ItemFlag.NoItemFlags
+        if row.kind == ACTION:
+            return Qt.ItemFlag.ItemIsEnabled
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -224,8 +244,31 @@ class SidebarDelegate(QStyledItemDelegate):
             return
 
         dark = self._sidebar.is_dark()
-        selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        focused = view.hasFocus()
+        if row.kind == ACTION:
+            # A quiet offer after the folders, not one of them. The keys
+            # reach it: a ring says where they are.
+            if view.hasFocus() and view.currentIndex() == index:
+                painter.setPen(QPen(QColor(theme.focus_ring_color(dark)), 2))
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRoundedRect(QRectF(rect.adjusted(7, 2, -7, -2)), 6, 6)
+            muted = palette.color(QPalette.ColorRole.PlaceholderText)
+            side = ICON - 4
+            format_icons.paint(row.glyph, painter,
+                               QRectF(rect.left() + 20, rect.center().y() - side / 2 + 1,
+                                      side, side), muted)
+            painter.setFont(option.font)
+            painter.setPen(muted)
+            painter.drawText(QRect(rect.left() + 18 + ICON + 9, rect.top(),
+                                   max(0, rect.width() - 18 - ICON - 9 - 14), rect.height()),
+                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                             row.title)
+            painter.restore()
+            return
+        # The place chosen stays marked while the keys stand on Add
+        # Folder…, quietly: the keys are not on it then.
+        current = bool(option.state & QStyle.StateFlag.State_Selected)
+        selected = current or (row.kind, row.key) == self._sidebar.chosen()
+        focused = view.hasFocus() and current
         text_color = palette.color(QPalette.ColorRole.Text)
         muted = palette.color(QPalette.ColorRole.PlaceholderText)
         accent = theme.list_selection_color(dark)
@@ -309,7 +352,10 @@ class _SidebarView(QListView):
             super().keyPressEvent(event)
 
     def mousePressEvent(self, event) -> None:  # noqa: N802
-        if not self._sidebar._press(event.position().toPoint()):
+        # Only the main button opens a folder or asks for one: the other
+        # buttons have their own meaning (the context menu).
+        if event.button() != Qt.MouseButton.LeftButton \
+                or not self._sidebar._press(event.position().toPoint()):
             super().mousePressEvent(event)
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
@@ -334,7 +380,8 @@ class _SidebarView(QListView):
 
 
 STYLE = """
-QWidget#library_sidebar, QListView#library_sidebar_list, QWidget#library_sidebar_empty {
+QWidget#library_sidebar, QListView#library_sidebar_list, QWidget#library_sidebar_empty,
+QWidget#library_sidebar_head {
     background: palette(alternate-base); border: none;
 }
 QLabel#library_sidebar_empty_text { color: palette(placeholder-text); }
@@ -345,8 +392,7 @@ class LibrarySidebar(QWidget):
     """The sidebar of the folder library.
 
     Signals:
-      selection_changed(str kind, str path)  "recents" | "notes" | "media" |
-                                             "documents" (path "") or
+      selection_changed(str kind, str path)  "recents" | "all" (path "") or
                                              "folder" (its path)
       activated(str kind, str path)          Return on a row
       add_folder_requested()                 Add Folder… (host picks one)
@@ -405,7 +451,9 @@ class LibrarySidebar(QWidget):
         empty_layout = QVBoxLayout(self.empty)
         empty_layout.setContentsMargins(16, 20, 16, 16)
         empty_layout.setSpacing(10)
-        self.empty_label = QLabel(_("Add a folder to keep your notes and files here."))
+        self.empty_label = QLabel(_(
+            "Add a folder from your computer. MyEditor shows the files in it "
+            "and works on them where they are."))
         self.empty_label.setObjectName("library_sidebar_empty_text")
         self.empty_label.setWordWrap(True)
         self.empty_button = QPushButton(_("Add Folder…"))
@@ -418,9 +466,20 @@ class LibrarySidebar(QWidget):
         self.stack = QStackedWidget(self)
         self.stack.addWidget(self.empty)
         self.stack.addWidget(self.view)
+        # The band at the top, level with the window's toolbar: the
+        # layout control stands in it while the sidebar is the first
+        # column (set_leading).
+        self.head_band = QWidget(self)
+        self.head_band.setObjectName("library_sidebar_head")
+        self._head_row = QHBoxLayout(self.head_band)
+        self._head_row.setContentsMargins(0, 6, 0, 4)
+        self._head_row.setSpacing(0)
+        self._head_row.addStretch(1)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.stack)
+        layout.setSpacing(0)
+        layout.addWidget(self.head_band)
+        layout.addWidget(self.stack, 1)
 
         # A burst of changes is one rebuild.
         self._rebuild_timer = QTimer(self)
@@ -451,6 +510,35 @@ class LibrarySidebar(QWidget):
         self._dark = bool(is_dark)
         self.view.viewport().update()
 
+    def set_leading(self, widget: Optional[QWidget]) -> None:
+        """Put ``widget`` (the window's layout control) at the start of
+        the band at the top, or take away the one that stands there."""
+        was = self.__dict__.get("_leading")
+        if was is widget:
+            return
+        if was is not None:
+            self._head_row.removeWidget(was)
+        self._leading = widget
+        if widget is not None:
+            self._head_row.insertWidget(0, widget, 0, Qt.AlignmentFlag.AlignVCenter)
+            widget.show()
+            # Tab reaches it first, as it stands first.
+            window_grid.tab_run(self, [*widget.findChildren(QAbstractButton), self.view])
+
+    def align_bands(self, toolbar_height: int, _search_height: int) -> None:
+        """The band at the top as tall as the window's toolbar beside it
+        (window_grid.BandAligner); 0 gives it its own height."""
+        self.head_band.setMinimumHeight(max(0, int(toolbar_height)))
+
+    def chosen(self) -> Tuple[str, str]:
+        """The row chosen now, as ``(row kind, key)``."""
+        return self._chosen
+
+    def places(self) -> List[Row]:
+        """The rows that can be chosen, in order: what the file list
+        offers as a menu while the sidebar is hidden."""
+        return [row for row in self.model_.rows() if row.selectable]
+
     def current(self) -> Tuple[str, str]:
         """The row chosen now: ``(kind, path)``."""
         kind, key = self._chosen
@@ -467,7 +555,7 @@ class LibrarySidebar(QWidget):
             if target is None:
                 return False
             return self._choose(FOLDER, target, announce)
-        if kind not in (RECENTS, NOTES, MEDIA, DOCUMENTS):
+        if kind not in SECTIONS:
             return False
         return self._choose(LIBRARY, kind, announce)
 
@@ -509,17 +597,13 @@ class LibrarySidebar(QWidget):
         counts = self.library.counts()
         direct = self._folder_counts()
 
-        def total(kinds) -> int:
-            return sum(counts.get(kind, 0) for kind in kinds)
-
+        files = sum(counts.values())
         rows = [
-            Row(HEADER, "library", _("Library")),
-            Row(LIBRARY, RECENTS, _("Recents"), "clock",
-                min(RECENTS_LIMIT, sum(counts.values())) or None),
-            Row(LIBRARY, NOTES, _("Notes"), "article", total(SECTION_KINDS[NOTES])),
-            Row(LIBRARY, MEDIA, _("Media"), "photo", total(SECTION_KINDS[MEDIA])),
-            Row(LIBRARY, DOCUMENTS, _("Documents"), "document", total(SECTION_KINDS[DOCUMENTS])),
-            Row(HEADER, "folders", _("Folders")),
+            Row(LIBRARY, RECENTS, _("Recents"), "clock", min(RECENTS_LIMIT, files) or None),
+            Row(LIBRARY, ALL_FILES, _("All Files"), "pages", files),
+            # The folders are this computer's own: named as its system
+            # names what is kept on it (default_apps.computer_label).
+            Row(HEADER, "folders", computer_label()),
         ]
         for root in roots:
             subs = self.library.subfolders(root)
@@ -530,6 +614,7 @@ class LibrarySidebar(QWidget):
                 for sub in subs:
                     rows.append(Row(FOLDER, sub, os.path.basename(sub), count=direct.get(sub, 0),
                                     level=2))
+        rows.append(Row(ACTION, ADD_FOLDER, _("Add Folder…"), "plus"))
         self.model_.set_rows(rows)
         self._restore()
 
@@ -630,6 +715,12 @@ class LibrarySidebar(QWidget):
         key = event.key()
         if row is None:
             return False
+        if row.kind == ACTION:
+            # Add Folder…, with the keys a button takes.
+            if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+                self.add_folder_requested.emit()
+                return True
+            return False
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.activated.emit(*self.current())
             return True
@@ -646,9 +737,13 @@ class LibrarySidebar(QWidget):
         return False
 
     def _press(self, pos: QPoint) -> bool:
-        """A click on a disclosure triangle opens or closes the folder."""
+        """A click on a disclosure triangle opens or closes the folder;
+        one on Add Folder… asks for a folder."""
         index = self.view.indexAt(pos)
         row = self.model_.row(index.row())
+        if row is not None and row.kind == ACTION:
+            self.add_folder_requested.emit()
+            return True
         if row is None or not row.expandable:
             return False
         rect = self.view.visualRect(index)

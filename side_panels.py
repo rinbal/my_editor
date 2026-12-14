@@ -163,8 +163,8 @@ class SidePanels(QObject):
         """Add a panel, hidden, at its ``side`` of the text: a left panel
         right before the text (so the first registered is outermost), a
         right one after the panels already there. ``collapse_rank``: how
-        soon it folds away when the screen is full (lower first: the file
-        list 0, the sidebar and the right panels 1)."""
+        soon it folds away when the screen is full (lower first: the
+        sidebar 0, the file list and the right panels 1)."""
         if name in self._panels:
             raise ValueError(f"a panel called {name!r} is there already")
         if side == LEFT:

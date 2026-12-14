@@ -205,24 +205,84 @@ def test_a_file_put_in_the_trash_closes_its_viewer(window, folder, monkeypatch):
     assert window.tabs.indexOf(viewer) < 0
 
 
-def test_the_sidebar_and_the_file_list_are_shown_and_hidden_by_command(window):
-    panels = window._side_panels
-    window.act_window_sidebar.trigger()
-    assert not panels.is_open("sidebar") and not window._sidebar_toggle.isChecked()
-    assert window.act_window_sidebar.text() == "Show Sidebar"
-    window._sidebar_toggle.click()
-    assert panels.is_open("sidebar") and window._sidebar_toggle.isChecked()
-    window.act_file_list.trigger()
-    assert not panels.is_open("file_list") and window.act_file_list.text() == "Show File List"
-    assert settings.load_settings()["file_list_shown"] is False
-
-
-def test_the_sidebar_button_is_there_on_every_kind_of_tab(window, folder):
+def test_the_layout_control_steps_between_three_layouts(window):
+    panels, control = window._side_panels, window._layout_control
     window.show()
+    settle()
+    # Folders, files and document: the control stands on the sidebar.
+    assert control.current() == "folders" and window._library_sidebar.isAncestorOf(control)
+    assert [s.accessibleName() for s in control.segments] == [
+        "Folders, Files and Document", "Files and Document", "Document Only"]
+    control.segments[1].click()                     # Files and Document
+    assert not panels.is_open("sidebar") and panels.is_open("file_list")
+    assert window._file_list.isAncestorOf(control)  # the first column now
+    assert window._file_list.title_button.isVisible()   # the folders as a menu
+    control.segments[2].click()                     # Document Only
+    assert not panels.is_open("file_list")
+    assert window.format_bar.isAncestorOf(control) and control.isVisible()
+    assert not window.tabs.isAncestorOf(control)    # never among the tabs
+    assert settings.load_settings()["file_list_shown"] is False
+    control.segments[0].click()                     # the folders, asked for, are shown
+    assert panels.is_open("sidebar") and control.current() == "folders"
+
+
+def test_the_view_menu_steps_between_the_same_layouts(window):
+    panels, library = window._side_panels, window._library_window
+    window.act_window_sidebar.trigger()             # Hide Sidebar: the list stays
+    assert library.layout() == "files" and window.act_window_sidebar.text() == "Show Sidebar"
+    window.act_file_list.trigger()                  # Hide File List
+    assert library.layout() == "document" and window.act_file_list.text() == "Show File List"
+    window.act_window_sidebar.trigger()             # Show Sidebar brings the list with it
+    assert panels.is_open("sidebar") and panels.is_open("file_list")
+    window.act_file_list.trigger()                  # Hide File List takes the sidebar too
+    assert library.layout() == "document"
+
+
+def test_the_layout_control_keeps_its_place_on_every_kind_of_tab(window, folder):
+    window.show()
+    window._library_window.set_layout("document")
     window.open_path(os.path.join(folder, "Letter.docx"))
     settle()
-    assert window._sidebar_toggle.isVisible()
-    assert not window.format_bar.isVisible()
+    # Nothing to format in a document viewer: the band stays, empty but
+    # for the control, so the tab row under it does not move.
+    assert window.format_bar.isVisible() and not window.format_toolbar.isVisible()
+    assert window._layout_control.isVisible()
+
+
+def test_in_a_narrow_window_the_layout_control_stands_at_the_start_of_the_tab_row(window):
+    """The control does not make the window's narrowest width wider: where
+    the toolbar cannot hold it beside Undo, Redo and the view switch, it
+    stands at the start of the tab row, in sight, and goes back when
+    there is room."""
+    from PySide6.QtCore import Qt
+    window.show()
+    window._library_window.set_layout("document")
+    window.resize(1000, 600)
+    settle()
+    assert window._layout_host == "bar" and window._layout_control.isVisible()
+    narrowest = window.minimumSizeHint().width()
+    assert narrowest < 420
+    window.resize(narrowest, 600)
+    settle()
+    assert window.width() < 420
+    assert window._layout_host == "tabs" and window._layout_control.isVisible()
+    assert window.tabs.cornerWidget(Qt.Corner.TopLeftCorner) is window._layout_holder
+    row = window.tabs.tabBar()
+    assert row.geometry().left() >= window._layout_holder.geometry().right()
+    window.resize(1000, 600)
+    settle()
+    assert window._layout_host == "bar" and window._layout_control.isVisible()
+    assert window.tabs.cornerWidget(Qt.Corner.TopLeftCorner) is None
+
+
+def test_a_file_open_in_a_tab_is_marked_in_the_list(window, folder):
+    window.show()
+    library = window._library_window
+    assert not library._is_open(os.path.join(folder, "Plan.md"))
+    window.open_path(os.path.join(folder, "Plan.md"))
+    settle()
+    assert library._is_open(os.path.join(folder, "Plan.md"))
+    assert not library._is_open(os.path.join(folder, "Ideas.txt"))
 
 
 def test_the_window_with_its_panes_names_every_control(window):
@@ -403,7 +463,7 @@ r = {"window": w.width(),
      "before": [panels.is_open("sidebar"), panels.is_open("file_list"),
                 ed._view_splitter.width() < SPLIT_MIN_WIDTH, w.act_view_split.isEnabled()]}
 w._choose_view(SPLIT); settle()
-r["split"] = [panels.is_open("file_list"), w._shown_view(ed) == SPLIT,
+r["split"] = [panels.is_open("sidebar"), w._shown_view(ed) == SPLIT,
               ed._view_splitter.width() >= SPLIT_MIN_WIDTH]
 w._choose_view(WRITE); settle()
 r["write"] = [panels.is_open("file_list"), panels.is_open("sidebar")]
@@ -414,7 +474,7 @@ print("RESULT " + json.dumps(r))
 """
 
 
-def test_split_folds_the_file_list_and_the_sidebar_as_it_needs(tmp_path):
+def test_split_folds_the_sidebar_then_the_file_list_as_it_needs(tmp_path):
     # A window 1440 wide, on a screen of its own that has the room: the
     # Windows runner's screen is 1024 wide, narrower than Split needs at
     # all (preview_pane.SPLIT_MIN_WIDTH), and the system keeps a window
@@ -506,14 +566,59 @@ def test_the_view_menu_starts_with_the_panes(window):
     assert titles[:2] == ["view.sidebar", "view.file_list"]
 
 
-def test_the_file_list_has_its_own_button_beside_the_sidebars(window):
-    button = window._file_list_toggle
-    assert button.accessibleName() == "File List"
-    assert button.isChecked() == window._side_panels.is_open("file_list")
-    button.click()
-    assert not window._side_panels.is_open("file_list") and not button.isChecked()
-    button.click()
-    assert window._side_panels.is_open("file_list") and button.isChecked()
+def test_a_folder_chosen_while_the_list_is_folded_away_shows_its_files(window, folder):
+    # A full screen folds the list away under the sidebar's opening; the
+    # folders never stay without it: choosing one brings the list back.
+    window.show()
+    settle()
+    panels = window._side_panels
+    panels.fold("file_list")
+    assert panels.is_open("sidebar") and not panels.is_open("file_list")
+    # The arrow keys only move through the folders …
+    window._library_sidebar.select("recents", "", announce=True)
+    assert not panels.is_open("file_list")
+    # … a click or Return on one shows its files.
+    window._library_sidebar.activated.emit("recents", "")
+    assert panels.is_open("file_list")
+
+
+def test_with_the_toolbar_hidden_the_control_stands_at_the_start_of_the_tab_row(window):
+    window.show()
+    control = window._layout_control
+    window._library_window.set_layout("document")
+    window.act_show_toolbar.setChecked(False)       # View > Show Toolbar, off
+    settle()
+    # Nothing beside the document and no toolbar: still a way back in sight.
+    assert window.tabs.isAncestorOf(control) and control.isVisible()
+    control.segments[1].click()                     # Files and Document
+    assert window._file_list.isAncestorOf(control) and control.isVisible()
+    window.act_show_toolbar.setChecked(True)
+    window._library_window.set_layout("document")
+    settle()
+    assert window.format_bar.isAncestorOf(control) and control.isVisible()
+
+
+def test_a_place_picked_from_the_title_menu_shows_even_when_it_is_chosen_already(window, folder):
+    window.show()
+    library, files = window._library_window, window._file_list
+    library.set_layout("files")
+    files.show_folder(os.path.join(folder, "Pictures"))     # deeper, by the list itself
+    window._library_sidebar.select("folder", folder)
+    files.show_folder(os.path.join(folder, "Pictures"))
+    files.place_chosen.emit("folder", folder)               # the sidebar's choice already
+    assert files.current_folder() == folder
+
+
+def test_the_last_folder_removed_leaves_nothing_of_it_in_the_list(window, folder):
+    window.show()
+    settle()
+    panels, files = window._side_panels, window._file_list
+    assert files.current_folder() == folder
+    window._library.remove_root(folder)
+    settle()
+    assert files.current_folder() is None and files.model_.entries() == []
+    # The sidebar stands alone with its invitation, as before a folder was added.
+    assert panels.is_open("sidebar") and not panels.is_open("file_list")
 
 
 def test_the_file_menu_acts_on_the_lists_selection_while_it_has_the_keys(window, folder,

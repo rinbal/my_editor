@@ -1129,6 +1129,8 @@ from markdown_writer import holds_faithfully  # noqa: E402
     # What would be lost outside code, shown in code (a README's example).
     "So steht ein Verweis im Zitat:\n\n```\n> [r]: /u\n[s]: /w \"Titel\"\n*`code`*\n```\n\nUnd *weiter*.\n",
     "Eingerückt:\n\n    > [r]: /u\n    [s]: /w 'Titel'\n\nUnd *weiter*.\n",
+    # The side a table's second row sets a column to.
+    "| a | b | c | d |\n|:--|:-:|--:|---|\n| 1 | 2 | 3 | 4 |\n",
 ])
 def test_markdown_the_editor_can_hold(source):
     assert holds_faithfully(source)
@@ -1155,8 +1157,11 @@ def test_markdown_the_editor_can_hold(source):
     "```make\nall:\n\tcc main.c\n```\n",                      # a tab in code
     "all:\n\n    all:\n    \techo hi\n",                      # in indented code
     "> ```\n> \tx\n> ```\n",                                  # in a fence in a quote
-    "| a | b |\n| :--- | ---: |\n| 1 | 2 |\n",                    # alignment
     "| **a** | b |\n| --- | --- |\n| 1 | 2 |\n",                 # emphasis in a header
+    # Sides Qt's reader gives a table that the row found does not say: a
+    # second row no pipe ends, and one that is another table's.
+    "| h0 |\n|:-:\n| x |\n",
+    "para\n|-:|---|\n| h0 | h1 |\n- | :--\n| c | c |\n",
     "1. Run this:\n\n   ```sh\n   make\n   ```\n",            # code in a list item
     "Escaped \\[^1\\] stays literal.\n\n[^1]: A note.\n",    # an escaped mark (L3)
     # Gate RG-PG2E-d 4: a reference definition in a quote or a list item

@@ -36,6 +36,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QSizePolicy, QWidget
 
+import format_icons
 import theme
 
 # Room inside the track around the segments, and inside a segment around
@@ -48,6 +49,10 @@ MIN_HEIGHT = 26
 # The dot of a marked segment (something new waits there), at the upper
 # end of its label, inside the label's padding.
 MARK_SIZE = 6.0
+# A segment that shows a glyph in place of its label: the glyph's side,
+# and the room beside it.
+GLYPH_SIZE = 18
+GLYPH_PAD = 7
 
 
 class Colors(NamedTuple):
@@ -103,6 +108,7 @@ class Segment(QAbstractButton):
         self._action: Optional[QAction] = None
         self._keyboard_focus = False
         self._marked = False
+        self._glyph = ""
         self.setText(title)
         self.setCheckable(True)
         self.setAccessibleName(title)
@@ -128,14 +134,25 @@ class Segment(QAbstractButton):
     def is_marked(self) -> bool:
         return self._marked
 
+    def set_glyph(self, name: str) -> None:
+        """Draw the glyph ``name`` (format_icons.paint) in place of the
+        label: a small picture of what the segment shows. The label stays
+        the segment's name for its tooltip and for screen readers."""
+        self._glyph = name
+        self.updateGeometry()
+        self.update()
+
     def label_width(self) -> int:
+        if self._glyph:
+            return GLYPH_SIZE + 2 * GLYPH_PAD
         return self.fontMetrics().horizontalAdvance(self.text()) + 2 * LABEL_PAD
 
     def sizeHint(self) -> QSize:
         return QSize(self.label_width(), self._control.segment_height())
 
     def minimumSizeHint(self) -> QSize:
-        return QSize(2 * LABEL_PAD, self._control.segment_height())
+        width = self.label_width() if self._glyph else 2 * LABEL_PAD
+        return QSize(width, self._control.segment_height())
 
     def painted_text(self) -> str:
         """The label as it is drawn at the segment's current width."""
@@ -192,6 +209,12 @@ class Segment(QAbstractButton):
         label = QColor(palette.text if self.isChecked() else palette.muted)
         if not self.isEnabled():
             label.setAlphaF(label.alphaF() * 0.45)
+        if self._glyph:
+            side = float(GLYPH_SIZE)
+            format_icons.paint(self._glyph, painter,
+                               QRectF((self.width() - side) / 2.0, (self.height() - side) / 2.0,
+                                      side, side), label)
+            return
         painter.setPen(label)
         painter.setFont(self.font())
         text = self.painted_text()

@@ -308,11 +308,107 @@ def test_write_preview_and_split_in_the_window(tmp_path):
     assert r["wide_again"]["checked"] == [False, False, True]
     assert r["plain"] == {"switch_shown": False, "text": True}
     # Markdown opened as its text (raw HTML) has its preview too: drawn
-    # from its text, as it is published.
+    # from its text, its HTML as the apps that read such files show it.
     md = r["md_source"]
     assert md["as_text"] and md["switch_shown"] and md["preview"]
-    assert "A claim with <b>raw</b> HTML." in md["drawn"]
+    assert "A claim with raw HTML." in md["drawn"]
     assert "one" in md["drawn"] and "- one" not in md["drawn"]
+
+
+AS_IT_READS = r"""
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtWidgets import QApplication
+app = QApplication(sys.argv[:1])
+import main_window, settings
+
+w = main_window.MainWindow()
+w.resize(1500, 800)
+w.show()
+app.processEvents()
+
+
+def path_of(name, text):
+    path = os.path.join(os.environ["HOME"], name)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
+
+
+def state(ed):
+    pane = ed._preview_pane
+    return {"text": ed._view_splitter.widget(0).isVisible(),
+            "preview": bool(pane and pane.isVisible()),
+            "checked": [a.isChecked() for a in (w.act_view_write, w.act_view_preview,
+                                                 w.act_view_split)]}
+
+
+def bring_forward(ed):
+    w.tabs.setCurrentIndex(next(i for i in range(w.tabs.count())
+                                if w._editor_from_widget(w.tabs.widget(i)) is ed))
+    app.processEvents()
+
+
+r = {}
+plain = w.open_path(path_of("plain.md", "# Title\n\nWords.\n"))
+app.processEvents()
+r["plain"] = state(plain)
+page = w.open_path(path_of("page.md", "<h1 align=\"center\">Title</h1>\n\nPress <kbd>Tab</kbd>.\n"))
+app.processEvents()
+r["page"] = state(page)
+r["page_reads"] = page._preview_pane.view.toPlainText()
+r["page_has_focus"] = page.hasFocus()
+r["choice_kept"] = settings.load_settings().get("view_mode", "write")
+bring_forward(plain)
+r["plain_again"] = state(plain)
+bring_forward(page)
+r["page_again"] = state(page)
+w.act_view_write.trigger()                  # a view chosen is the window's again
+app.processEvents()
+r["page_write"] = state(page)
+w.resize(900, 800)
+app.processEvents()
+narrow = w.open_path(path_of("narrow.md", "Press <kbd>Tab</kbd>.\n"))
+app.processEvents()
+app.processEvents()
+r["narrow"] = state(narrow)
+w.act_view_write.trigger()
+app.processEvents()
+r["narrow_write"] = state(narrow)
+w.resize(1500, 800)
+app.processEvents()
+again = w.open_path(path_of("again.md", "Press <kbd>Tab</kbd>.\n"))
+app.processEvents()
+r["again"] = state(again)
+path_of("again.md", "No tags any more.\n")      # changed on disk: a document as any other
+w._reload_from_disk(again, quiet=True)
+app.processEvents()
+r["again_reloaded"] = state(again)
+for ed in (plain, page, narrow, again):
+    ed.document().setModified(False)
+w.close()
+print("RESULT " + json.dumps(r))
+"""
+
+
+def test_markdown_opened_as_its_text_shows_as_it_reads_beside_it(tmp_path):
+    """A file with HTML opens as its text; its tab shows it as it reads
+    beside the text, the reading side alone in a narrow window, until a
+    view is chosen. The window's choice and the other tabs stay."""
+    r = run_window_script(AS_IT_READS, tmp_path)
+    write = {"text": True, "preview": False, "checked": [True, False, False]}
+    both = {"text": True, "preview": True, "checked": [False, False, True]}
+    assert r["plain"] == write
+    assert r["page"] == both and r["page_has_focus"]
+    assert "Title" in r["page_reads"] and "Press Tab." in r["page_reads"]
+    assert r["choice_kept"] == "write"
+    assert r["plain_again"] == write and r["page_again"] == both
+    assert r["page_write"] == write
+    assert r["narrow"] == {"text": False, "preview": True, "checked": [False, True, False]}
+    assert r["narrow_write"] == write
+    # Read again from a file that lost its HTML, it shows what the window shows.
+    assert r["again"] == both and r["again_reloaded"] == write
 
 
 COLORED = r"""

@@ -63,6 +63,7 @@ from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from typing import Callable, List, Optional, Sequence, Tuple
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import (
     QFont, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument, QTextFormat,
     QTextImageFormat, QTextListFormat, QTextTable,
@@ -93,11 +94,13 @@ from doc_walk import (
 )
 import photo_group
 import photo_group_find
-from markdown_scan import (DELIMITER_ROW, ESCAPABLE, FENCE_LINE,
+from markdown_scan import (CENTER, DELIMITER_ROW, ESCAPABLE, FENCE_LINE, LEFT, RIGHT,
                            autolinks, bracketed, code_lines, code_tabs, descriptions, emphasized_code, empty_items,
                            ends_in_break, entities, escapes, fence_words, hard_breaks,
-                           lossy_definition, misread_blocks, pictures, set_apart, titled_link)
-from rich_text import code_info, normalize_after_markdown_load, same_code_block
+                           lossy_definition, misread_blocks, pictures, set_apart, table_sides,
+                           titled_link)
+from rich_text import (code_info, column_sides, normalize_after_markdown_load, same_code_block,
+                       set_row_sides, tables_of)
 
 log = logging.getLogger(__name__)
 
@@ -218,6 +221,7 @@ class _Block:
     language: str = ""         # what a code block's fence says (rich_text.code_info)
     code_text: str = ""
     rows: List[List[List[_Span]]] = field(default_factory=list)
+    sides: Tuple[Optional[str], ...] = ()  # a table's columns: each one's side (rich_text.column_side)
     bullet_text: str = ""      # a typed bullet line, exactly as typed
     group: int = -1            # which list an item belongs to
     other_marker: bool = False  # an item written with "*" or ")" (_set_list_markers)
@@ -418,7 +422,7 @@ def _table_block(table: QTextTable, image_target) -> _Block:
                 spans = [_plain_weight(span) for span in spans]
             row.append(_merged(spans))
         rows.append(row)
-    return _Block("table", rows=rows, spaced=True)
+    return _Block("table", rows=rows, sides=tuple(column_sides(table)), spaced=True)
 
 
 def _blocks_of_frame(frame, image_target) -> List[_Block]:
@@ -825,15 +829,23 @@ _BARE_PIPE = re.compile(r"(?<!\\)((?:\\\\)*)\|")
 
 def _table_markdown(block: _Block) -> str:
     return pipe_table([[_inline_markdown(spans, hard_break=" ") for spans in row]
-                       for row in block.rows])
+                       for row in block.rows], block.sides)
 
 
-def pipe_table(rows: Sequence[Sequence[str]]) -> str:
+# How a table's second row sets a column to a side (None: to none).
+_SIDE_MARKS = {None: " --- ", LEFT: " :--- ", CENTER: " :---: ", RIGHT: " ---: "}
+
+
+def pipe_table(rows: Sequence[Sequence[str]], sides: Sequence[Optional[str]] = ()) -> str:
     """A table as Markdown (a pipe table), its first row the header:
-    ``rows`` of cells, each a cell's words as Markdown on one line."""
+    ``rows`` of cells, each a cell's words as Markdown on one line, and
+    the side each column is set to (markdown_scan.LEFT, CENTER, RIGHT;
+    none for the columns ``sides`` leaves out)."""
     if not rows:
         return ""
     width = max(len(row) for row in rows)
+    marks = [_SIDE_MARKS[side] for side in sides][:width]
+    marks += [_SIDE_MARKS[None]] * (width - len(marks))
 
     def cell(text: str) -> str:
         # Every pipe escaped that is not yet (one a file escaped is).
@@ -844,7 +856,7 @@ def pipe_table(rows: Sequence[Sequence[str]]) -> str:
         cells = [cell(text) for text in row] + [" "] * (width - len(row))
         lines.append("| " + " | ".join(cells) + " |")
         if index == 0:
-            lines.append("|" + "|".join([" --- "] * width) + "|")
+            lines.append("|" + "|".join(marks) + "|")
     return "\n".join(lines)
 
 
@@ -976,7 +988,7 @@ def _shape(laid_out: List[Tuple[str, _Block]]) -> list:
     readings the writer would write differently differ in it, though they
     show the same (holds_faithfully)."""
     return [(between, block.kind, block.level, block.ordered, block.number, block.task,
-             block.other_marker, block.language, block.quote)
+             block.other_marker, block.language, block.quote, block.sides)
             for between, block in laid_out]
 
 
@@ -1188,8 +1200,8 @@ def _local_only(fmt) -> bool:
 # list item (it moves out of the item), an escaped footnote mark, raw
 # HTML, a paragraph continued inside a list
 # item, and lines that wrap inside a paragraph (a draft saved as plain
-# text by an earlier version). Also (below): a tab inside fenced code, a
-# column's alignment, emphasis in a table's header
+# text by an earlier version). Also (below): a tab inside fenced code,
+# emphasis in a table's header
 # row, a link title (markdown_scan.titled_link), a link reference
 # definition in a quote or a list item or with a title
 # (markdown_scan.lossy_definition), emphasis around nothing but code
@@ -1564,10 +1576,56 @@ def _read_counting(doc: QTextDocument, markdown: str, features=READ_FEATURES, *,
         doc.setMarkdown(given, features)
         joined, kept = -1, False
     normalize_after_markdown_load(doc)
+    sided = _keep_sides(doc, given)
     if groups:
         # Pictures that follow each other show as one group (photo_group).
         photo_group_find.fold(doc)
-    return joined == marked and kept
+    return joined == marked and kept and sided
+
+
+def _keep_sides(doc: QTextDocument, markdown: str) -> bool:
+    """Give each table of ``doc`` the sides its second row in ``markdown``
+    sets its columns to: every cell of a column, the header's too, which
+    Qt's reader leaves out and the writer goes by (rich_text.column_side).
+    False when the tables read are not the ones the Markdown shows, or
+    are read otherwise than it says (a line that only looks like a
+    table's second row, a table in a quote, a second row no pipe ends):
+    then no table is given a side, and the file opens as its text."""
+    found = table_sides(markdown)
+    tables = tables_of(doc)
+    if [table.columns() for table in tables] != [len(sides) for sides in found]:
+        # Not the same tables: nothing is lost only where neither says a
+        # side, the Markdown in a second row nor Qt's reader in a cell.
+        return not (any(side for sides in found for side in sides)
+                    or any(_read_side(table, column) for table in tables
+                           for column in range(table.columns())))
+    if not all(_read_as(table, sides) for table, sides in zip(tables, found)):
+        return False                    # a table read otherwise than the row found says
+    for table, sides in zip(tables, found):
+        if any(sides):
+            for row in range(table.rows()):
+                set_row_sides(table, row, sides)
+    return True
+
+
+def _read_as(table: QTextTable, sides: Sequence[Optional[str]]) -> bool:
+    """Whether Qt's reader set the columns of ``table`` where ``sides``
+    say; a table of a header alone shows nothing of it."""
+    return table.rows() < 2 or all(
+        _read_side(table, column) == (side if side in (CENTER, RIGHT) else None)
+        for column, side in enumerate(sides))
+
+
+def _read_side(table: QTextTable, column: int) -> Optional[str]:
+    """The side Qt's reader set a column's first row under the header to,
+    when it is the middle or the right (the left is where it sets every
+    cell); None for a table of a header alone."""
+    if table.rows() < 2:
+        return None
+    alignment = table.cellAt(1, column).firstCursorPosition().blockFormat().alignment()
+    if alignment & Qt.AlignmentFlag.AlignHCenter:
+        return CENTER
+    return RIGHT if alignment & Qt.AlignmentFlag.AlignRight else None
 
 
 def _read_once(doc: QTextDocument, markdown: str, features, alts: dict,
@@ -2036,7 +2094,7 @@ def _label_tags(markdown: str) -> List[Tuple[int, int]]:
 # The names of HTML's elements: the WHATWG HTML standard's index of the
 # elements (MathML's and SVG's roots among them) and the elements it
 # lists as obsolete, and "image", which its parser reads as "img".
-_HTML_ELEMENTS = frozenset("""
+HTML_ELEMENTS = frozenset("""
     a abbr address area article aside audio b base bdi bdo blockquote body br button canvas
     caption cite code col colgroup data datalist dd del details dfn dialog div dl dt em embed
     fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i
@@ -2055,12 +2113,12 @@ _TAG_NAME = re.compile(r"</?([A-Za-z][\w-]*)")
 def _tag_is_its_text(tag: str) -> bool:
     """Whether ``tag`` in a link's words is words in angle brackets, not
     HTML a writer meant ("<y>", not "<sup>", "<br>", "<my-card>" or a
-    comment): its name no element's (_HTML_ELEMENTS) and no custom
+    comment): its name no element's (HTML_ELEMENTS) and no custom
     element's (one with a hyphen); and whether, its "<" escaped, it reads
     as the words it is, in the link's format alone: nothing in it a reader
     takes for emphasis, code, an entity or an escape."""
     name = _TAG_NAME.match(tag)
-    if name is None or "-" in name.group(1) or name.group(1).lower() in _HTML_ELEMENTS:
+    if name is None or "-" in name.group(1) or name.group(1).lower() in HTML_ELEMENTS:
         return False
     doc = QTextDocument()
     doc.setMarkdown(f"[\\{tag}](u)", READ_FEATURES)
@@ -2314,13 +2372,14 @@ _MOST_COLUMNS = 128
 
 
 def _table_loses(markdown: str) -> bool:
-    """Whether a table says what the editor's tables cannot keep: a
-    column's alignment, emphasis in its header row (the header is bold by
-    its own format there), or more columns than Qt's reader takes."""
+    """Whether a table says what the editor's tables cannot keep: emphasis
+    in its header row (the header is bold by its own format there), or
+    more columns than Qt's reader takes. (The side a column is set to is
+    kept: _keep_sides.)"""
     lines = markdown.split("\n")
     for index in range(1, len(lines)):
         if DELIMITER_ROW.match(lines[index]) and "|" in lines[index - 1]:
-            if (":" in lines[index] or _HEADER_EMPHASIS.search(lines[index - 1])
+            if (_HEADER_EMPHASIS.search(lines[index - 1])
                     or lines[index].strip().strip("|").count("|") >= _MOST_COLUMNS):
                 return True
     return False
@@ -2430,6 +2489,6 @@ def document_to(doc, flavor: str, image_target: Optional[ImageTarget] = None) ->
 __all__: Tuple[str, ...] = (
     "MARKDOWN", "NOTE", "document_blocks", "document_to", "document_to_markdown",
     "document_to_note_text", "has_local_only_formatting", "holds_faithfully",
-    "image_markdown", "link_markdown", "literal_footnotes", "literal_text", "read_markdown", "READ_FEATURES",
-    "PASTE_FEATURES", "remove_local_only_formatting",
+    "HTML_ELEMENTS", "image_markdown", "link_markdown", "literal_footnotes", "literal_text",
+    "read_markdown", "READ_FEATURES", "PASTE_FEATURES", "remove_local_only_formatting",
 )

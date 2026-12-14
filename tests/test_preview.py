@@ -360,3 +360,112 @@ def test_a_narrow_preview_shows_the_runs_strips_one_picture_a_line():
     assert narrow.document().revision() == revision          # by its layout alone
     wide.close()
     narrow.close()
+
+
+# -- a document on a page of its own ----------------------------------------------------
+#
+# The document's preview when nothing is published (body_document's
+# ``reading``): a Markdown file as the apps that read such files show it.
+# An article's body stays as the Nostr readers show it.
+
+def test_a_document_of_its_own_shows_its_html_and_an_article_does_not():
+    markdown = "Press <kbd>Tab</kbd>.\n"
+    assert pv.body_document(markdown, reading=True).toPlainText() == "Press Tab."
+    assert pv.body_document(markdown).toPlainText() == "Press <kbd>Tab</kbd>."
+
+
+def test_an_alert_is_named_in_its_color():
+    markdown = "> [!WARNING]\n> Mind the gap.\n"
+    doc = pv.body_document(markdown, reading=True)
+    assert doc.begin().text() == "Warning Mind the gap."
+    name = doc.find("Warning").charFormat()
+    assert name.fontWeight() == QFont.Weight.Bold
+    assert name.foreground().color().name() == "#9a6700"
+    assert pv.body_document(markdown).begin().text() == "[!WARNING] Mind the gap."
+    # Only a mark written as plain words is one.
+    for written in ("> \\[!NOTE]\n> a\n", "> `[!NOTE]`\n> a\n", "> **[!NOTE]**\n> a\n"):
+        assert pv.body_document(written, reading=True).begin().text() == "[!NOTE] a"
+
+
+def test_code_has_its_languages_colors_on_a_page_of_its_own():
+    markdown = "```python\ndef f():\n    return 1\n```\n"
+
+    def colors(doc):
+        # Laid over the text, as the editor's highlighter lays them.
+        return {over.format.foreground().color().name() for block in blocks(doc)
+                for over in block.layout().formats()}
+    assert not colors(pv.body_document(markdown))
+    assert len(colors(pv.body_document(markdown, reading=True))) > 1
+
+
+def test_pictures_on_a_page_of_its_own_keep_their_size():
+    """As wide as the picture is or as its tag says, never wider than the
+    column; one that is not at hand is the words that describe it, with
+    its link. An article's picture is as wide as the column."""
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QApplication as App
+
+    def at_hand(name):
+        if name.endswith(".svg"):
+            return None
+        return QImage(*((2000, 1000) if "big" in name else (120, 40)), QImage.Format.Format_RGB32)
+
+    def widths(view):
+        return [round(fmt.toImageFormat().width()) for block in iter_blocks(view.document())
+                for _text, fmt in iter_block_runs(block) if fmt.isImageFormat()]
+    markdown = ('![a](small.png) one\n\n![b](big.png) two\n\n<img src="small.png" width="60"> three\n\n'
+                '[![Build](https://img.example/badge.svg)](https://a.example) four\n')
+    view = unclamped(pv.NostrPreview(images=at_hand))
+    view.resize(1000, 2000)
+    view.show_markdown("![a](small.png) one\n")
+    view.show()
+    App.processEvents()
+    (column,) = widths(view)
+    assert column > 600
+    view.show_markdown(markdown, reading=True)
+    App.processEvents()
+    assert widths(view) == [120, column, 60]
+    assert view.document().find("Build").charFormat().anchorHref() == "https://a.example"
+    view.close()
+
+
+def test_a_click_on_a_summary_opens_its_section_and_it_stays_open_when_drawn_again():
+    from PySide6.QtCore import QPoint, Qt, QUrl
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication as App
+    markdown = "<details>\n<summary>More about it</summary>\n\nHidden words.\n\n</details>\n\nAfter.\n"
+
+    def seen(view):
+        return [block.text() for block in iter_blocks(view.document())
+                if block.isVisible() and block.text()]
+    view = unclamped(pv.NostrPreview())
+    view.resize(900, 600)
+    view.show_markdown(markdown, reading=True)
+    view.show()
+    App.processEvents()
+    assert seen(view) == ["\u25b8\xa0More about it", "After."]
+    line = view.document().documentLayout().blockBoundingRect(view.document().begin())
+    words = QPoint(round(line.left() + 80), round(line.center().y()))       # on its words
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=words)
+    assert seen(view) == ["\u25be\xa0More about it", "Hidden words.", "After."]
+    # Drawn again as it is typed, a section more above it: told by its
+    # summary's words, it stays open, and the new one starts closed.
+    view.show_markdown("<details><summary>New</summary>\n\nNew words.\n\n</details>\n\n"
+                       + markdown, reading=True)
+    assert "Hidden words." in seen(view) and "New words." not in seen(view)
+    # Its link, as the keyboard follows it.
+    view.anchorClicked.emit(QUrl(view.document().find("\u25be").charFormat().anchorHref()))
+    assert "Hidden words." not in seen(view)
+    view.close()
+
+
+def test_an_alert_keeps_its_color_beside_a_picture_that_is_not_at_hand():
+    from PySide6.QtWidgets import QApplication as App
+    view = unclamped(pv.NostrPreview(images=lambda name: None))
+    view.resize(900, 600)
+    view.show_markdown("> [!WARNING]\n> ![A shot](missing.png) See it.\n", reading=True)
+    view.show()
+    App.processEvents()
+    assert view.document().begin().text() == "Warning\u2028A shot See it."
+    assert view.document().find("Warning").charFormat().foreground().color().name() == "#9a6700"
+    view.close()

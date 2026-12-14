@@ -21,6 +21,12 @@ kept, ``**`` stays literal, links, hashtags and mentions are colored, and
 images (by file extension) show below the text, their address taken out
 of it, as Damus and Primal do.
 
+A document nothing of which is published (no Nostr account in use) is
+shown on a page of its own instead (body_document's ``reading``), the way
+the apps that read Markdown files show it: its HTML with its look
+(markdown_html), GitHub's alerts named, code in its language's colors,
+pictures at their own size.
+
 In both, a ``nostr:`` reference to a person shows as "@Name" (their
 name when it is known, a shortened key otherwise); one to a note or an
 article shows as a labelled link, since cards differ between apps.
@@ -48,7 +54,7 @@ from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Sequence
 
 import shiboken6
-from PySide6.QtCore import QDate, QUrl
+from PySide6.QtCore import QDate, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtGui import (
     QColor,
@@ -56,6 +62,7 @@ from PySide6.QtGui import (
     QFontMetricsF,
     QImage,
     QPainter,
+    QSyntaxHighlighter,
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
@@ -67,15 +74,18 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QTextBrowser
 
 import bare_pictures
+import highlighter
 import i18n
+import markdown_html
 import media_files
 import rich_text
 import text_look
 import word_count
 from fonts import monospace_family
 from text_size import text_size
-from doc_walk import doc_length, doc_offset, iter_blocks
-from i18n import _, ngettext
+from doc_walk import (ESCAPED_TEXT_PROPERTY, LINE_SEPARATOR, doc_length, doc_offset,
+                      iter_blocks)
+from i18n import _, ngettext, pgettext
 import photo_group
 import photo_group_drawing
 import photo_group_view
@@ -238,50 +248,61 @@ def _CODE_FAMILIES() -> List[str]:
     return [monospace_family(), "monospace"]
 
 
+_HEADING_SIZES = {1: 22.0, 2: 18.0, 3: 15.0}
+
+
 def _style_body(first_block, colors: Palette) -> None:
     """Give the rendered Markdown the readers' look, block by block, from
     ``first_block`` to the end."""
-    heading_sizes = {1: 22.0, 2: 18.0, 3: 15.0}
     block = first_block
     while block.isValid():
-        fmt = block.blockFormat()
-        cursor = QTextCursor(block)
-        heading = fmt.headingLevel()
-        quote = fmt.property(QTextFormat.Property.BlockQuoteLevel)
-        in_table = cursor.currentTable() is not None
-        if heading:
-            fmt.setTopMargin(22)
-            fmt.setBottomMargin(8)
-            char = _char(size=heading_sizes.get(heading, 13.5), bold=True, color=colors.text)
-        elif rich_text.is_code_block(block):
-            # One box behind the whole block is painted (text_look), with
-            # room around its lines; a background per line would leave a
-            # gap between them.
-            first, last = rich_text.code_run(block)
-            fmt.clearBackground()
-            fmt.setLeftMargin(text_look.CODE_PAD_X + 2)
-            fmt.setRightMargin(text_look.CODE_PAD_X + 2)
-            fmt.setTopMargin(10 if block == first else 0)
-            fmt.setBottomMargin(14 if block == last else 0)
-            fmt.setLineHeight(135, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
-            char = _char(size=12, color=colors.text, family=_CODE_FAMILIES())
-        elif in_table:
-            fmt.setBottomMargin(0)
-            char = _char(size=12.5, color=colors.text, family=SERIF)
-        else:
-            color = colors.muted if isinstance(quote, int) and quote > 0 else colors.text
-            char = _char(size=13.5, color=color, family=SERIF)
-            fmt.setLineHeight(*_line_height(block, char))
-            # List items sit closer together than paragraphs.
-            if block.textList() is not None:
-                fmt.setTopMargin(0)
-            fmt.setBottomMargin(4 if block.textList() is not None else 12)
-            if isinstance(quote, int) and quote > 0:
-                # Room for a bar beside each level (text_look).
-                fmt.setLeftMargin(20 * quote)
-        cursor.setBlockFormat(fmt)
-        _merge_fragments(block, char, colors)
+        _style_block(block, colors)
         block = block.next()
+
+
+def _style_block(block, colors: Palette) -> None:
+    """The readers' look for one block: its room, its type and its color."""
+    fmt = block.blockFormat()
+    char = _block_look(block, fmt, colors)
+    QTextCursor(block).setBlockFormat(fmt)
+    _merge_fragments(block, char, colors)
+
+
+def _block_look(block, fmt: QTextBlockFormat, colors: Palette) -> QTextCharFormat:
+    """The type and color of a block's words, and in ``fmt``, its block
+    format, the room it has."""
+    heading = fmt.headingLevel()
+    quote = fmt.property(QTextFormat.Property.BlockQuoteLevel)
+    if heading:
+        fmt.setTopMargin(22)
+        fmt.setBottomMargin(8)
+        return _char(size=_HEADING_SIZES.get(heading, 13.5), bold=True, color=colors.text)
+    if rich_text.is_code_block(block):
+        # One box behind the whole block is painted (text_look), with
+        # room around its lines; a background per line would leave a
+        # gap between them.
+        first, last = rich_text.code_run(block)
+        fmt.clearBackground()
+        fmt.setLeftMargin(text_look.CODE_PAD_X + 2)
+        fmt.setRightMargin(text_look.CODE_PAD_X + 2)
+        fmt.setTopMargin(10 if block == first else 0)
+        fmt.setBottomMargin(14 if block == last else 0)
+        fmt.setLineHeight(135, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        return _char(size=12, color=colors.text, family=_CODE_FAMILIES())
+    if QTextCursor(block).currentTable() is not None:
+        fmt.setBottomMargin(0)
+        return _char(size=12.5, color=colors.text, family=SERIF)
+    color = colors.muted if isinstance(quote, int) and quote > 0 else colors.text
+    char = _char(size=13.5, color=color, family=SERIF)
+    fmt.setLineHeight(*_line_height(block, char))
+    # List items sit closer together than paragraphs.
+    if block.textList() is not None:
+        fmt.setTopMargin(0)
+    fmt.setBottomMargin(4 if block.textList() is not None else 12)
+    if isinstance(quote, int) and quote > 0:
+        # Room for a bar beside each level (text_look).
+        fmt.setLeftMargin(20 * quote)
+    return char
 
 
 def _zoom_place() -> float:
@@ -353,9 +374,15 @@ MARKDOWN_FEATURES = QTextDocument.MarkdownFeature(
 
 def body_document(markdown: str, *, names: Optional[NameLookup] = None,
                   media_names: Optional[MediaNames] = None,
-                  dark: bool = False, parent=None) -> QTextDocument:
-    """Markdown as the readers show an article's body: the document's
-    preview when nothing is published."""
+                  dark: bool = False, reading: bool = False, parent=None) -> QTextDocument:
+    """Markdown as the readers show an article's body.
+
+    ``reading`` is the document's preview when nothing is published: a
+    Markdown file on a page of its own, as the apps that read such files
+    show it. Its HTML has its look (markdown_html), a quote that starts
+    with one of GitHub's alert marks is that alert, and code has its
+    language's colors. An article's body has none of the three: NIP-23
+    rules HTML out, and the Nostr readers show code plain."""
     doc = QTextDocument(parent)
     doc.setDocumentMargin(0)
     # List markers are drawn in the document's font: the body's, so they
@@ -364,14 +391,111 @@ def body_document(markdown: str, *, names: Optional[NameLookup] = None,
     body.setFamilies(SERIF)
     body.setPointSizeF(13.5)
     doc.setDefaultFont(body)
+    kept = markdown_html.Held()
+    if reading:
+        markdown, kept = markdown_html.held(markdown)
     read_markdown(doc, markdown_for_preview(markdown, names, media_names), MARKDOWN_FEATURES)
     # A picture's address standing bare is the picture, as on the page.
     bare_pictures.show(doc)
+    markdown_html.show(doc, kept, dark=dark)
     notes = _render_footnotes(doc)
     _style_body(doc.begin(), palette(dark))
+    if reading:
+        _show_alerts(doc, dark)
+        _CodeColors(doc, dark).rehighlight()
     if notes:
         _anchor_notes(doc, len(notes))
     return doc
+
+
+# --------------------------------------------------------------------------- #
+# A document on a page of its own                                              #
+# --------------------------------------------------------------------------- #
+
+# GitHub's alerts: a quote whose first line is one of these marks
+# (docs.github.com, "Basic writing and formatting syntax", Alerts), with
+# the name and the color GitHub gives each, light and dark.
+_ALERT = re.compile(r"\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \u2028]*", re.IGNORECASE)
+_ALERT_COLORS = {
+    "NOTE": ("#0969DA", "#4493F8"), "TIP": ("#1A7F37", "#3FB950"),
+    "IMPORTANT": ("#8250DF", "#AB7DF8"), "WARNING": ("#9A6700", "#D29922"),
+    "CAUTION": ("#CF222E", "#F85149"),
+}
+
+
+def _alert_names() -> dict:
+    return {
+        "NOTE": pgettext("alert in a document", "Note"),
+        "TIP": pgettext("alert in a document", "Tip"),
+        "IMPORTANT": pgettext("alert in a document", "Important"),
+        "WARNING": pgettext("alert in a document", "Warning"),
+        "CAUTION": pgettext("alert in a document", "Caution"),
+    }
+
+
+def _show_alerts(doc: QTextDocument, dark: bool) -> None:
+    """Each quote that opens with an alert's mark, named as that alert: the
+    mark gives way to the alert's name on a line of its own, bold, in its
+    color."""
+    names = _alert_names()
+    for block in iter_blocks(doc):
+        depth = rich_text.quote_depth(block)
+        mark = _ALERT.match(block.text()) if depth else None
+        if mark is None or rich_text.quote_depth(block.previous()) >= depth \
+                or not _plain_words(block, doc_length(mark.group(0).rstrip())):
+            continue
+        kind = mark.group(1).upper()
+        cursor = QTextCursor(block)
+        cursor.setPosition(block.position() + doc_length(mark.group(0)),
+                           QTextCursor.MoveMode.KeepAnchor)
+        look = QTextCharFormat(cursor.charFormat())
+        look.setFontWeight(QFont.Weight.Bold)
+        look.setForeground(QColor(_ALERT_COLORS[kind][1 if dark else 0]))
+        ends = mark.end() == len(block.text())
+        cursor.insertText(names[kind], look)
+        if not ends:
+            cursor.insertText(LINE_SEPARATOR)
+
+
+def _plain_words(block, length: int) -> bool:
+    """Whether the first ``length`` places of a block are words as typed:
+    no code, no emphasis, no link, nothing a file escaped."""
+    it = block.begin()
+    while not it.atEnd():
+        fragment = it.fragment()
+        if fragment.isValid() and fragment.position() - block.position() < length:
+            look = fragment.charFormat()
+            if (look.fontFixedPitch() or look.fontItalic() or look.fontStrikeOut()
+                    or look.isAnchor() or look.fontWeight() > QFont.Weight.Normal
+                    or look.hasProperty(ESCAPED_TEXT_PROPERTY)):
+                return False
+        it += 1
+    return True
+
+
+class _CodeColors(QSyntaxHighlighter):
+    """Each code block in the colors of the language its fence names, the
+    ones the editor gives it (highlighter.code_rules), laid over the text
+    as the editor's own highlighter lays them: nothing of them is in the
+    document, and a long line costs no more than its length. The
+    document keeps it."""
+
+    def __init__(self, doc: QTextDocument, dark: bool) -> None:
+        super().__init__(doc)
+        self._dark = dark
+
+    def highlightBlock(self, text: str) -> None:
+        block = self.currentBlock()
+        language = highlighter.canonical_language(rich_text.code_language(block))
+        if language is None or language == "markdown":
+            self.setCurrentBlockState(0)
+            return
+        before = block.previous()
+        # A construct goes on only from the line before in the same block.
+        state = (max(0, self.previousBlockState())
+                 if before.isValid() and rich_text.same_code_block(before, block) else 0)
+        self.setCurrentBlockState(
+            highlighter.code_rules(language, self._dark).apply(text, state, self.setFormat))
 
 
 # --------------------------------------------------------------------------- #
@@ -664,6 +788,14 @@ class NostrPreview(QTextBrowser):
         self._media_names = media_names
         self._dark = dark
         self._play = play
+        # Whether the shown document is one on a page of its own
+        # (body_document's ``reading``): its pictures keep their size.
+        self._reading = False
+        # The sections (markdown_html) opened or closed here, by what
+        # tells them apart (Section.key): kept while the document is drawn
+        # again as it is typed.
+        self._sections: dict = {}
+        self._over_summary = False
         # The text size the shown document is at (scale_text).
         self._scale = 1.0
         text_size().changed.connect(self._follow_text_size)
@@ -677,7 +809,9 @@ class NostrPreview(QTextBrowser):
 
     def _follow_link(self, url: QUrl) -> None:
         address = url.toString()
-        if self._play is not None and player_label(address, None):
+        if url.scheme() == markdown_html.SECTION_LINK and url.path().isdigit():
+            self._toggle_section(int(url.path()))
+        elif self._play is not None and player_label(address, None):
             self._play(address)
         else:
             QDesktopServices.openUrl(url)
@@ -697,10 +831,14 @@ class NostrPreview(QTextBrowser):
                                     media_names=self._media_names, dark=self._dark,
                                     parent=self))
 
-    def show_markdown(self, markdown: str, *, names: Optional[NameLookup] = None) -> None:
-        """Markdown as it reads, without an article's header."""
+    def show_markdown(self, markdown: str, *, names: Optional[NameLookup] = None,
+                      reading: bool = False) -> None:
+        """Markdown as it reads, without an article's header: an article's
+        body, or with ``reading`` a document on a page of its own
+        (body_document)."""
         self._show(body_document(markdown, names=names, media_names=self._media_names,
-                                 dark=self._dark, parent=self))
+                                 dark=self._dark, reading=reading, parent=self),
+                   reading=reading)
 
     def show_note(self, text: str, *, author: str = "",
                   names: Optional[NameLookup] = None) -> None:
@@ -717,11 +855,15 @@ class NostrPreview(QTextBrowser):
         painter.end()
         super().paintEvent(event)
 
-    def _show(self, doc: QTextDocument) -> None:
+    def _show(self, doc: QTextDocument, *, reading: bool = False) -> None:
         # The document's parent is this view, so its images are asked for
         # through loadResource below; the one it replaces goes.
         previous = self.document()
         self._scale = 1.0
+        self._reading = reading
+        if reading:
+            self._describe_missing(doc)
+            markdown_html.show_sections(doc, self._section_open)
         # Photo groups sized as readers size them, from the pictures this
         # view loads (photo_group_view).
         photo_group_view.install(doc, photo_group_view.resource_sizes(doc))
@@ -774,26 +916,122 @@ class NostrPreview(QTextBrowser):
         photo_group_view.set_screen_height(self.document(), self.viewport().height())
         self._fit_images(column)
 
-    def _fit_images(self, width: int) -> None:
+    # -- sections that open and close ------------------------------------------
+
+    def _section_open(self, section) -> bool:
+        return self._sections.get(section.key, section.starts_open)
+
+    def _toggle_section(self, number: int) -> None:
+        """Open the section ``number`` if it is closed, close it if open."""
         doc = self.document()
-        block = doc.begin()
-        while block.isValid():
+        for section in markdown_html.sections(doc):
+            if section.number == number:
+                self._sections[section.key] = not self._section_open(section)
+                markdown_html.show_sections(doc, self._section_open)
+                self.viewport().update()
+                return
+
+    def _summary_at(self, pos) -> Optional[int]:
+        """The section whose summary is on the line at ``pos`` in the
+        viewport, where no link is; None for none."""
+        if self.anchorAt(pos):
+            return None
+        block = self.cursorForPosition(pos).block()
+        fmt = block.blockFormat()
+        if not fmt.hasProperty(markdown_html.SUMMARY):
+            return None
+        line = self.document().documentLayout().blockBoundingRect(block)
+        y = pos.y() + self.verticalScrollBar().value()
+        return int(fmt.property(markdown_html.SUMMARY)) if line.top() <= y <= line.bottom() \
+            else None
+
+    def mouseReleaseEvent(self, event) -> None:
+        # A click anywhere on a summary's line opens or closes its section,
+        # as in a browser; dragging over it selects its words.
+        selecting = self.textCursor().hasSelection()
+        super().mouseReleaseEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton and not selecting \
+                and not self.textCursor().hasSelection():
+            number = self._summary_at(event.position().toPoint())
+            if number is not None:
+                self._toggle_section(number)
+
+    def mouseMoveEvent(self, event) -> None:
+        super().mouseMoveEvent(event)
+        over = self._summary_at(event.position().toPoint()) is not None
+        if over:
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+        elif self._over_summary:
+            self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
+        self._over_summary = over
+
+    def _pictures(self, doc: QTextDocument) -> list:
+        """Each picture of ``doc`` that stands by itself, as (where it
+        starts, its length, its format). A group's pictures are sized by
+        its layout (photo_group_view)."""
+        found = []
+        for block in iter_blocks(doc):
             it = block.begin()
             while not it.atEnd():
                 fragment = it.fragment()
                 fmt = fragment.charFormat()
-                # A group's pictures are sized by its layout
-                # (photo_group_view).
                 if fragment.isValid() and fmt.isImageFormat() \
                         and not fmt.hasProperty(photo_group.UNIT):
-                    image = fmt.toImageFormat()
-                    if int(image.width()) != width:
-                        image.setWidth(width)
-                        image.clearProperty(QTextFormat.Property.ImageHeight)
-                        cursor = QTextCursor(doc)
-                        cursor.setPosition(fragment.position())
-                        cursor.setPosition(fragment.position() + fragment.length(),
-                                           QTextCursor.MoveMode.KeepAnchor)
-                        cursor.setCharFormat(image)
+                    found.append((fragment.position(), fragment.length(), fmt.toImageFormat()))
                 it += 1
-            block = block.next()
+        return found
+
+    def _describe_missing(self, doc: QTextDocument) -> None:
+        """In a document on a page of its own, a picture that is not at
+        hand (on its way, or one this app does not show) gives way to the
+        words that describe it, as in a browser; they keep its link. One
+        without such words keeps its place."""
+        sizes = photo_group_view.resource_sizes(doc)
+        colors = palette(self._dark)
+        for position, length, image in reversed(self._pictures(doc)):
+            words = image.property(QTextFormat.Property.ImageAltText)
+            if not words or sizes(image.name()) is not None:
+                continue
+            cursor = QTextCursor(doc)
+            cursor.setPosition(position)
+            cursor.setPosition(position + length, QTextCursor.MoveMode.KeepAnchor)
+            # In the look of the words of its paragraph; nothing else of
+            # the paragraph is touched (an alert keeps its color).
+            look = _block_look(cursor.block(), cursor.blockFormat(), colors)
+            if image.isAnchor():
+                look.setAnchor(True)
+                look.setAnchorHref(image.anchorHref())
+                look.setForeground(QColor(colors.link))
+            cursor.insertText(str(words), look)
+
+    def _picture_size(self, image: QTextImageFormat, column: int) -> tuple:
+        """How wide and how tall (0: as its shape gives) a picture shows in
+        a column ``column`` wide. An article's picture is as wide as the
+        column, as in the reading apps. In a document on a page of its own
+        it has the size its tag gives it, or its own, and is no wider than
+        the column; one that is not at hand keeps a small place."""
+        if not self._reading:
+            return column, 0
+        own = photo_group_view.resource_sizes(self.document())(image.name()) or (160, 90)
+        width = int(image.property(markdown_html.GIVEN_WIDTH) or 0)
+        height = int(image.property(markdown_html.GIVEN_HEIGHT) or 0)
+        if not width:
+            width = round(own[0] * height / own[1]) if height else own[0]
+        if width > column:
+            width, height = column, round(height * column / width)
+        return max(1, width), height
+
+    def _fit_images(self, width: int) -> None:
+        doc = self.document()
+        for position, length, image in self._pictures(doc):
+            wide, tall = self._picture_size(image, width)
+            if (int(image.width()), int(image.height())) != (wide, tall):
+                image.setWidth(wide)
+                if tall:
+                    image.setHeight(tall)
+                else:
+                    image.clearProperty(QTextFormat.Property.ImageHeight)
+                cursor = QTextCursor(doc)
+                cursor.setPosition(position)
+                cursor.setPosition(position + length, QTextCursor.MoveMode.KeepAnchor)
+                cursor.setCharFormat(image)
