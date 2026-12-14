@@ -12,9 +12,12 @@ MainWindow._uninstall), then each system's own way of removing an app:
               folder tells it whether to delete the settings too, so it
               asks nothing more.
     macOS     the app moves to the Trash.
-    .deb      the system asks for the password and removes the package.
+    .deb      the system asks for the password and removes the package;
+              closing that prompt opens MyEditor again, as it was.
     AppImage  the file, and its menu entry if MyEditor made one, move to
               the Trash.
+
+Everything happens once MyEditor has quit (Uninstaller explains why).
 
 Settings, saved accounts and backups stay unless the person ticks the box,
 so installing again brings everything back. When ticked, they go once
@@ -37,7 +40,7 @@ import posixpath
 import shlex
 import sys
 
-from PySide6.QtCore import QFile, QObject, QProcess, Signal
+from PySide6.QtCore import QObject, QProcess, Signal
 
 import appimage_menu
 import user_dirs
@@ -62,13 +65,11 @@ TRASHED_NAME = "MyEditor Settings"
 _SETTINGS_PART = "Settings and accounts"
 _CACHE_PART = "Backups and logs"
 
-# pkexec's answer when the person closed the password prompt (pkexec(1)).
-_PKEXEC_DISMISSED = 126
-
-
 # A named mark that exists while MyEditor is open, so the Windows uninstaller
 # can wait for it to close (installer.iss). Keep the name in step there.
 RUNNING_MARK = "MyEditorRunning"
+# Tells the uninstaller that MyEditor started it, asked, and is closing.
+FROM_APP = "/FROMMYEDITOR=1"
 _running_mark = None
 
 
@@ -95,6 +96,17 @@ def windows_uninstaller(executable: str = None):
     return os.path.join(folder, names[-1]) if names else None
 
 
+def offers_settings_choice(kind: str, *, executable: str = None) -> bool:
+    """Whether the question offers to delete the settings too. Not for a
+    Windows install for all users: its uninstaller runs with an
+    administrator's rights, maybe another person's, and leaves every
+    settings folder alone (installer.iss)."""
+    if kind != WINDOWS_INSTALLER:
+        return True
+    folder = os.path.dirname(os.path.abspath(executable or sys.executable))
+    return os.access(folder, os.W_OK)
+
+
 def removes_itself(kind: str, *, executable: str = None) -> bool:
     """Whether Help > Uninstall MyEditor… can remove this copy by itself."""
     if kind == WINDOWS_INSTALLER:
@@ -119,7 +131,7 @@ def what_happens(kind: str) -> str:
     if kind == MACOS_APP:
         return _("MyEditor closes and moves to the Trash.")
     if kind == DEB:
-        return _("Your computer asks for your password, then MyEditor is removed.")
+        return _("MyEditor closes, and your computer asks for your password to remove it.")
     if kind == APPIMAGE:
         return _("MyEditor closes, and its file moves to the Trash.")
     return _("MyEditor closes and removes itself from this computer.")
@@ -155,54 +167,74 @@ def by_hand(kind: str, *, executable: str = None) -> str:
 # -- removing --------------------------------------------------------------------
 
 class Uninstaller(QObject):
-    """Removes this copy. ``removed`` means the window should now close;
-    ``failed`` carries one sentence to show, and nothing was removed;
-    ``cancelled`` means the person closed the password prompt."""
+    """Removes this copy once MyEditor has quit. ``removed`` means the
+    window should now close; ``failed`` carries what to show instead, and
+    nothing was removed.
+
+    Nothing is moved while MyEditor still runs: closing reads its own files
+    (and writes the settings) one last time. So a small helper waits for
+    MyEditor to end and then removes it, the way the updater swaps a new
+    version in. On Windows that helper is the uninstaller itself.
+    """
 
     removed = Signal()
     failed = Signal(str)
-    cancelled = Signal()
 
     def __init__(self, kind: str, parent=None, *, executable: str = None):
         super().__init__(parent)
         self.kind = kind
         self._executable = executable
-        self._delete_settings = False
-        self._process = None
 
     def start(self, delete_settings: bool) -> None:
-        self._delete_settings = delete_settings
         if self.kind == WINDOWS_INSTALLER:
-            self._start_windows()
-        elif self.kind == MACOS_APP:
-            self._trash(mac_bundle_path(self._executable),
-                        _("MyEditor couldn’t move itself to the Trash. Quit MyEditor, "
-                          "then drag it from Applications to the Trash."))
-        elif self.kind == APPIMAGE:
-            self._trash(os.environ.get("APPIMAGE", ""),
-                        _("MyEditor couldn’t move its file to the Trash. Quit MyEditor, "
-                          "then delete the AppImage file."))
-        elif self.kind == DEB:
-            self._remove_package()
-        else:
+            self._start_windows(delete_settings)
+            return
+        script = self.script(delete_settings)
+        started = False
+        if script:
+            started, _pid = QProcess.startDetached("sh", ["-c", script])
+        if not started:
             self.failed.emit(by_hand(self.kind, executable=self._executable))
+            return
+        self.removed.emit()
+
+    def script(self, delete_settings: bool, *, pid: int = None, home: str = None) -> str:
+        """The helper for a Mac app, the .deb or the AppImage ("" for any
+        other copy)."""
+        pid = pid or os.getpid()
+        home = home or os.path.expanduser("~")
+        settings = settings_script(str(user_dirs.config_dir()), str(user_dirs.cache_dir()),
+                                   mac=self.kind == MACOS_APP, home=home) \
+            if delete_settings else ""
+        if self.kind == MACOS_APP:
+            return mac_removal_script(pid, mac_bundle_path(self._executable), settings)
+        if self.kind == DEB:
+            return deb_removal_script(pid, settings)
+        if self.kind == APPIMAGE:
+            return appimage_removal_script(pid, os.environ.get("APPIMAGE", ""), settings)
+        return ""
 
     # Windows: the uninstaller does the removing, once MyEditor has quit.
-    def _start_windows(self):
+    def _start_windows(self, delete_settings: bool):
         uninstaller = windows_uninstaller(self._executable)
         note = user_dirs.cache_dir() / WINDOWS_NOTE
-        try:
-            note.parent.mkdir(parents=True, exist_ok=True)
-            note.write_text(DELETE_SETTINGS if self._delete_settings else KEEP_SETTINGS,
-                            encoding="utf-8")
-        except OSError:
-            _log.exception("the note for the uninstaller could not be written")
-        started = False
+        written = False
         if uninstaller is not None:
+            try:
+                note.parent.mkdir(parents=True, exist_ok=True)
+                note.write_text(DELETE_SETTINGS if delete_settings else KEEP_SETTINGS,
+                                encoding="utf-8")
+                written = True
+            except OSError:
+                # Without it the uninstaller would neither wait for MyEditor
+                # nor know the answer: better not to start it at all.
+                _log.exception("the note for the uninstaller could not be written")
+        started = False
+        if written:
             # /SILENT: the question was asked here, so only a small progress
             # window shows. The uninstaller waits until MyEditor has closed.
             started, _pid = QProcess.startDetached(uninstaller,
-                                                   ["/SILENT", "/SUPPRESSMSGBOXES"])
+                                                   ["/SILENT", "/SUPPRESSMSGBOXES", FROM_APP])
         if not started:
             try:
                 note.unlink()
@@ -212,78 +244,88 @@ class Uninstaller(QObject):
             return
         self.removed.emit()
 
-    def _trash(self, path: str, failure: str):
-        if not path or not QFile(path).moveToTrash():
-            self.failed.emit(failure)
-            return
-        if self.kind == APPIMAGE:
-            appimage_menu.remove()
-        self._settings_after_quit()
-        self.removed.emit()
 
-    def _remove_package(self):
-        self._process = QProcess(self)
-        self._process.finished.connect(self._package_removed)
-        self._process.errorOccurred.connect(self._package_not_started)
-        self._process.start("pkexec", ["apt-get", "remove", "-y", "my-editor"])
+# Each helper is built as a string by a pure function, so tests run exactly
+# what will run, against stand-in folders.
+#
+# Nothing is ever deleted for good because the Trash refused it: the
+# settings go back where they were, and MyEditor opens again and says it
+# was not removed (NOT_REMOVED).
 
-    def _package_not_started(self, error):
-        if error == QProcess.ProcessError.FailedToStart:
-            self.failed.emit(by_hand(self.kind))
+NOT_REMOVED = "MYEDITOR_NOT_REMOVED"
 
-    def _package_removed(self, code, _status):
-        if code == 0:
-            self._settings_after_quit()
-            self.removed.emit()
-        elif code == _PKEXEC_DISMISSED:
-            self.cancelled.emit()
-        else:
-            self.failed.emit(_("MyEditor couldn’t be removed. Remove it with your "
-                               "software app, or run this in a terminal: "
-                               "sudo apt remove my-editor"))
-
-    def _settings_after_quit(self):
-        if not self._delete_settings:
-            return
-        script = settings_cleanup_script(
-            os.getpid(), str(user_dirs.config_dir()), str(user_dirs.cache_dir()),
-            mac=sys.platform == "darwin")
-        started, _pid = QProcess.startDetached("sh", ["-c", script])
-        if not started:
-            _log.error("the helper that moves the settings to the Trash did not start")
+# macOS: the Trash through the system's own call, as the Finder does it: a
+# free name when one is taken, and Put Back works. Fails (exit 1) when the
+# item could not be moved.
+_MAC_TRASH = ("osascript -l JavaScript -e 'function run(argv) { "
+              'ObjC.import("Foundation"); '
+              "if (!$.NSFileManager.defaultManager"
+              ".trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(argv[0]), "
+              'null, null)) throw new Error("not moved") }\' {path} >/dev/null 2>&1')
 
 
-def settings_cleanup_script(pid: int, config: str, cache: str, *, mac: bool,
-                            home: str = None) -> str:
-    """Wait for MyEditor to quit, then put its two folders in the Trash as
-    one folder, "MyEditor Settings".
-
-    On a Mac the folder goes into ~/.Trash under a free name. On Linux
-    ``gio trash`` (or ``trash-put``) files it the freedesktop way; with
-    neither, the folders are deleted. Built as a string so tests run
-    exactly what will run, against stand-in folders.
-    """
-    q = shlex.quote
-    home = home or os.path.expanduser("~")
-    lines = [
-        _wait_for_exit(pid),
-        f'work=$(mktemp -d {q(posixpath.join(home, ".myeditor-removing.XXXXXX"))}) || exit 1; ',
-        f'box="$work"/{q(TRASHED_NAME)}; mkdir "$box" || exit 1; ',
-    ]
-    for name, folder in ((_SETTINGS_PART, config), (_CACHE_PART, cache)):
-        lines.append(f'if [ -e {q(folder)} ]; then mv {q(folder)} "$box"/{q(name)}; fi; ')
+def trash_command(quoted: str, *, mac: bool) -> str:
+    """A shell command that moves ``quoted`` (already quoted) into the Trash
+    and fails when it could not: on Linux through gio or trash-put, the
+    freedesktop Trash."""
     if mac:
-        trash = posixpath.join(home, ".Trash")
-        lines.append(
-            f'dest={q(posixpath.join(trash, TRASHED_NAME))}; n=2; '
-            f'while [ -e "$dest" ]; do dest={q(posixpath.join(trash, TRASHED_NAME))}" $n"; '
-            f'n=$((n+1)); done; '
-            f'mkdir -p {q(trash)}; mv "$box" "$dest" || rm -rf "$box"; ')
-    else:
-        lines.append('gio trash "$box" 2>/dev/null || trash-put "$box" 2>/dev/null '
-                     '|| rm -rf "$box"; ')
-    lines.append('rm -rf "$work"')
-    return "".join(lines)
+        return _MAC_TRASH.replace("{path}", quoted)
+    return f"{{ gio trash {quoted} 2>/dev/null || trash-put {quoted} 2>/dev/null; }}"
+
+
+def mac_removal_script(pid: int, bundle: str, settings: str) -> str:
+    """Wait for MyEditor to quit, move the app into the Trash, then the
+    settings if asked. If the app can't be moved, it opens again and says so."""
+    q = shlex.quote(bundle)
+    return (
+        _wait_for_exit(pid)
+        + f'if {trash_command(q, mac=True)}; then {settings or ":"}; '
+        f'else open --env {NOT_REMOVED}=1 {q} || open {q}; fi'
+    )
+
+
+def deb_removal_script(pid: int, settings: str, *, launcher: str = "/usr/bin/my-editor") -> str:
+    """Wait for MyEditor to quit, then let the system remove the package,
+    asking for the password. Closing the password prompt opens MyEditor again
+    as if nothing happened; any other failure opens it and says so."""
+    q = shlex.quote(launcher)
+    return (
+        _wait_for_exit(pid)
+        + 'pkexec apt-get remove -y my-editor; code=$?; '
+        f'if [ $code -eq 0 ]; then {settings or ":"}; '
+        f'elif [ $code -eq 126 ] || [ $code -eq 127 ]; then exec {q}; '
+        f'else {NOT_REMOVED}=1 exec {q}; fi'
+    )
+
+
+def appimage_removal_script(pid: int, appimage: str, settings: str) -> str:
+    """Wait for MyEditor to quit, put its file in the Trash (deleted where the
+    system has no Trash: it is only the program, downloaded again in a
+    moment) and take its menu entry out, then the settings if asked."""
+    q = shlex.quote
+    menu = " ".join(q(str(p)) for p in (appimage_menu.entry_path(), appimage_menu.icon_path()))
+    return (
+        _wait_for_exit(pid)
+        + f'if {trash_command(q(appimage), mac=False)} || rm -f {q(appimage)}; '
+        f'then rm -f {menu}; {settings or ":"}; fi'
+    )
+
+
+def settings_script(config: str, cache: str, *, mac: bool, home: str) -> str:
+    """Put MyEditor's two folders in the Trash as one folder, "MyEditor
+    Settings". If the Trash refuses it, both go back where they were."""
+    q = shlex.quote
+    parts = ((_SETTINGS_PART, config), (_CACHE_PART, cache))
+    into = "".join(f'if [ -e {q(folder)} ]; then mv {q(folder)} "$box"/{q(name)}; fi; '
+                   for name, folder in parts)
+    back = "".join(f'if [ -e "$box"/{q(name)} ]; then mv "$box"/{q(name)} {q(folder)}; fi; '
+                   for name, folder in parts)
+    return (
+        f'work=$(mktemp -d {q(posixpath.join(home, ".myeditor-removing.XXXXXX"))}) && '
+        f'box="$work"/{q(TRASHED_NAME)} && mkdir "$box" && {{ {into}'
+        f'if ! {trash_command(chr(34) + "$box" + chr(34), mac=mac)}; then {back}'
+        f'rmdir "$box"; fi; rmdir "$work"; }}'
+    )
 
 
 # -- accounts whose key only this computer has ------------------------------------

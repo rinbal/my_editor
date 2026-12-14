@@ -92,8 +92,8 @@ german.AssociateFiles=.md- und .txt-Dateien mit %1 öffnen
 german.AssociatePdf=%1 zu „Öffnen mit“ für .pdf-Dateien hinzufügen
 german.TextDocument=Textdokument
 german.PdfDocument=PDF-Dokument
-german.StillOpen=MyEditor ist noch geöffnet.%n%nBeende MyEditor und klicke dann auf Wiederholen.
-german.DeleteSettings=Auch deine MyEditor-Einstellungen und gespeicherten Konten löschen?%n%nDeine Dokumente bleiben, wo sie sind. Ein in MyEditor gespeicherter privater Schlüssel wird ebenfalls gelöscht. Sichere ihn vorher, wenn du ihn noch brauchst.%n%nKlicke auf Nein, um sie zu behalten. Dann ist nach einer neuen Installation alles wieder da.
+german.StillOpen=MyEditor ist noch geöffnet.%n%nBeenden Sie MyEditor und klicken Sie dann auf Wiederholen.
+german.DeleteSettings=Auch Ihre MyEditor-Einstellungen und gespeicherten Konten löschen?%n%nIhre Dokumente bleiben, wo sie sind. Ein in MyEditor gespeicherter privater Schlüssel wird ebenfalls gelöscht. Sichern Sie ihn vorher, wenn Sie ihn noch brauchen.%n%nKlicken Sie auf Nein, um sie zu behalten. Dann ist nach einer neuen Installation alles wieder da.
 
 [Tasks]
 ; Desktop shortcut on by default: the target audience relies on it to relaunch.
@@ -139,20 +139,28 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 // uninstaller can't close an app by itself, so it waits for the mark to go,
 // or asks the person to quit MyEditor; it never removes files still in use.
 //
-// When MyEditor started the uninstaller, it asked its own question first and
-// left the answer in a note in its cache folder (removal.WINDOWS_NOTE). Then
-// nothing more is asked. Otherwise the uninstaller asks once, at the end,
+// When MyEditor started the uninstaller (/FROMMYEDITOR=1, removal.FROM_APP),
+// it asked its own question first and left the answer in a note in its cache
+// folder (removal.WINDOWS_NOTE). Then nothing more is asked. Otherwise the uninstaller asks once, at the end,
 // whether to delete the settings too; No is the default, and a silent
 // uninstall (scripts, winget) always keeps them. An update never runs the
 // uninstaller: it installs over the old version.
+//
+// An install for all users is removed with an administrator's rights, maybe
+// another person's: {%USERPROFILE} need not be the person who uses
+// MyEditor, so such an uninstall leaves every settings folder alone (and
+// MyEditor offers no settings choice for it).
+//
+// The German custom messages say "Sie", as Inno's own German texts do.
 const
   RunningMark = 'MyEditorRunning';
   NoteFile = '\.cache\my_editor\uninstalling';
-  // How long to wait for MyEditor to finish closing after it started this.
-  CloseWaitMs = 20000;
+  // How long to wait for MyEditor to finish closing after it started this:
+  // closing ends its connections and saves, slower on an old computer.
+  CloseWaitMs = 60000;
 
 var
-  AnsweredInApp: Boolean;
+  FromApp: Boolean;
   DeleteSettings: Boolean;
 
 function MyEditorIsOpen(): Boolean;
@@ -167,12 +175,18 @@ var
   Waited: Integer;
 begin
   Result := True;
-  Note := ExpandConstant('{%USERPROFILE}') + NoteFile;
-  AnsweredInApp := LoadStringFromFile(Note, Answer);
-  if AnsweredInApp then
+  DeleteSettings := False;
+  // Help > Uninstall MyEditor… starts this with /FROMMYEDITOR=1; only then
+  // does the note count, so a note left over can never decide anything.
+  FromApp := ExpandConstant('{param:FROMMYEDITOR|0}') = '1';
+  if FromApp then
   begin
-    DeleteSettings := Trim(String(Answer)) = 'delete settings';
-    DeleteFile(Note);
+    Note := ExpandConstant('{%USERPROFILE}') + NoteFile;
+    if (GetEnv('USERPROFILE') <> '') and LoadStringFromFile(Note, Answer) then
+    begin
+      DeleteSettings := (Trim(String(Answer)) = 'delete settings') and not IsAdminInstallMode();
+      DeleteFile(Note);
+    end;
     Waited := 0;
     while MyEditorIsOpen() and (Waited < CloseWaitMs) do
     begin
@@ -182,7 +196,10 @@ begin
   end;
   while MyEditorIsOpen() do
   begin
-    if UninstallSilent() then
+    // Started from MyEditor (with /SILENT): the person waits for this, so
+    // say it even then. MsgBox is never suppressed, unlike
+    // SuppressibleMsgBox. A truly silent uninstall just stops.
+    if UninstallSilent() and not FromApp then
     begin
       Result := False;
       Exit;
@@ -197,9 +214,10 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep <> usPostUninstall then
+  if (CurUninstallStep <> usPostUninstall) or IsAdminInstallMode()
+     or (GetEnv('USERPROFILE') = '') then
     Exit;
-  if not AnsweredInApp and not UninstallSilent() then
+  if not FromApp and not UninstallSilent() then
     DeleteSettings := MsgBox(CustomMessage('DeleteSettings'), mbConfirmation,
                              MB_YESNO or MB_DEFBUTTON2) = IDYES;
   if DeleteSettings then

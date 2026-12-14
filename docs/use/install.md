@@ -141,15 +141,15 @@ and removes itself the way your system removes apps:
 Your documents are never touched: they stay wherever you saved them.
 
 MyEditor keeps your settings, saved accounts and backups, so installing it
-again brings everything back. To delete them too, tick **Also delete settings,
-saved accounts and backups** before you click Uninstall. On a Mac and on Linux
+again brings everything back. To delete them too, tick **Also delete my
+settings** before you click Uninstall. On a Mac and on Linux
 they go to the Trash, in a folder named **MyEditor Settings**. When you remove
 MyEditor from **Settings > Apps** on Windows, the uninstaller asks the same
 question at the end.
 
 > If you saved the private key of a Nostr account in MyEditor, it is part of
-> these settings. Back it up first with **Nostr > Back Up Account…**. The
-> question warns you when this applies.
+> these settings, so back it up first with **Back Up Account** in the
+> **Nostr** menu. The question warns you when this applies.
 
 When MyEditor can't remove itself (for example a Mac copy that was never moved
 out of the disk image), it tells you the few steps to do it by hand, and

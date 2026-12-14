@@ -91,6 +91,20 @@ def test_a_deb_install_is_recognised_by_where_it_lives(monkeypatch):
     assert updater.detect_install_kind() == updater.LINUX_OTHER
 
 
+def test_only_the_appimage_itself_counts_as_one_not_a_program_started_from_it(monkeypatch):
+    """A terminal or editor shipped as an AppImage passes $APPIMAGE on to
+    everything started from it: MyEditor must not take that file for its own."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(os.path, "realpath", lambda p: p)
+    monkeypatch.setenv("APPIMAGE", "/home/me/Apps/Terminal.AppImage")
+    monkeypatch.setenv("APPDIR", "/tmp/.mount_TerminXYZ")
+    monkeypatch.setattr(sys, "executable", "/home/me/apps/my-editor/my-editor")
+    assert updater.detect_install_kind() == updater.LINUX_OTHER
+    monkeypatch.setattr(sys, "executable", "/tmp/.mount_TerminXYZ/usr/bin/my-editor")
+    assert updater.detect_install_kind() == updater.APPIMAGE
+
+
 def test_only_windows_and_writable_appimages_update_themselves(monkeypatch, tmp_path):
     assert updater.supports_in_app_update(updater.WINDOWS_INSTALLER)
     for kind in (updater.MACOS_APP, updater.DEB, updater.LINUX_OTHER, updater.SOURCE):

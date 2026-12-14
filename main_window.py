@@ -7198,6 +7198,10 @@ class MainWindow(QMainWindow):
         last_check = settings.get("last_update_check", 0)
         if time.time() - last_check < self._UPDATE_CHECK_INTERVAL:
             return
+        # A window left open checks once a day: the last day's checker goes.
+        old = getattr(self, "_auto_update_checker", None)
+        if old is not None:
+            old.deleteLater()
         self._auto_update_checker = UpdateChecker(self)
         self._auto_update_checker.update_available.connect(self._on_auto_update_available)
         self._auto_update_checker.check()
@@ -7268,8 +7272,13 @@ class MainWindow(QMainWindow):
         """Once the window is up: a Mac copy run from the disk image or from
         where it was downloaded is told to move into Applications, and an
         AppImage is offered a place in the applications menu, once. A menu
-        entry made earlier follows the file when it has moved."""
+        entry made earlier follows the file when it has moved. And when
+        Uninstall did not go through after MyEditor had quit, the helper
+        opened it again to say so (removal.NOT_REMOVED)."""
         kind = detect_install_kind()
+        if os.environ.pop(removal.NOT_REMOVED, None) is not None:
+            self._removal_failed(removal.by_hand(kind))
+            return
         if kind == MACOS_APP:
             place = mac_place()
             if place in ("disk image", "download"):
@@ -7327,8 +7336,12 @@ class MainWindow(QMainWindow):
             if answer == "guide":
                 self._open_external(guide_url(kind, remove=True, machine=platform.machine()))
             return
-        keys = removal.accounts_with_saved_keys(self._profile_store, self._key_vault)
+        choice = removal.offers_settings_choice(kind)
+        keys = removal.accounts_with_saved_keys(self._profile_store, self._key_vault) \
+            if choice else []
         message = removal.what_happens(kind) + " " + _("Your documents stay where they are.")
+        if not choice:
+            message += " " + _("Your settings stay on this computer too.")
         if keys:
             message += "\n\n" + ngettext(
                 "If you delete the settings, the private key of {names} goes too. "
@@ -7341,32 +7354,36 @@ class MainWindow(QMainWindow):
         if active is not None and active.is_local and self._key_vault.has(active.user_pubkey):
             buttons.append(Button(_("Back Up Account\u2026"), "backup", NORMAL))
         buttons.append(Button(_("Cancel"), "cancel", DEFAULT))
-        answer, delete_settings = ask_with_checkbox(
-            self, title=_("Uninstall MyEditor?"), message=message, buttons=buttons,
-            checkbox=_("Also delete settings, saved accounts and backups"),
-            caution=bool(keys))
+        if choice:
+            answer, delete_settings = ask_with_checkbox(
+                self, title=_("Uninstall MyEditor?"), message=message, buttons=buttons,
+                checkbox=_("Also delete my settings"),
+                caution=bool(keys))
+        else:
+            answer = ask(self, title=_("Uninstall MyEditor?"), message=message,
+                         buttons=buttons)
+            delete_settings = False
         if answer == "backup":
-            self._on_backup_account()
+            # Back up, then the question again: nobody starts over.
+            window = self._accounts.backup_account()
+            if window is not None:
+                window.finished.connect(lambda _result: QTimer.singleShot(0, self._uninstall))
             return
         if answer != "uninstall" or not self._resolve_unsaved_before_closing():
             return
         uninstaller = removal.Uninstaller(kind, self)
         uninstaller.removed.connect(self._close_after_removal)
         uninstaller.failed.connect(self._removal_failed)
-        uninstaller.cancelled.connect(lambda: self.setEnabled(True))
         self._uninstaller = uninstaller
-        # Removing the package waits for the password prompt: nothing typed
-        # meanwhile could be kept.
-        self.setEnabled(False)
         uninstaller.start(delete_settings)
 
     def _close_after_removal(self) -> None:
+        """The removal waits for MyEditor to end: close as Quit does,
+        without asking about unsaved work a second time."""
         self._closing_for_removal = True
-        self.setEnabled(True)
         self.close()
 
     def _removal_failed(self, message: str) -> None:
-        self.setEnabled(True)
         inform(self, title=_("MyEditor wasn’t removed"), message=message, caution=True)
 
     def _open_install_guide(self):

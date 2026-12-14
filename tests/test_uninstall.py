@@ -101,33 +101,50 @@ result["timer"] = [w._update_check_timer.isActive(), w._update_check_timer.inter
     assert r["timer"] == [True, 60 * 60 * 1000]
 
 
-# -- settings after quit -----------------------------------------------------------
+# -- after quitting ----------------------------------------------------------------
 
-def _finished_pid() -> int:
-    child = subprocess.Popen(["true"])
-    child.wait()
-    return child.pid
-
-
-def test_settings_go_to_the_trash_as_one_folder_after_quitting(tmp_path):
+def _settings(tmp_path):
     config = tmp_path / ".config" / "my_editor"
     cache = tmp_path / ".cache" / "my_editor"
     for folder, name in ((config, "settings.json"), (cache, "backup.txt")):
         folder.mkdir(parents=True)
-        (folder / name).write_text("x")
-    for _ in range(2):
-        config.mkdir(parents=True, exist_ok=True)
-        script = removal.settings_cleanup_script(
-            _finished_pid(), str(config), str(cache), mac=True, home=str(tmp_path))
-        subprocess.run(["sh", "-c", script], check=True, timeout=30)
-    trash = tmp_path / ".Trash"
-    assert sorted(p.name for p in trash.iterdir()) == ["MyEditor Settings",
-                                                       "MyEditor Settings 2"]
-    first = trash / "MyEditor Settings"
-    assert (first / "Settings and accounts" / "settings.json").exists()
-    assert (first / "Backups and logs" / "backup.txt").exists()
+        (folder / name).write_text("x", encoding="utf-8")
+    return config, cache
+
+
+def _run(script):
+    subprocess.run(["sh", "-c", script], check=True, timeout=30)
+
+
+def test_settings_go_to_the_trash_as_one_folder(tmp_path, monkeypatch):
+    """The real helper, with a stand-in Trash (the real one would be this
+    computer's)."""
+    trash = tmp_path / "Trash"
+    trash.mkdir()
+    monkeypatch.setattr(removal, "trash_command",
+                        lambda quoted, mac: f"mv {quoted} {trash}/")
+    config, cache = _settings(tmp_path)
+    _run(removal.settings_script(str(config), str(cache), mac=True, home=str(tmp_path)))
+    box = trash / "MyEditor Settings"
+    assert (box / "Settings and accounts" / "settings.json").exists()
+    assert (box / "Backups and logs" / "backup.txt").exists()
     assert not config.exists() and not cache.exists()
     assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".myeditor")] == []
+
+
+def test_settings_the_trash_refuses_go_back_where_they_were(tmp_path, monkeypatch):
+    monkeypatch.setattr(removal, "trash_command", lambda quoted, mac: "false")
+    config, cache = _settings(tmp_path)
+    _run(removal.settings_script(str(config), str(cache), mac=False, home=str(tmp_path)))
+    assert (config / "settings.json").exists() and (cache / "backup.txt").exists()
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".myeditor")] == []
+
+
+def test_settings_stay_unless_asked(tmp_path):
+    uninstaller = removal.Uninstaller("deb")
+    script = uninstaller.script(False, pid=1, home=str(tmp_path))
+    assert "pkexec apt-get remove -y my-editor" in script
+    assert "MyEditor Settings" not in script
 
 
 # -- the words ---------------------------------------------------------------------
@@ -147,6 +164,7 @@ def test_the_windows_uninstaller_agrees_with_myeditor():
     assert f"RunningMark = '{removal.RUNNING_MARK}'" in script
     assert f"NoteFile = '\\.cache\\my_editor\\{removal.WINDOWS_NOTE}'" in script
     assert f"= '{removal.DELETE_SETTINGS}'" in script
+    assert "{param:" + removal.FROM_APP.strip("/").split("=")[0] + "|0}') = '1'" in script
     assert "{%USERPROFILE}\\.config\\my_editor" in script
 
 
@@ -165,12 +183,21 @@ def test_the_appimage_menu_entry_points_at_its_file_and_follows_it(tmp_path, mon
     monkeypatch.setenv("APPDIR", str(ROOT / "packaging" / "linux"))
     first = str(tmp_path / "Apps" / "my editor.AppImage")
     assert appimage_menu.add(first)
-    text = appimage_menu.entry_path().read_text()
+    text = appimage_menu.entry_path().read_text(encoding="utf-8")
     assert f'Exec="{first}" %F' in text and f"TryExec={first}\n" in text
     assert "Icon=my-editor-appimage" in text and "MimeType=" in text
     assert appimage_menu.icon_path().exists()
     moved = str(tmp_path / "my-editor.AppImage")
     appimage_menu.follow(moved)
-    assert f"TryExec={moved}\n" in appimage_menu.entry_path().read_text()
-    appimage_menu.remove()
+    assert f"TryExec={moved}\n" in appimage_menu.entry_path().read_text(encoding="utf-8")
+
+    # Uninstall, once MyEditor has quit: the file to the Trash, the entry gone.
+    trash = tmp_path / "Trash"
+    trash.mkdir()
+    Path(moved).write_text("app", encoding="utf-8")
+    monkeypatch.setattr(removal, "trash_command", lambda quoted, mac: f"mv {quoted} {trash}/")
+    done = subprocess.Popen(["true"])
+    done.wait()
+    _run(removal.appimage_removal_script(done.pid, moved, ""))
+    assert (trash / "my-editor.AppImage").exists() and not Path(moved).exists()
     assert not appimage_menu.is_added() and not appimage_menu.icon_path().exists()

@@ -15,7 +15,8 @@ one person, and the icon goes beside the other apps' icons:
 Both have names of their own, so they never clash with the .deb's entry.
 The entry points at the file: when the file moves, the next start from the
 new place points it there (follow). Its TryExec hides it from the menu
-while the file is gone. Help > Uninstall MyEditor… removes both (remove).
+while the file is gone. Help > Uninstall MyEditor… removes both
+(removal.appimage_removal_script).
 
 The entry is the AppImage's own my-editor.desktop (the one the .deb
 installs), with Exec and Icon pointing here, so the menu shows the same
@@ -60,11 +61,18 @@ def is_added() -> bool:
 
 
 def _quoted(path: str) -> str:
-    """A path as a desktop file's Exec line wants it: in double quotes, with
-    the four characters the specification reserves escaped."""
+    """A path as a desktop file's Exec line wants it. The specification
+    reads the line twice: first as a string (a backslash written as two),
+    then as a command line, where a quoted argument escapes four
+    characters. And % starts a field code, so a real one is written %%."""
     for char in ("\\", '"', "`", "$"):
         path = path.replace(char, "\\" + char)
-    return f'"{path}"'
+    return '"' + path.replace("\\", "\\\\").replace("%", "%%") + '"'
+
+
+def _string(value: str) -> str:
+    """A plain string value (TryExec): only the backslash is escaped."""
+    return value.replace("\\", "\\\\")
 
 
 def entry_text(appimage: str, template: str = None) -> str:
@@ -77,7 +85,7 @@ def entry_text(appimage: str, template: str = None) -> str:
         if key == "Exec":
             line = f"Exec={_quoted(appimage)} %F"
             lines.append(line)
-            lines.append(f"TryExec={appimage}")
+            lines.append(f"TryExec={_string(appimage)}")
             continue
         if key == "TryExec":
             continue
@@ -117,17 +125,8 @@ def follow(appimage: str) -> None:
         current = entry.read_text(encoding="utf-8")
     except OSError:
         return
-    if f"TryExec={appimage}\n" not in current:
+    if f"TryExec={_string(appimage)}\n" not in current:
         try:
             write_text(str(entry), entry_text(appimage))
-        except OSError:
-            pass
-
-
-def remove() -> None:
-    """Take MyEditor out of the menu again."""
-    for path in (entry_path(), icon_path()):
-        try:
-            path.unlink()
         except OSError:
             pass
