@@ -168,6 +168,15 @@ def test_the_windows_uninstaller_agrees_with_myeditor():
     assert "{%USERPROFILE}\\.config\\my_editor" in script
 
 
+def test_an_install_for_all_users_on_windows_offers_no_settings_choice(monkeypatch):
+    monkeypatch.setenv("LOCALAPPDATA", os.path.join(os.sep, "Users", "ann", "AppData", "Local"))
+    own = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "my-editor", "my-editor.exe")
+    shared = os.path.join(os.sep, "Program Files", "MyEditor", "my-editor.exe")
+    assert removal.offers_settings_choice("windows_installer", executable=own)
+    assert not removal.offers_settings_choice("windows_installer", executable=shared)
+    assert removal.offers_settings_choice("macos_app")
+
+
 # -- where MyEditor runs from --------------------------------------------------------
 
 def test_a_mac_copy_knows_where_it_runs_from():

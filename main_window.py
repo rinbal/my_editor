@@ -7366,7 +7366,9 @@ class MainWindow(QMainWindow):
         if answer == "backup":
             # Back up, then the question again: nobody starts over.
             window = self._accounts.backup_account()
-            if window is not None:
+            if window is None:          # it said why there is nothing to back up
+                QTimer.singleShot(0, self._uninstall)
+            else:
                 window.finished.connect(lambda _result: QTimer.singleShot(0, self._uninstall))
             return
         if answer != "uninstall" or not self._resolve_unsaved_before_closing():

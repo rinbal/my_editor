@@ -103,8 +103,14 @@ def offers_settings_choice(kind: str, *, executable: str = None) -> bool:
     settings folder alone (installer.iss)."""
     if kind != WINDOWS_INSTALLER:
         return True
-    folder = os.path.dirname(os.path.abspath(executable or sys.executable))
-    return os.access(folder, os.W_OK)
+    # An install for one person lives in their own %LOCALAPPDATA%\Programs;
+    # one for all users in Program Files. (os.access can't tell: on Windows
+    # it reads only the read-only flag, not who may write.)
+    own = os.environ.get("LOCALAPPDATA", "")
+    if not own:
+        return False
+    folder = os.path.normcase(os.path.abspath(executable or sys.executable))
+    return folder.startswith(os.path.normcase(os.path.abspath(own)) + os.sep)
 
 
 def removes_itself(kind: str, *, executable: str = None) -> bool:
