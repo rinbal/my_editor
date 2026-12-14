@@ -37,6 +37,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import appimage_menu  # noqa: E402
 import removal  # noqa: E402
 from tests.app_process import run_window_script  # noqa: E402
+
+import pytest  # noqa: E402
+
+# The helpers that remove a Mac app, a .deb or an AppImage are shell scripts,
+# and the AppImage menu is a Linux file: Windows has the uninstaller instead.
+posix_only = pytest.mark.skipif(sys.platform == "win32",
+                                reason="macOS and Linux only; Windows has its uninstaller")
 from updater import mac_place  # noqa: E402
 
 PRELUDE = r"""
@@ -116,6 +123,7 @@ def _run(script):
     subprocess.run(["sh", "-c", script], check=True, timeout=30)
 
 
+@posix_only
 def test_settings_go_to_the_trash_as_one_folder(tmp_path, monkeypatch):
     """The real helper, with a stand-in Trash (the real one would be this
     computer's)."""
@@ -132,6 +140,7 @@ def test_settings_go_to_the_trash_as_one_folder(tmp_path, monkeypatch):
     assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".myeditor")] == []
 
 
+@posix_only
 def test_settings_the_trash_refuses_go_back_where_they_were(tmp_path, monkeypatch):
     monkeypatch.setattr(removal, "trash_command", lambda quoted, mac: "false")
     config, cache = _settings(tmp_path)
@@ -187,6 +196,7 @@ def test_a_mac_copy_knows_where_it_runs_from():
                      + exe) == "download"
 
 
+@posix_only
 def test_the_appimage_menu_entry_points_at_its_file_and_follows_it(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setenv("APPDIR", str(ROOT / "packaging" / "linux"))

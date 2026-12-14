@@ -91,6 +91,7 @@ def test_a_deb_install_is_recognised_by_where_it_lives(monkeypatch):
     assert updater.detect_install_kind() == updater.LINUX_OTHER
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="AppImages exist only on Linux")
 def test_only_the_appimage_itself_counts_as_one_not_a_program_started_from_it(monkeypatch):
     """A terminal or editor shipped as an AppImage passes $APPIMAGE on to
     everything started from it: MyEditor must not take that file for its own."""
