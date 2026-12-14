@@ -50,6 +50,17 @@ def test_installation_help_opens_the_guide_in_install_mode():
     assert _query(guide_url(updater.MACOS_APP, machine="arm64")) == {"os": "mac", "arch": "arm64"}
 
 
+def test_uninstall_opens_the_guide_in_remove_mode():
+    assert _query(guide_url(updater.APPIMAGE, remove=True, machine="x86_64")) == {
+        "os": "linux", "package": "appimage", "remove": "1"}
+
+
+def test_a_version_with_trailing_zeros_is_the_same_version():
+    from update_check import version_tuple
+    assert version_tuple("4.1") == version_tuple("4.1.0") == version_tuple("4.1.0.0")
+    assert version_tuple("4.0.1") > version_tuple("4") > version_tuple("3.3.9")
+
+
 def test_a_source_checkout_opens_the_guide_for_its_own_system():
     assert _query(guide_url(updater.SOURCE, sys_platform="darwin"))["os"] == "mac"
     assert _query(guide_url(updater.SOURCE, sys_platform="win32"))["os"] == "windows"

@@ -59,9 +59,10 @@ class UpdatePlan:
                         # and the manual fallback when AUTOMATIC fails
 
 
-def guide_url(kind: str, *, update_to: str = None, machine: str = None,
-              sys_platform: str = None) -> str:
-    """The install guide, opened on the right system (and in update mode).
+def guide_url(kind: str, *, update_to: str = None, remove: bool = False,
+              machine: str = None, sys_platform: str = None) -> str:
+    """The install guide, opened on the right system (and in update or
+    remove mode).
 
     The app knows exactly how it was installed, so it says so in the query
     string instead of leaving the page to guess from the browser.
@@ -75,6 +76,8 @@ def guide_url(kind: str, *, update_to: str = None, machine: str = None,
         params["package"] = "appimage"
     if update_to:
         params["update"] = update_to
+    elif remove:
+        params["remove"] = "1"
     return f"{APP_INSTALL_GUIDE_URL}?{urlencode(params)}"
 
 

@@ -19,12 +19,11 @@ also on the [Releases page](https://github.com/rinbal/my_editor/releases/latest)
 2. Double-click it. If a blue **"Windows protected your PC"** box appears, click
    **More info**, then **Run anyway**.
 3. Click through the installer. It installs for you only and never asks for an
-   administrator password.
+   administrator password. It speaks English or German, following your Windows
+   language.
 
 MyEditor launches when it finishes. You will also find it in the Start Menu and
 on your desktop.
-
-> Remove it later from **Settings > Apps > MyEditor > Uninstall**.
 
 ---
 
@@ -43,6 +42,10 @@ on your desktop.
 
 Done. MyEditor now opens with a normal double-click. Eject the **Install
 MyEditor** disk in the Finder sidebar and move the downloaded file to the Trash.
+
+> Opened MyEditor straight from the disk image, or from your Downloads folder?
+> It tells you so when it starts: drag it into **Applications** and open it
+> from there, so it stays after you eject the disk and can update itself.
 
 > The **Open Anyway** button appears for about an hour after step 3. If it is
 > gone, do step 3 again.
@@ -69,8 +72,7 @@ MyEditor** disk in the Finder sidebar and move the downloaded file to the Trash.
 2. Double-click it, then click **Install** (it may ask for your password).
 3. Open MyEditor from your applications menu.
 
-Everything it needs is installed for you. Remove it with
-`sudo apt remove my-editor`.
+Everything it needs is installed for you.
 
 **Any other distribution:**
 
@@ -79,8 +81,9 @@ Everything it needs is installed for you. Remove it with
    **Allow executing file as program** (or run `chmod +x my-editor-*.AppImage`).
 3. Double-click it to run.
 
-This one file is the whole app. Delete it to remove the program. To add a menu
-entry, use [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher).
+This one file is the whole app, so keep it somewhere handy. The first time it
+opens, MyEditor offers to add itself to your applications menu. If you move the
+file later, the menu entry follows it.
 
 > AppImage will not start? Install one common library:
 > `sudo apt install libxcb-cursor0`. The `.deb` above pulls it in for you.
@@ -90,7 +93,8 @@ entry, use [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher).
 ## Updating
 
 When a newer version is out, a small **Update Available** button shows at the
-end of the toolbar. Click it to open **Software Update**, which lists the steps
+end of the toolbar. MyEditor looks once a day, also when it stays open for
+days. Click it to open **Software Update**, which lists the steps
 for the way you installed MyEditor. You can also check any time from
 **Help > Check for Updates…**.
 
@@ -124,9 +128,36 @@ settings carry over across updates.
 
 ---
 
-## Where your files and settings live
+## Removing MyEditor
 
-Your notes stay wherever you save them. MyEditor keeps its own settings and
-cache in `~/.config/my_editor` and `~/.cache/my_editor` on every system.
-Removing the app leaves these in place. Delete those two folders for a full
-cleanup.
+Choose **Help > Uninstall MyEditor…** and click **Uninstall**. MyEditor closes
+and removes itself the way your system removes apps:
+
+- **Windows:** its own uninstaller runs, the one **Settings > Apps** uses.
+- **macOS:** MyEditor moves to the Trash.
+- **`.deb`:** your computer asks for your password, then removes it.
+- **AppImage:** the file, and its menu entry, move to the Trash.
+
+Your documents are never touched: they stay wherever you saved them.
+
+MyEditor keeps your settings, saved accounts and backups, so installing it
+again brings everything back. To delete them too, tick **Also delete settings,
+saved accounts and backups** before you click Uninstall. On a Mac and on Linux
+they go to the Trash, in a folder named **MyEditor Settings**. When you remove
+MyEditor from **Settings > Apps** on Windows, the uninstaller asks the same
+question at the end.
+
+> If you saved the private key of a Nostr account in MyEditor, it is part of
+> these settings. Back it up first with **Nostr > Back Up Account…**. The
+> question warns you when this applies.
+
+When MyEditor can't remove itself (for example a Mac copy that was never moved
+out of the disk image), it tells you the few steps to do it by hand, and
+**Show Steps** opens the
+[install guide](https://rinbal.github.io/my_editor/install/?remove=1) in remove
+mode.
+
+Removed MyEditor already, and want the settings gone too? They are in two
+folders in your home folder, `.config/my_editor` and `.cache/my_editor`. On a
+Mac or on Linux, this deletes them for good:
+`rm -rf ~/.config/my_editor ~/.cache/my_editor`

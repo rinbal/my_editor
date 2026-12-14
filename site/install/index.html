@@ -7,7 +7,9 @@
   list of steps for every system. guide.js turns it into a step-by-step
   guide for the visitor's system. Attributes that steer what shows:
 
-    data-mode="install|update"    copy for installing or for updating
+    data-mode="install|update|remove"
+                                  copy for installing, updating or removing;
+                                  remove mode shows only its own steps
     data-arch="arm64|x86_64"      Mac download for Apple silicon or Intel
     data-package="deb|appimage"   Linux path
     data-download="<key>"         filled with the release file (release_assets.py)
@@ -37,9 +39,11 @@
     <h1>
       <span data-mode="install">Install MyEditor</span>
       <span data-mode="update">Update MyEditor<span class="update-version" data-update-version></span></span>
+      <span data-mode="remove">Remove MyEditor</span>
     </h1>
     <p class="lede" data-mode="install">MyEditor is free and open source. It isn't registered with Apple or Microsoft yet, so your computer asks you to confirm it the first time. These steps show exactly what to click.</p>
     <p class="lede" data-mode="update">Updating takes the same steps as installing. Your settings and documents stay where they are.</p>
+    <p class="lede" data-mode="remove">MyEditor can remove itself in a moment. Your documents stay where they are, and you decide whether your settings go too.</p>
   </div>
 </header>
 
@@ -220,6 +224,52 @@
       </div>
     </li>
 
+    <li class="step" id="mac-remove" data-label="Uninstall" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">Choose Uninstall MyEditor</h3>
+        <p>In MyEditor, choose <b>Help &gt; Uninstall MyEditor…</b> and click <b>Uninstall</b>. MyEditor closes and moves to the Trash.</p>
+        <p class="note">MyEditor isn't open? Drag it from your Applications folder to the Trash. That removes the app; the next step is about its settings.</p>
+      </div>
+      <div class="replica" role="img" aria-label="MyEditor's Help menu, with Uninstall MyEditor highlighted">
+        <div class="mac-menu">
+          <div class="mac-menu-bar"><span>MyEditor</span><span>File</span><span>Edit</span><b>Help</b></div>
+          <div class="mac-menu-list">
+            <span>Installation Help</span>
+            <span>Check for Updates…</span>
+            <span class="hl">Uninstall MyEditor…</span>
+            <span>Show Log Files</span>
+          </div>
+        </div>
+      </div>
+    </li>
+
+    <li class="step" id="mac-remove-settings" data-label="Your settings" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">Keep your settings, or delete them too</h3>
+        <p>MyEditor keeps your settings, saved accounts and backups in a hidden folder, so installing it again brings everything back. Your documents are never in it.</p>
+        <p>To delete them too, tick <b>Also delete settings, saved accounts and backups</b> before you click <b>Uninstall</b>. They go to the Trash with MyEditor.</p>
+        <p class="note">If you saved the private key of a Nostr account in MyEditor, it is in this folder. Back it up first with <b>Nostr &gt; Back Up Account…</b>.</p>
+        <p class="note">Removed MyEditor already? Paste this line into the <b>Terminal</b> app and press Return. It deletes the folders for good:</p>
+        <div class="command"><code>rm -rf ~/.config/my_editor ~/.cache/my_editor</code></div>
+      </div>
+      <div class="replica">
+        <div class="mac-alert" role="img" aria-label="MyEditor asks: Uninstall MyEditor? The box Also delete settings, saved accounts and backups is highlighted.">
+          <span class="app-icon alert-icon"></span>
+          <div class="alert-title">Uninstall MyEditor?</div>
+          <div class="alert-body">MyEditor closes and moves to the Trash. Your documents stay where they are.</div>
+          <span class="checkbox hl">Also delete settings, saved accounts and backups</span>
+          <div class="alert-buttons"><span class="mac-button">Uninstall</span><span class="mac-button default">Cancel</span></div>
+        </div>
+      </div>
+    </li>
+
+    <li class="step" id="mac-removed" data-label="Done" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">MyEditor is removed</h3>
+        <p>It stays in the Trash until you empty it, so you can still put it back. To install it again later, start from the top of this page.</p>
+      </div>
+    </li>
+
   </ol>
 
   <details class="trouble">
@@ -342,6 +392,47 @@
       </div>
     </li>
 
+    <li class="step" id="windows-remove" data-label="Uninstall" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">Choose Uninstall MyEditor</h3>
+        <p>In MyEditor, choose <b>Help &gt; Uninstall MyEditor…</b> and click <b>Uninstall</b>. MyEditor closes and removes itself.</p>
+        <p class="note">MyEditor isn't open? Open <b>Settings &gt; Apps &gt; Installed apps</b>, click <b>⋯</b> next to MyEditor, and choose <b>Uninstall</b>.</p>
+      </div>
+      <div class="replica">
+        <div class="win-panel start" role="img" aria-label="Installed apps in Windows Settings: the menu next to MyEditor is open, with Uninstall highlighted">
+          <div class="start-label">Installed apps</div>
+          <div class="start-row"><span class="app-icon"></span><div><b>MyEditor</b><span>rinbal</span></div></div>
+          <div class="edge-menu-row"><div class="win-menu"><span>Modify</span><span class="hl">Uninstall</span></div></div>
+        </div>
+      </div>
+    </li>
+
+    <li class="step" id="windows-remove-settings" data-label="Your settings" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">Keep your settings, or delete them too</h3>
+        <p>MyEditor keeps your settings, saved accounts and backups in a folder of its own, so installing it again brings everything back. Your documents are never in it.</p>
+        <p>From MyEditor, tick <b>Also delete settings, saved accounts and backups</b> before you click <b>Uninstall</b>. From Settings, Windows asks at the end: click <b>Yes</b> to delete them, or <b>No</b> to keep them.</p>
+        <p class="note">If you saved the private key of a Nostr account in MyEditor, it is in this folder. Back it up first with <b>Nostr &gt; Back Up Account…</b>.</p>
+      </div>
+      <div class="replica">
+        <div class="inno" role="img" aria-label="The MyEditor uninstaller asks whether to delete the settings and saved accounts too. No is highlighted.">
+          <div class="inno-titlebar"><span class="app-icon"></span>MyEditor Uninstall<span class="inno-controls"><i></i>✕</span></div>
+          <div class="inno-body">
+            <p>Also delete your MyEditor settings and saved accounts?</p>
+            <p>Your documents stay where they are. A private key saved in MyEditor is deleted too, so back it up first if you still need it.</p>
+          </div>
+          <div class="inno-footer"><span class="inno-button">Yes</span><span class="inno-button default hl">No</span></div>
+        </div>
+      </div>
+    </li>
+
+    <li class="step" id="windows-removed" data-label="Done" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">MyEditor is removed</h3>
+        <p>Its Start menu entry and desktop shortcut are gone too. To install it again later, start from the top of this page.</p>
+      </div>
+    </li>
+
   </ol>
 
   <details class="trouble">
@@ -426,8 +517,8 @@
     <li class="step" id="linux-done" data-label="Done">
       <div class="step-text">
         <h3 tabindex="-1"><span data-mode="install">MyEditor is installed</span><span data-mode="update">MyEditor is up to date</span></h3>
-        <p data-mode="install" data-package="deb">Open MyEditor from your applications menu. To remove it later, run <code>sudo apt remove my-editor</code>.</p>
-        <p data-mode="install" data-package="appimage">Double-click the AppImage to open MyEditor. The file is the whole app, so keep it somewhere handy, like a folder in your home directory. To add it to your app menu, use <a href="https://github.com/TheAssassin/AppImageLauncher">AppImageLauncher</a>.</p>
+        <p data-mode="install" data-package="deb">Open MyEditor from your applications menu. To remove it later, choose <b>Help &gt; Uninstall MyEditor…</b>.</p>
+        <p data-mode="install" data-package="appimage">Double-click the AppImage to open MyEditor. The file is the whole app, so keep it somewhere handy, like a folder in your home directory. The first time it opens, MyEditor offers to add itself to your applications menu.</p>
         <p data-mode="update">Open MyEditor again. It starts on the new version.</p>
       </div>
       <div class="replica">
@@ -435,6 +526,49 @@
           <div class="app-window-title">Untitled - MyEditor</div>
           <div class="app-window-body"><i style="width:38%;background:#E53935"></i><i style="width:62%;background:#FB8C00"></i><i style="width:30%;background:#43A047"></i><i style="width:54%;background:#1E88E5"></i><i style="width:24%;background:#8E24AA"></i></div>
         </div>
+      </div>
+    </li>
+
+    <li class="step" id="linux-remove" data-label="Uninstall" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">Choose Uninstall MyEditor</h3>
+        <p>In MyEditor, choose <b>Help &gt; Uninstall MyEditor…</b> and click <b>Uninstall</b>.</p>
+        <p data-package="deb">Your computer asks for your password, then MyEditor is removed. Or run this in a terminal:</p>
+        <div class="command" data-package="deb"><code>sudo apt remove my-editor</code></div>
+        <p data-package="appimage">Using the AppImage? Its file moves to the Trash, and its menu entry goes too. Or quit MyEditor and delete the file yourself.</p>
+      </div>
+      <div class="replica">
+        <div class="gnome-window" role="img" aria-label="MyEditor's Help menu, with Uninstall MyEditor highlighted">
+          <div class="gnome-header">Help<span class="gnome-close">✕</span></div>
+          <div class="win-menu"><span>Installation Help</span><span>Check for Updates…</span><span class="hl">Uninstall MyEditor…</span><span>Show Log Files</span></div>
+        </div>
+      </div>
+    </li>
+
+    <li class="step" id="linux-remove-settings" data-label="Your settings" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">Keep your settings, or delete them too</h3>
+        <p>MyEditor keeps your settings, saved accounts and backups in a hidden folder, so installing it again brings everything back. Your documents are never in it.</p>
+        <p>To delete them too, tick <b>Also delete settings, saved accounts and backups</b> before you click <b>Uninstall</b>. They go to the Trash with MyEditor.</p>
+        <p class="note">If you saved the private key of a Nostr account in MyEditor, it is in this folder. Back it up first with <b>Nostr &gt; Back Up Account…</b>.</p>
+        <p class="note">Removed MyEditor already? Paste this line into a terminal and press Return. It deletes the folders for good:</p>
+        <div class="command"><code>rm -rf ~/.config/my_editor ~/.cache/my_editor</code></div>
+      </div>
+      <div class="replica">
+        <div class="mac-alert" role="img" aria-label="MyEditor asks: Uninstall MyEditor? The box Also delete settings, saved accounts and backups is highlighted.">
+          <span class="app-icon alert-icon"></span>
+          <div class="alert-title">Uninstall MyEditor?</div>
+          <div class="alert-body">MyEditor closes and removes itself from this computer. Your documents stay where they are.</div>
+          <span class="checkbox hl">Also delete settings, saved accounts and backups</span>
+          <div class="alert-buttons"><span class="mac-button">Uninstall</span><span class="mac-button default">Cancel</span></div>
+        </div>
+      </div>
+    </li>
+
+    <li class="step" id="linux-removed" data-label="Done" data-mode="remove">
+      <div class="step-text">
+        <h3 tabindex="-1">MyEditor is removed</h3>
+        <p>To install it again later, start from the top of this page.</p>
       </div>
     </li>
 

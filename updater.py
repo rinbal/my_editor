@@ -164,6 +164,21 @@ def mac_bundle_path(executable: str = None):
     return bundle if bundle.endswith(".app") else None
 
 
+def mac_place(executable: str = None) -> str:
+    """Where a Mac copy runs from: "applications" (anywhere it was moved
+    to), "disk image", or "download" (opened where it was downloaded, so
+    macOS runs it from a hidden read-only copy, App Translocation). ""
+    when this is not a Mac app."""
+    bundle = mac_bundle_path(executable)
+    if bundle is None:
+        return ""
+    if bundle.startswith("/Volumes/"):
+        return "disk image"
+    if "/AppTranslocation/" in bundle:
+        return "download"
+    return "applications"
+
+
 def _mac_bundle_replaceable(executable: str = None) -> bool:
     """Whether the running app sits somewhere it can be replaced.
 

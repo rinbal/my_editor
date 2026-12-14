@@ -26,6 +26,7 @@ import theme
 i18n.install(i18n.chosen_language())
 
 from main_window import MainWindow  # noqa: E402
+import removal  # noqa: E402
 
 
 class EditorApplication(QApplication):
@@ -134,6 +135,9 @@ def main():
 
     if initial_path and _forward_to_running_instance(initial_path):
         sys.exit(0)
+
+    # While this mark exists, the Windows uninstaller waits (removal.py).
+    removal.mark_running()
 
     win = MainWindow(initial_path)
     win.show()

@@ -34,6 +34,9 @@ export function readContext(search, nav) {
     arch: pick("arch", ARCHES),
     package: pick("package", PACKAGES),
     update: VERSION.test(update) ? update : "",
+    // Help > Uninstall MyEditor… links here with ?remove=1 when MyEditor
+    // can't remove itself (update_flow.guide_url).
+    remove: params.get("remove") === "1",
   };
 }
 
