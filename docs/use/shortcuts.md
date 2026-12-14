@@ -84,6 +84,7 @@ A dash (–) means the command is in the menu but has no key on that system.
 | Show Next Tab | **⌃Tab** or **⌘}** | **Ctrl+Tab** or **Ctrl+PgDown** |
 | Show Previous Tab | **⌃⇧Tab** or **⌘{** | **Ctrl+Shift+Tab** or **Ctrl+PgUp** |
 | Go to tab 1 to 8, last tab | **⌘1** to **⌘8**, **⌘9** | **Alt+1** to **Alt+8**, **Alt+9** |
+| Show All Tabs | **⌃⌘A** | **Alt+0** |
 | Next Pane, Previous Pane | **F6**, **⇧F6** | **F6**, **Shift+F6** |
 | Minimize | **⌘M** | **Ctrl+M** |
 | Keyboard Shortcuts | **⌘/** | **Ctrl+/** |

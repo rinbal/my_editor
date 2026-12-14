@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import weakref
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QStatusBar, QStyle, QStyleOptionTab, QStylePainter, QTabBar, QWidget, QLabel
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QStatusBar, QWidget, QLabel
 
 import theme
+from tab_row import DocumentTabBar
 from . import appearance
 
 
@@ -24,7 +25,11 @@ def owns_editor(editor) -> bool:
                 and not getattr(editor, "_file_path", None)))
 
 
-class ContextTabBar(QTabBar):
+class ContextTabBar(DocumentTabBar):
+    """The row of open documents (tab_row), a document that already has
+    Nostr ownership in its own fill, with the relay's mark before its
+    name."""
+
     def __init__(self, owner):
         super().__init__()
         self._owner = weakref.ref(owner)
@@ -33,44 +38,13 @@ class ContextTabBar(QTabBar):
         owner = self._owner()
         return bool(owner and owns_editor(owner._editor_from_widget(owner.tabs.widget(index))))
 
-    def tabSizeHint(self, index):
-        size = super().tabSizeHint(index)
-        if self.is_nostr(index):
-            size.setWidth(size.width() + 20)
-        return size
-
-    def paintEvent(self, event):
-        painter = QStylePainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        r = appearance.roles(theme.is_dark_active())
-        # Let Qt draw all the usual local tabs, focus, scrolling and movement.
-        # Only a tab whose document already has Nostr ownership gets this fill.
-        order = [i for i in range(self.count()) if i != self.currentIndex()]
-        if self.currentIndex() >= 0:
-            order.append(self.currentIndex())
-        for index in order:
-            option = QStyleOptionTab()
-            self.initStyleOption(option, index)
-            if not self.is_nostr(index):
-                painter.drawControl(QStyle.CE_TabBarTab, option)
-                continue
-            rect = QRectF(option.rect).adjusted(1, 1, -2, 0)
-            painter.setPen(QPen(QColor(r.edge), 1))
-            painter.setBrush(QColor(r.soft if index == self.currentIndex() else r.tab))
-            painter.drawRoundedRect(rect, 7, 7)
-            text_rect = self.style().subElementRect(QStyle.SE_TabBarTabText, option, self)
-            mark = 14
-            appearance.relay_icon(theme.is_dark_active(), mark).paint(
-                painter, text_rect.left(), text_rect.center().y() - mark // 2, mark, mark)
-            text_rect.adjust(mark + 6, 0, 0, 0)
-            painter.setPen(QColor(r.ink))
-            painter.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft,
-                             self.fontMetrics().elidedText(self.tabText(index), Qt.ElideRight,
-                                                           max(0, text_rect.width())))
-            if option.state & QStyle.State_HasFocus:
-                painter.setPen(QPen(QColor(r.focus), 2))
-                painter.setBrush(Qt.NoBrush)
-                painter.drawRoundedRect(rect.adjusted(2, 2, -2, -2), 5, 5)
+    def tab_mark(self, index: int):
+        if not self.is_nostr(index):
+            return None
+        dark = theme.is_dark_active()
+        r = appearance.roles(dark)
+        return (QColor(r.soft if index == self.currentIndex() else r.tab), QColor(r.edge),
+                appearance.relay_icon(dark, 14), QColor(r.ink))
 
 
 class ContextStatusBar(QStatusBar):

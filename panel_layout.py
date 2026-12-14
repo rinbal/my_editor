@@ -14,9 +14,10 @@ is maximized or full screen) does the text give way, and never below a
 readable line (min_text_width): at full width 72 characters with the quiet
 border beside them, in Paper Mode the page with a little ground on either
 side. Should even that not fit, panels fold away by themselves, as Apple's
-guidelines advise for split views that run out of room: the file list
-first, then whichever panel has been open longest; never the one being
-opened. They come back when the panel whose opening folded them closes.
+guidelines advise for split views that run out of room: the folder
+sidebar first (the file list is what shows a folder's files, so the
+folders never stand without it), then whichever panel has been open
+longest; never the one being opened. They come back when the panel whose opening folded them closes.
 
 This module only does the arithmetic: plain numbers in, plain numbers
 out, no widgets, so it can be pinned by tests and used for any window.
@@ -48,8 +49,8 @@ class Rect:
 class Panel:
     """A side panel: which side it sits on, how wide it is, when it was
     opened (a counter that only goes up), and how soon it folds away when
-    the screen is full (lower folds first: the file list is 0, the folder
-    sidebar and the panels at the right 1)."""
+    the screen is full (lower folds first: the folder sidebar is 0, the
+    file list and the panels at the right 1)."""
     name: str
     side: str            # "left" | "right"
     width: int

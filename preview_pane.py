@@ -10,8 +10,10 @@ Q-E): it shows what the document's Markdown says, which is what a file,
 a draft or a publication carries, not the editor's own drawing of it.
 
 Without a Nostr account in use the preview shows the document as it
-reads, and says when it leaves out colors, highlights and underlines,
-which Markdown cannot carry. With one, it shows what will be published,
+reads on a page of its own, the way the apps that read Markdown files
+show it: its HTML with its look, GitHub's alerts, code in colors
+(nostr.preview.body_document's ``reading``). It says when it leaves out
+colors, highlights and underlines, which Markdown cannot carry. With one, it shows what will be published,
 as an article (cover, title, summary, byline, the body and hashtags) or
 as a note (plain text, the way every app shows notes), chosen with
 Preview As; and it says what will not reach readers the way it looks in
@@ -149,7 +151,7 @@ class PreviewPane(QWidget):
         elif content.kind == ARTICLE:
             self.view.show_article(content.text, content.article, names=content.names)
         else:
-            self.view.show_markdown(content.text, names=content.names)
+            self.view.show_markdown(content.text, names=content.names, reading=True)
         self._checks.setText("\n".join(content.checks))
         self._checks.setVisible(bool(content.checks))
         bar.setValue(round(ratio * bar.maximum()))

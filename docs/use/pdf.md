@@ -49,7 +49,7 @@ Links work as you would expect: a web link opens in your browser, and an entry o
 
 ## Read without distraction
 
-**View > Enter Full Screen** (**⌃⌘F** / **F11**) fills the screen with the PDF. **View > Show Sidebar** and **View > Show File List** hide the folders when you only want to read.
+**View > Enter Full Screen** (**⌃⌘F** / **F11**) fills the screen with the PDF. **Document Only** in the control at the top left of the window (or **View > Show File List**) hides the folders when you only want to read.
 
 The pages show as they were made, on white. The space around them follows the app's light or dark appearance.
 

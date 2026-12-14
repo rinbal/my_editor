@@ -28,7 +28,12 @@ import re
 
 WORDS_PER_MINUTE = 225
 
-_FOOTNOTE_MARK = re.compile(r"\[\^[^\]\s]+\]:?")
+# Each pattern here ends its look ahead where the next mark of its kind
+# could begin (a footnote's name holds no "[", a picture's description
+# and address no "!["), so a text is read once however many marks it
+# has: the file list counts the words of files nobody has opened, and a
+# log or a file made of brackets must cost what its length costs.
+_FOOTNOTE_MARK = re.compile(r"\[\^[^\]\[\s]+\]:?")
 _WORDLIKE = re.compile(r"\w")
 
 # What Markdown holds that the screen shows as no words: the lines around
@@ -37,7 +42,8 @@ _WORDLIKE = re.compile(r"\w")
 _FENCE = re.compile(r"^[ \t>]*(?:`{3,}|~{3,}).*$", re.MULTILINE)
 _ITEM_MARKER = re.compile(r"^([ \t>]*)(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?",
                           re.MULTILINE)
-_PICTURE = re.compile(r"!\[[^\]]*\]\((?:<[^>]*>|[^)\s]*)(?:\s+\"[^\"]*\")?\)")
+_PICTURE = re.compile(r"!\[(?:[^\]!]|!(?!\[))*\]"
+                      r"\((?:<[^<>\n]*>|(?:[^)\s!]|!(?!\[))*)(?:\s+\"[^\"]*\")?\)")
 
 
 def count_words(text: str) -> int:

@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass
 from typing import Iterator, List, Optional, Tuple
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import (
     QFont, QFontDatabase, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextDocument,
     QTextDocumentFragment, QTextFormat, QTextImageFormat, QTextLength, QTextListFormat,
@@ -31,6 +32,7 @@ from PySide6.QtGui import (
 import photo_group
 from doc_walk import (APART_PROPERTY, CODE_INFO_PROPERTY, apart, doc_length, doc_offset,
                       iter_blocks, text_index)
+from markdown_scan import CENTER, LEFT, RIGHT
 
 # Inline styles, by name. Underline has no Markdown; it stays in local
 # files only (markdown_writer.has_local_only_formatting).
@@ -1261,6 +1263,48 @@ def _style_row(table, row: int) -> None:
             words.mergeCharFormat(weight)
 
 
+_SIDES = {LEFT: Qt.AlignmentFlag.AlignLeft, CENTER: Qt.AlignmentFlag.AlignHCenter,
+          RIGHT: Qt.AlignmentFlag.AlignRight}
+
+
+# The side a table's column is set to (LEFT, CENTER, RIGHT), kept in the
+# block format of each of its cells (set_row_sides). Where a cell's words
+# stand is no sign of it: Qt's readers set every cell of a table from
+# Markdown or a web page to the left, and a web page's header to the
+# middle, whatever the file says.
+COLUMN_SIDE = QTextFormat.Property.UserProperty + 0x3D2
+
+
+def column_side(table, column: int) -> Optional[str]:
+    """The side a table's column is set to (LEFT, CENTER or RIGHT), or
+    None for none of its own: what its header cell holds (COLUMN_SIDE). A
+    Markdown table says it in its second row (markdown_writer's
+    _keep_sides), and is written back with it."""
+    side = table.cellAt(0, column).firstCursorPosition().blockFormat().property(COLUMN_SIDE)
+    return side if side in _SIDES else None
+
+
+def column_sides(table) -> List[Optional[str]]:
+    return [column_side(table, column) for column in range(table.columns())]
+
+
+def set_row_sides(table, row: int, sides) -> None:
+    """Set the cells of ``row`` to the side of their column, ``sides``."""
+    for column, side in enumerate(sides):
+        cell = table.cellAt(row, column)
+        block = cell.firstCursorPosition().block()
+        while block.isValid() and block.position() <= cell.lastPosition():
+            fmt = block.blockFormat()
+            if side is None:
+                fmt.clearProperty(COLUMN_SIDE)
+                fmt.clearProperty(QTextFormat.Property.BlockAlignment)
+            else:
+                fmt.setProperty(COLUMN_SIDE, side)
+                fmt.setAlignment(_SIDES[side])
+            QTextCursor(block).setBlockFormat(fmt)
+            block = block.next()
+
+
 def cell_text(cell) -> str:
     """The words of a table cell."""
     cursor = QTextCursor(cell.firstCursorPosition())
@@ -1333,10 +1377,12 @@ def add_table_row(cursor: QTextCursor, *, below: bool) -> bool:
         return False
     cell = table.cellAt(cursor)
     row = cell.row() + (1 if below else 0)
+    sides = column_sides(table)
     edit = QTextCursor(cursor.document())
     edit.beginEditBlock()
     table.insertRows(row, 1)
     _style_row(table, row)
+    set_row_sides(table, row, sides)
     if row == 0:
         _style_row(table, 1)              # the old header is a row now
     edit.endEditBlock()
@@ -1388,13 +1434,16 @@ def delete_table_row(cursor: QTextCursor) -> bool:
     if table.rows() == 1:
         return delete_table(cursor)
     cell = table.cellAt(cursor)
+    # (Read now: the cell is none once its row is gone.)
+    row, column, sides = cell.row(), cell.column(), column_sides(table)
     edit = QTextCursor(cursor.document())
     edit.beginEditBlock()
-    table.removeRows(cell.row(), 1)
-    if cell.row() == 0:
+    table.removeRows(row, 1)
+    if row == 0:
         _style_row(table, 0)
+        set_row_sides(table, 0, sides)    # the columns keep their sides
     edit.endEditBlock()
-    _place(cursor, table, cell.row(), cell.column())
+    _place(cursor, table, row, column)
     return True
 
 
@@ -1426,10 +1475,12 @@ def next_table_cell(cursor: QTextCursor, step: int) -> bool:
     if index < 0:
         index = 0
     elif index >= table.rows() * table.columns():
+        sides = column_sides(table)
         edit = QTextCursor(cursor.document())
         edit.beginEditBlock()
         table.appendRows(1)
         _style_row(table, table.rows() - 1)
+        set_row_sides(table, table.rows() - 1, sides)
         edit.endEditBlock()
     _place(cursor, table, index // table.columns(), index % table.columns())
     return True
@@ -1443,10 +1494,12 @@ def next_table_row(cursor: QTextCursor) -> bool:
         return False
     cell = table.cellAt(cursor)
     if cell.row() + 1 >= table.rows():
+        sides = column_sides(table)
         edit = QTextCursor(cursor.document())
         edit.beginEditBlock()
         table.appendRows(1)
         _style_row(table, table.rows() - 1)
+        set_row_sides(table, table.rows() - 1, sides)
         edit.endEditBlock()
     _place(cursor, table, cell.row() + 1, cell.column())
     return True

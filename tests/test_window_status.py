@@ -57,7 +57,8 @@ r["tooltip"] = w.tabs.tabToolTip(index)
 r["message"] = w.statusBar().currentMessage()
 r["line_label"] = w._line_label.text()
 r["words"] = w._words_label.text()
-close = w.tabs.tabBar().tabButton(index, QTabBar.RightSide)
+import tab_row
+close = w.tabs.tabBar().tabButton(index, tab_row.close_side())   # the side the system's tabs have it
 r["close_name"] = close.accessibleName()
 r["close_object"] = close.objectName()
 r["red_in_window_css"] = "#A84444" in w.styleSheet() or "#A84444" in close.styleSheet()

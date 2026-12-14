@@ -11,8 +11,8 @@ What must hold (the approved mockup, "Text width and side panels"):
 
   On a full screen (the window at its edges, maximized, full screen) the
   text gives way, never below a readable line; failing that, panels fold
-  away by themselves: the file list first, then the panel open longest,
-  never the one being opened.
+  away by themselves: the folder sidebar first, then the panel open
+  longest, never the one being opened.
 
 The four screens of the mockup: a free window on a 1512 px MacBook Air, the
 same maximized, a 2560 px Studio Display and a 1280 px small screen. A line

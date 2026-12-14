@@ -45,7 +45,7 @@ The **Insert** menu, and the **+** on the toolbar, put structure in at the caret
 - **Image…** and **Table…**. A picture can also be dragged in or pasted. See [Pictures and photo groups](pictures.md).
 - **Divider**: a line across the page (`---`).
 - **Code Block**: code as it is, in a monospace font on a tinted box, never wrapped. A short list asks for its language, which colors it; **Format > Code Language** changes it later. Inside, **Tab** indents by four spaces, and **⌘Return** / **Ctrl+Return** takes you out of the block.
-- **Table…**: choose the columns and rows on a small grid. The first row is the header. **Tab** goes to the next cell and adds a row at the end; **⌘Return** / **Ctrl+Return** leaves the table. **Format > Table** adds and deletes rows and columns.
+- **Table…**: choose the columns and rows on a small grid. The first row is the header. **Tab** goes to the next cell and adds a row at the end; **⌘Return** / **Ctrl+Return** leaves the table. **Format > Table** adds and deletes rows and columns. A column its file sets to the left, the middle or the right (`:--`, `:-:`, `--:`) stays there, in new rows too.
 - **Footnote**: a mark at the caret (`[^1]`) and its note at the end of the document, where the caret goes so you can write it. Hold the pointer over a mark to read its note; **Edit > Go to Note** goes there and back.
 
 **The slash menu.** Type `/` at the start of a word for the same commands without leaving the keyboard: `/he` for the headings, `/list`, `/table`, `/code`. **Up** and **Down** move, **Return** chooses, **Escape** closes it and keeps what you typed. A slash in the middle of a sentence stays a slash.
@@ -85,3 +85,13 @@ Dictation on this computer works offline. The first time, MyEditor offers to dow
 ## Write, Preview and Split
 
 **View > Write**, **Preview** and **Split** (**⌃⌘1** to **⌃⌘3** / **Ctrl+Shift+1** to **Ctrl+Shift+3**), or the switch at the right end of the toolbar, show a document as you write it, as it reads, or both side by side. The preview follows your typing and shows what the Markdown holds, so it leaves colors, highlights and underlines out and says so in a quiet line above the text. In a narrow window, Split shows one side and the switch flips between them.
+
+While nothing is to be published, the preview is the document on a page of its own, the way the apps that read Markdown files show it:
+
+- **HTML in the file** has its look: a centered heading, a picture at the size its tag gives, a key cap, a list or a table, as far as GitHub shows it. Scripts and styles are left out.
+- **Sections that open and close.** A `<details>` section shows its summary line with a small triangle and starts closed, as in a browser. Click the line, or go to the triangle with **Tab** and press **Return**, to open or close it. It stays as you left it while you write.
+- **Alerts.** A quote that starts with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` is shown as that alert, as on GitHub.
+- **Code** has the colors of the language its block names.
+- **Pictures** keep their own size and are never wider than the column. One that can't be shown gives way to the words that describe it.
+
+**Files with HTML.** A Markdown file that holds HTML opens as its text, so saving it changes nothing you did not type. Its tab shows it as it reads beside the text, or the reading side alone in a narrow window, until you choose a view yourself.

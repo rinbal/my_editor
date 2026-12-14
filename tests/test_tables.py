@@ -280,6 +280,53 @@ def test_deleting_the_header_makes_the_next_row_the_header():
     assert first.charFormat().fontWeight() == QFont.Weight.Bold
 
 
+# -- the side a column is set to -----------------------------------------------------------
+
+SIDED = "| h1 | h2 | h3 | h4 |\n| :--- | :---: | ---: | --- |\n| a | b | c | d |\n"
+
+
+def test_a_column_keeps_the_side_its_file_sets_it_to():
+    """Every cell of the column stands on that side, the header's too, and
+    the table is written back with it. A line in code that looks like a
+    table's second row is none."""
+    ed = editor("```\n| x |\n|:-:|\n```\n\n" + SIDED)
+    table = rich_text.tables_of(ed.document())[0]
+    assert rich_text.column_sides(table) == ["left", "center", "right", None]
+    for row in range(2):
+        block = table.cellAt(row, 2).firstCursorPosition().block()
+        assert block.blockFormat().alignment() & Qt.AlignmentFlag.AlignRight
+    assert assert_round_trip(ed.document()).endswith(SIDED)
+
+
+def test_a_new_row_stands_on_its_columns_sides_and_a_new_header_keeps_them():
+    ed = editor(SIDED, caret_after="d")
+    tab(ed)                                    # a row after the last cell
+    table = rich_text.tables_of(ed.document())[0]
+    last = table.cellAt(2, 1).firstCursorPosition().block()
+    assert last.blockFormat().alignment() & Qt.AlignmentFlag.AlignHCenter
+    cursor = ed.textCursor()
+    cursor.setPosition(table.cellAt(0, 0).firstPosition())
+    ed.setTextCursor(cursor)
+    ed.table_command("add_row_above")
+    assert rich_text.column_sides(table) == ["left", "center", "right", None]
+    ed.table_command("delete_row")             # the header added, gone again
+    ed.table_command("delete_row")             # and the file's own
+    assert assert_round_trip(ed.document()) == (
+        "| a | b | c | d |\n| :--- | :---: | ---: | --- |\n|   |   |   |   |\n")
+
+
+def test_a_table_no_file_set_to_a_side_is_written_with_none():
+    """Where Qt's readers put a cell's words is no side: a table from a
+    web page, and one whose header row is deleted."""
+    from PySide6.QtGui import QTextDocument
+    page = QTextDocument()
+    page.setHtml("<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table>")
+    assert "| --- | --- |" in document_to_markdown(page)
+    ed = editor("| h1 | h2 |\n| --- | --- |\n| a | b |\n", caret_after="h1")
+    ed.table_command("delete_row")
+    assert assert_round_trip(ed.document()) == "| a | b |\n| --- | --- |\n"
+
+
 def test_deleting_the_last_row_or_column_deletes_the_table():
     ed = editor("x\n\n| h |\n| --- |\n", caret_after="h")
     ed.table_command("delete_row")

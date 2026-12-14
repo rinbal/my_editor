@@ -688,6 +688,28 @@ def _cells(row: str) -> List[str]:
     return _CELL_PIPE.split(row)
 
 
+# The side a table's second row sets a column to (GitHub Flavored
+# Markdown, tables: ":--" left, ":-:" center, "--:" right).
+LEFT, CENTER, RIGHT = "left", "center", "right"
+
+
+def table_sides(markdown: str) -> List[List[Optional[str]]]:
+    """For each line of ``markdown`` that may be a table's second row (one
+    outside code, under a line with a pipe), in order, the side it sets
+    each column to: LEFT, CENTER, RIGHT, or None for none."""
+    lines = markdown.split("\n")
+    code = code_lines(lines)
+    found: List[List[Optional[str]]] = []
+    for number in range(1, len(lines)):
+        if code[number] or "|" not in lines[number - 1] \
+                or not DELIMITER_ROW.match(lines[number]):
+            continue
+        cells = [cell.strip() for cell in _cells(lines[number])]
+        found.append([(CENTER if cell.endswith(":") else LEFT) if cell.startswith(":")
+                      else RIGHT if cell.endswith(":") else None for cell in cells])
+    return found
+
+
 def _pipe_in_code(row: str) -> bool:
     """Whether a pipe stands in code in a table's ``row``."""
     at = row.find("`")
@@ -1045,6 +1067,51 @@ def pictures(markdown: str) -> List[Tuple[int, int, int]]:
             continue
         index += 1
     return found
+
+
+# Raw HTML as CommonMark spells it (6.6): an open tag, a closing tag, a
+# comment, a processing instruction, a declaration, a CDATA section; the
+# patterns are commonmark.js's (lib/common.js).
+_ATTRIBUTE_VALUE = r"""(?:[^"'=<>`\x00-\x20]+|'[^']*'|"[^"]*")"""
+_ATTRIBUTE = rf"(?:\s+[A-Za-z_:][A-Za-z0-9:._-]*(?:\s*=\s*{_ATTRIBUTE_VALUE})?)"
+_HTML_TAG = re.compile(
+    rf"<[A-Za-z][A-Za-z0-9-]*{_ATTRIBUTE}*\s*/?>"
+    r"|</[A-Za-z][A-Za-z0-9-]*\s*>"
+    r"|<!-->|<!--->|<!--[\s\S]*?-->"
+    r"|<\?[\s\S]*?\?>"
+    r"|<![A-Za-z]+[^>]*>"
+    r"|<!\[CDATA\[[\s\S]*?\]\]>")
+
+
+def html_tags(markdown: str) -> List[Tuple[int, int]]:
+    """Each piece of raw HTML in ``markdown`` outside code, by where it
+    starts and ends: a tag or a comment (_HTML_TAG), not an autolink, a
+    tag behind a backslash, or a link's address in angle brackets."""
+    found: List[Tuple[int, int]] = []
+    if "<" not in markdown:
+        return found
+    blocked = _Blocked(_code_ranges(markdown))
+    scanned = Found()
+    index = 0
+    while True:
+        nearest = _STARTS_ESCAPE.search(markdown, index)
+        if nearest is None:
+            return found
+        index = nearest.start()
+        end = blocked.end(index)
+        if end is not None:
+            index = end + 1
+        elif markdown.startswith("](", index):
+            closed = destination_end(markdown, index + 1, scanned)
+            index = index + 2 if closed is None else closed + 1
+        elif markdown[index] == "<" and _AUTOLINK.match(markdown, index) is None:
+            tag = _HTML_TAG.match(markdown, index)
+            if tag is not None:
+                found.append((index, tag.end()))
+            index = index + 1 if tag is None else tag.end()
+        else:
+            skipped = skip_inline(markdown, index, scanned)
+            index = index + 1 if skipped is None else skipped
 
 
 def bracketed(markdown: str) -> Tuple[List[int], List[Tuple[int, int]], List[Tuple[int, int]]]:

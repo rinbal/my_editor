@@ -26,7 +26,7 @@ import os
 import time
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt
+from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer
 from PySide6.QtGui import QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QApplication, QFileDialog, QProgressDialog, QWidget
 
@@ -38,8 +38,9 @@ import open_note_links
 import regular_files
 from alerts import inform
 from constants import APP_DISPLAY_NAME
-from file_list import FileListPane
+from file_list import GALLERY, SORT_NAME, FileListPane
 from i18n import N_, _, ngettext
+from layout_control import DOCUMENT_LAYOUT, FILES_LAYOUT, FOLDERS_LAYOUT, LAYOUTS
 from library_set import LibrarySet
 from library_sidebar import LibrarySidebar
 from settings import load_settings, save_setting
@@ -54,6 +55,10 @@ FILE_LIST_PANEL = "file_list"
 LIBRARY_FOLDERS_KEY = "library_folders"
 SIDEBAR_SHOWN_KEY = "sidebar_shown"
 FILE_LIST_SHOWN_KEY = "file_list_shown"
+# How the file list shows its files, and whether Info under it is folded.
+FILE_LIST_VIEW_KEY = "file_list_view"
+FILE_LIST_SORT_KEY = "file_list_sort"
+FILE_INFO_FOLDED_KEY = "file_info_folded"
 
 
 class _EscapeCloses(QObject):
@@ -114,14 +119,46 @@ class LibraryWindow(QObject):
         files.insert_into_note_requested.connect(window._insert_file_into_note)
         files.import_as_note_requested.connect(window._import_as_note)
         files.open_as_text_requested.connect(window._open_file_as_text)
+        # The title's menu of places while the sidebar is hidden: the
+        # sidebar's own rows, chosen through it.
+        files.places = sidebar.places
+        files.place_chosen.connect(self._place_chosen)
+        files.add_folder_requested.connect(self.add_folder)
+        # Which files are open in a tab: said on their rows.
+        files.is_open = self._is_open
+        window.tabs.currentChanged.connect(lambda _index: files.refresh_marks())
+        # A tab opened or closed behind the one in front changes no
+        # current tab: the tab row's count says so when it next draws.
+        self._tabs_seen: tuple = ()
+        window.tabs.tabBar().installEventFilter(self)
+        # The list as it was left: a list or a gallery, by date or by
+        # name, Info shown or folded.
+        settings = load_settings()
+        if settings.get(FILE_LIST_VIEW_KEY) == GALLERY:
+            files.set_view_mode(GALLERY)
+        if settings.get(FILE_LIST_SORT_KEY) == SORT_NAME:
+            files.set_sort(SORT_NAME)
+        files.info.set_folded(settings.get(FILE_INFO_FOLDED_KEY) is True)
+        files.view_changed.connect(self._save_view)
+        files.info.folded_changed.connect(
+            lambda folded: save_setting(FILE_INFO_FOLDED_KEY, bool(folded)))
         # Escape in the list puts Quick Look away, as in the Finder.
         self._list_keys = _EscapeCloses(lambda: self.quick_look, files.view)
+        # A folder clicked (or Return on it) while the list is folded away
+        # for want of room shows its files: the columns take turns. The
+        # arrow keys only move through the folders.
+        sidebar.view.clicked.connect(lambda _index: self._show_files_of_choice())
+        sidebar.activated.connect(lambda _kind, _path: self._show_files_of_choice())
+        self.library.roots_changed.connect(self._roots_changed)
+        # On a full screen the folders give way first, then the list: the
+        # list is what shows a folder's files (Apple's three-column split
+        # views fold the same way).
         window._side_panels.register(
-            SIDEBAR_PANEL, sidebar, side=LEFT, collapse_rank=1,
+            SIDEBAR_PANEL, sidebar, side=LEFT, collapse_rank=0,
             default_width=LibrarySidebar.DEFAULT_WIDTH,
             on_fold=lambda _folded: self.sync_commands())
         window._side_panels.register(
-            FILE_LIST_PANEL, files, side=LEFT, collapse_rank=0,
+            FILE_LIST_PANEL, files, side=LEFT, collapse_rank=1,
             default_width=FileListPane.DEFAULT_WIDTH,
             on_fold=lambda _folded: self.sync_commands())
         self.preview_tab = None        # the tab the last list click opened
@@ -141,19 +178,20 @@ class LibraryWindow(QObject):
         return tuple(self.library.roots())
 
     def show_panes_at_start(self) -> None:
-        """The sidebar as it was left (shown the first time, with its
-        invitation to add a folder), the file list too (shown the first
-        time once there is a folder). The first launch makes the window
+        """The layout as it was left: the folders and the list beside the
+        document the first time (the sidebar alone, with its invitation,
+        while there is no folder yet). The first launch makes the window
         wider by them, so the text keeps its room."""
         window = self.window
         settings = load_settings()
-        has_folders = bool(self.library.roots())
-        wanted = [name for name, key, default in (
-            (SIDEBAR_PANEL, SIDEBAR_SHOWN_KEY, True),
-            (FILE_LIST_PANEL, FILE_LIST_SHOWN_KEY, has_folders))
-            if settings.get(key, default) is True]
+        roots = bool(self.library.roots())
+        panes = []
+        if settings.get(SIDEBAR_SHOWN_KEY, True) is True:
+            panes.append(SIDEBAR_PANEL)
+        if settings.get(FILE_LIST_SHOWN_KEY, roots) is True or (panes and roots):
+            panes.append(FILE_LIST_PANEL)
         extra = 0
-        for name in wanted:
+        for name in panes:
             window._side_panels.open(name)
             extra += window._side_panels.width_of(name) + window._central_splitter.handleWidth()
         if extra and not getattr(window, "_had_window_geometry", False):
@@ -177,6 +215,82 @@ class LibraryWindow(QObject):
         self.files.shutdown()
         for folder in self.library.libraries():
             folder.stop_indexing()
+
+    def _save_view(self) -> None:
+        save_setting(FILE_LIST_VIEW_KEY, self.files.view_mode())
+        save_setting(FILE_LIST_SORT_KEY, self.files.sort())
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 (Qt's name)
+        if event.type() == QEvent.Type.Paint and watched is self.window.tabs.tabBar():
+            # A tab opened, closed or saved under another name draws the
+            # tab row anew: its titles say whether the files have changed.
+            tabs = self.window.tabs
+            seen = tuple(tabs.tabText(index) for index in range(tabs.count()))
+            if seen != self._tabs_seen:
+                self._tabs_seen = seen
+                self.__dict__.pop("_open_paths", None)
+                self.files.refresh_marks()
+        return False
+
+    def _is_open(self, path: str) -> bool:
+        """Whether ``path`` is the file of one of the window's tabs. The
+        list asks for every row it paints: the tabs' files are gathered
+        once for a turn of the event loop, by name alone (no file is
+        touched to paint a row)."""
+        paths = self.__dict__.get("_open_paths")
+        if paths is None:
+            window = self.window
+            files = (window._tab_file_path(window.tabs.widget(index))
+                     for index in range(window.tabs.count()))
+            # Compared as this system's file names compare (link_rewrite:
+            # the Mac stores ü decomposed, a tab may hold it composed; no
+            # case on a Mac and on Windows), and under each name the file
+            # has: a tab opened through a linked folder is the file the
+            # list shows under the sidebar folder's own name.
+            names = set()
+            for file in files:
+                if file:
+                    names.update(self._names_of(file))
+            paths = self._open_paths = frozenset(names)
+            QTimer.singleShot(0, self, lambda: self.__dict__.pop("_open_paths", None))
+        return tuple(link_rewrite._parts(path)) in paths
+
+    def _names_of(self, file: str) -> set:
+        """``file`` as written, as the disk resolves it, and as it reads
+        under each sidebar folder that holds it (each as link_rewrite
+        compares names)."""
+        names = {tuple(link_rewrite._parts(file))}
+        try:
+            real = os.path.realpath(file)
+        except OSError:
+            return names
+        names.add(tuple(link_rewrite._parts(real)))
+        for root in self.library.roots():
+            try:
+                inside = os.path.relpath(real, os.path.realpath(root))
+            except (OSError, ValueError):
+                continue                 # another drive (Windows)
+            if not inside.startswith(os.pardir):
+                names.add(tuple(link_rewrite._parts(os.path.join(root, inside))))
+        return names
+
+    def _place_chosen(self, kind: str, path: str) -> None:
+        """A place picked from the file list's title menu: chosen in the
+        sidebar and shown, also when it is the sidebar's choice already
+        (the list may be deeper in it)."""
+        self.sidebar.select(kind, path)
+        self.sidebar_selection(kind, path)
+
+    def _roots_changed(self) -> None:
+        """The last folder left the sidebar: nothing of it stays in the
+        list, and the sidebar stands alone with its invitation again."""
+        if self.library.roots():
+            return
+        self.files.show_section("recents")
+        panels = self.window._side_panels
+        if panels.is_open(SIDEBAR_PANEL) and panels.is_open(FILE_LIST_PANEL):
+            self._show_pane(FILE_LIST_PANEL, False)
+        self.sync_commands()
 
     def _save_roots(self) -> None:
         save_setting(LIBRARY_FOLDERS_KEY, list(self.library.roots()))
@@ -264,13 +378,56 @@ class LibraryWindow(QObject):
                    message=_("It is in the sidebar already, or inside a folder that is."),
                    is_dark=self.window.is_dark_theme)
             return False
-        for name in (SIDEBAR_PANEL, FILE_LIST_PANEL):
-            self.set_pane_shown(name, True)
+        self.set_layout(FOLDERS_LAYOUT)
         self.sidebar.select("folder", os.path.abspath(path), announce=True)
         return True
 
-    def set_pane_shown(self, name: str, shown: bool) -> None:
-        """Show or hide the sidebar or the file list, and remember it."""
+    # -- the layout: what stands beside the document ----------------------------------
+
+    @staticmethod
+    def _panes_of(layout: str) -> tuple:
+        """The panes a layout shows, the outer one first: the folders
+        never stand without the list of what is in them. (Only the first
+        launch, with no folder yet, shows the sidebar alone with its
+        invitation: show_panes_at_start.)"""
+        if layout == FOLDERS_LAYOUT:
+            return (SIDEBAR_PANEL, FILE_LIST_PANEL)
+        return (FILE_LIST_PANEL,) if layout == FILES_LAYOUT else ()
+
+    def layout(self) -> str:
+        """The layout shown now (a pane folded away for want of room is
+        not shown)."""
+        panels = self.window._side_panels
+        if panels.is_open(SIDEBAR_PANEL):
+            return FOLDERS_LAYOUT
+        return FILES_LAYOUT if panels.is_open(FILE_LIST_PANEL) else DOCUMENT_LAYOUT
+
+    def set_layout(self, layout: str) -> None:
+        """Show the folders and the list, the list, or the document
+        alone, and remember it."""
+        if layout not in LAYOUTS:
+            raise ValueError(layout)
+        window = self.window
+        # Chosen with the keys on the control: the keys stay on it,
+        # wherever it stands next.
+        on_control = window._layout_control.isAncestorOf(QApplication.focusWidget())
+        wanted = self._panes_of(layout)
+        for name in (SIDEBAR_PANEL, FILE_LIST_PANEL):
+            if name not in wanted:
+                self._show_pane(name, False)
+        # The sidebar opens last: asked for, it is shown, and where the
+        # screen has no room for both it is the list that gives way (a
+        # folder chosen then brings the list back in the sidebar's
+        # place, _show_files_of_choice).
+        for name in reversed(wanted):
+            self._show_pane(name, True)
+        save_setting(SIDEBAR_SHOWN_KEY, layout == FOLDERS_LAYOUT)
+        save_setting(FILE_LIST_SHOWN_KEY, layout != DOCUMENT_LAYOUT)
+        self.sync_commands()
+        if on_control:
+            window._layout_control.focus_current()
+
+    def _show_pane(self, name: str, shown: bool) -> None:
         window = self.window
         if shown:
             window._side_panels.open(name)
@@ -284,25 +441,49 @@ class LibraryWindow(QObject):
         folded = window.__dict__.get("_folded_for_split") or []
         if name in folded:
             folded.remove(name)              # shown or hidden by hand now
-        save_setting(SIDEBAR_SHOWN_KEY if name == SIDEBAR_PANEL else FILE_LIST_SHOWN_KEY,
-                     bool(shown))
-        self.sync_commands()
+
+    def set_pane_shown(self, name: str, shown: bool) -> None:
+        """View > Show or Hide Sidebar and File List, as steps between
+        the layouts: showing the sidebar shows the list with it, hiding
+        the list hides the sidebar too."""
+        panels = self.window._side_panels
+        if name == SIDEBAR_PANEL:
+            # Hidden, it leaves the list as it is (there is none beside
+            # the sidebar's invitation while no folder was added yet).
+            listed = panels.is_open(FILE_LIST_PANEL)
+            self.set_layout(FOLDERS_LAYOUT if shown
+                            else FILES_LAYOUT if listed else DOCUMENT_LAYOUT)
+        elif shown:
+            self.set_layout(FOLDERS_LAYOUT if panels.is_open(SIDEBAR_PANEL) else FILES_LAYOUT)
+        else:
+            self.set_layout(DOCUMENT_LAYOUT)
 
     def toggle_pane(self, name: str) -> None:
         self.set_pane_shown(name, not self.window._side_panels.is_open(name))
 
+    def _show_files_of_choice(self) -> None:
+        panels = self.window._side_panels
+        if (self.window.isVisible() and self.library.roots()
+                and panels.is_open(SIDEBAR_PANEL) and not panels.is_open(FILE_LIST_PANEL)):
+            in_sidebar = self._from_sidebar()
+            self._show_pane(FILE_LIST_PANEL, True)
+            self.sync_commands()
+            if in_sidebar and not panels.is_open(SIDEBAR_PANEL):
+                # The sidebar gave its place to the list: the keys go
+                # with the choice, into the list.
+                self.files.view.setFocus()
+
     def sync_commands(self) -> None:
         """Show or Hide Sidebar and File List, named for what they do next,
-        and the toolbar's sidebar button checked while the sidebar is."""
+        and the layout control on the layout shown, at the top of the
+        first column."""
         window = self.window
         panels = window._side_panels
         window.act_file_list.setText(_("Hide File List") if panels.is_open(FILE_LIST_PANEL)
                                      else _("Show File List"))
         window._update_window_commands()
-        button = getattr(window, "_sidebar_toggle", None)
-        if button is not None:
-            button.setChecked(panels.is_open(SIDEBAR_PANEL))
-            window._file_list_toggle.setChecked(panels.is_open(FILE_LIST_PANEL))
+        self.files.set_places_shown(not panels.is_open(SIDEBAR_PANEL))
+        window._place_layout_control(self.layout())
 
     # -- the File menu's library commands ---------------------------------------------
 
