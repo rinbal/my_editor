@@ -42,17 +42,21 @@ read:
 
 | Attribute | Values | Set from |
 |---|---|---|
-| `data-mode` | `install`, `update` | `?update=<version>` in the link |
+| `data-mode` | `install`, `update`, `remove` | `?update=<version>` or `?remove=1` in the link |
 | `data-arch` | `arm64`, `x86_64` | `?arch=`, else Chromium's hints, else `arm64` |
-| `data-package` | `deb`, `appimage` | `?package=`, else the Linux download the visitor clicks, else `deb` |
+| `data-package` | `deb`, `appimage` | `?package=`, else the Linux download the visitor clicks, else `deb` (none in remove mode, so both ways show) |
 
 Elements carrying the same attribute show only when it matches, so a step or a
 sentence can exist in one mode or for one package only. For example, the Mac
-track has a **Quit MyEditor** step marked `data-mode="update"`.
+track has a **Quit MyEditor** step marked `data-mode="update"`. Remove mode is
+the exception: it shows only the steps marked `data-mode="remove"` (each track
+ends with three of them), since nothing of installing applies there.
 
 The app builds its links with `update_flow.guide_url()`, for example
 `install/?os=mac&arch=arm64&update=3.3`. It knows how it was installed, so it
-says so instead of letting the page guess.
+says so instead of letting the page guess. Help > Uninstall MyEditor… links to
+remove mode (`?os=linux&package=deb&remove=1`) when it can't remove a copy
+itself.
 
 ## Downloads
 
@@ -87,8 +91,8 @@ python packaging/site/build_site.py --out _site --offline  # no network
 python -m http.server --directory _site 8000
 ```
 
-Then open http://localhost:8000/install/. Add `?update=3.3`, `?os=linux&package=appimage`
-or `#mac-allow` to jump to a mode, a path, or a step.
+Then open http://localhost:8000/install/. Add `?update=3.3`, `?remove=1`,
+`?os=linux&package=appimage` or `#mac-allow` to jump to a mode, a path, or a step.
 
 ## Keeping the replicas accurate
 

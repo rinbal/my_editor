@@ -4,7 +4,8 @@
 // (a .track) and, within it, one step, with a step list on the side and
 // Back / Next underneath. Which steps apply depends on <html data-mode> and
 // <html data-package>, so switching to update mode or choosing the AppImage
-// changes the list; call render() after changing either.
+// changes the list; call render() after changing either. Remove mode shows
+// only the steps made for it: none of installing applies there.
 
 const FILTERS = ["mode", "package"];
 
@@ -75,6 +76,7 @@ export class Guide {
   }
 
   #applies(step) {
+    if ((this.root.dataset.mode === "remove") !== (step.dataset.mode === "remove")) return false;
     return FILTERS.every((key) => {
       const wanted = step.dataset[key];
       const actual = this.root.dataset[key];

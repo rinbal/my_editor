@@ -52,12 +52,20 @@ def parse_sha256(digest) -> str:
 
 
 def version_tuple(version: str):
-    """Parse a "1.2.3" style string into a tuple of ints, or None if it
-    does not look like a version number."""
+    """Parse a "1.2.3" style string into a tuple of ints for comparing, or
+    None if it does not look like a version number.
+
+    Trailing zeros are dropped, so "4.1", "4.1.0" and "4.1.0.0" are one
+    version: a release tagged one way and an app numbered the other must
+    never offer each other as an update.
+    """
     try:
-        return tuple(int(part) for part in version.strip().split("."))
+        parts = [int(part) for part in version.strip().split(".")]
     except (ValueError, AttributeError):
         return None
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
 
 
 class UpdateChecker(QObject):

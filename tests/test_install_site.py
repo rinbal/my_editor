@@ -12,7 +12,8 @@ its structure is its contract:
   (release_assets.py), or the button would silently keep its fallback.
 
   The Mac and Linux tracks work in update mode, because Software Update
-  sends people there.
+  sends people there; every track works in remove mode, because Help >
+  Uninstall MyEditor… sends people there when MyEditor can't remove itself.
 
   Every local file the page loads exists after a build, and the build
   writes downloads.json from a release without trusting other hosts.
@@ -98,7 +99,8 @@ def test_there_is_a_track_for_each_system(page):
 
 @pytest.mark.parametrize("track", ["mac", "windows", "linux"])
 def test_each_track_starts_with_a_download_and_ends_finished(page, track):
-    steps = _steps(page, track)
+    steps = [(attrs, t) for attrs, t in _steps(page, track)
+             if attrs.get("data-mode") != "remove"]
     ids = [attrs["id"] for attrs, _ in steps]
     assert ids[0] == f"{track}-download"
     assert ids[-1] == f"{track}-done"
@@ -127,7 +129,7 @@ def test_download_links_fall_back_to_the_release_page(page):
 
 
 def test_filter_attributes_use_known_values(page):
-    allowed = {"data-mode": {"install", "update"}, "data-arch": {"arm64", "x86_64"},
+    allowed = {"data-mode": {"install", "update", "remove"}, "data-arch": {"arm64", "x86_64"},
                "data-package": {"deb", "appimage"}}
     for _, attrs, *_ in page.elements:
         for name, values in allowed.items():
@@ -141,6 +143,13 @@ def test_update_mode_has_a_full_path(page, track):
               if attrs.get("data-mode") in (None, "update")]
     assert len(usable) >= 3
     assert usable[0].endswith("-download") and usable[-1].endswith("-done")
+
+
+@pytest.mark.parametrize("track", ["mac", "windows", "linux"])
+def test_remove_mode_has_a_full_path_of_its_own(page, track):
+    ids = [attrs["id"] for attrs, _ in _steps(page, track)
+           if attrs.get("data-mode") == "remove"]
+    assert ids == [f"{track}-remove", f"{track}-remove-settings", f"{track}-removed"]
 
 
 def test_every_jump_goes_to_a_step_that_exists(page):

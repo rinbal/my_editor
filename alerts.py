@@ -349,11 +349,11 @@ def ask(parent, *, title: str, message: str = "", buttons, caution: bool = False
 
 
 def ask_with_checkbox(parent, *, title: str, message: str = "", buttons, checkbox: str,
-                      is_dark: bool = None, nostr: bool = False):
+                      caution: bool = False, is_dark: bool = None, nostr: bool = False):
     """Like ask(), with a checkbox such as "Remember this choice".
     Returns ``(value, checked)``."""
     alert = Alert(parent, title=title, message=message, buttons=buttons,
-                  checkbox=checkbox, is_dark=is_dark, nostr=nostr)
+                  checkbox=checkbox, caution=caution, is_dark=is_dark, nostr=nostr)
     return alert.run(), alert.checked
 
 

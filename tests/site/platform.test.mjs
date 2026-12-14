@@ -41,17 +41,18 @@ test("an unknown browser gets a sensible default", () => {
 test("the app's link wins over detection", () => {
   const nav = { userAgent: UA.windows, platform: "Win32" };
   assert.deepEqual(readContext("?os=mac&arch=x86_64&update=3.3", nav), {
-    system: "mac", arch: "x86_64", package: "", update: "3.3",
+    system: "mac", arch: "x86_64", package: "", update: "3.3", remove: false,
   });
   assert.deepEqual(readContext("?os=linux&package=appimage", nav), {
-    system: "linux", arch: "", package: "appimage", update: "",
+    system: "linux", arch: "", package: "appimage", update: "", remove: false,
   });
+  assert.equal(readContext("?os=windows&remove=1", nav).remove, true);
 });
 
 test("unknown or malformed query values are ignored", () => {
   const nav = { userAgent: UA.ubuntu, platform: "Linux x86_64" };
-  assert.deepEqual(readContext("?os=beos&arch=ppc&package=rpm&update=<b>3</b>", nav), {
-    system: "linux", arch: "", package: "", update: "",
+  assert.deepEqual(readContext("?os=beos&arch=ppc&package=rpm&update=<b>3</b>&remove=yes", nav), {
+    system: "linux", arch: "", package: "", update: "", remove: false,
   });
   assert.equal(readContext("?update=3.3.1", nav).update, "3.3.1");
   assert.equal(readContext("?update=3.3-beta", nav).update, "");

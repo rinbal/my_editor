@@ -192,6 +192,7 @@ NO_SHORTCUT: Tuple[Tuple[str, str, str], ...] = (
     ("help.welcome", "all", "A one-off."),
     ("help.install", "all", "A one-off."),
     ("help.check_updates", "all", "A one-off."),
+    ("help.uninstall", "all", "A one-off, asked about first."),
     ("help.show_logs", "all", "A one-off, for a bug report."),
     ("help.about", "all", "A one-off."),
 )

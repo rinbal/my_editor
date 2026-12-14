@@ -184,6 +184,23 @@ Keep the icon centers in the generator in sync with `icon_locations` in
 - The macOS DMG window is styled by `dmgbuild`, which writes the Finder layout
   directly into the image's `.DS_Store`. It needs no GUI/Finder session, so it
   works on the headless CI runner (plain `hdiutil` could not style the window).
+- The Windows installer and its uninstaller speak English and German, picked
+  from the Windows language. `installer.iss` is saved as UTF-8 with a byte
+  order mark, which Inno Setup needs for the German text.
+- Removing MyEditor (Help > Uninstall MyEditor…, `removal.py`): on Windows the
+  app starts its own uninstaller with `/FROMMYEDITOR=1` and closes. The
+  uninstaller then waits (up to a minute) while MyEditor's running mark
+  exists, reads the app's answer about the settings from a note in
+  `~/.cache/my_editor`, and asks nothing more. Started any other way, it asks
+  at the end (No is the default; a silent uninstall keeps the settings). An
+  install for all users never touches settings. The mark, the parameter, the
+  note and the folders are named in both files; `tests/test_uninstall.py`
+  checks they agree. The German custom messages say "Sie", as Inno's own
+  German texts do. On macOS and Linux a small helper removes the app once
+  MyEditor has quit; if the Trash refuses, nothing is deleted and MyEditor
+  opens again to say so.
+- The AppImage offers once to add itself to the applications menu
+  (`appimage_menu.py`), from its own `my-editor.desktop`.
 - The Linux `.deb` installs the app under `/opt/my-editor`, symlinks
   `/usr/bin/my-editor` onto `PATH`, adds the menu launcher and icon, and declares
   the Qt runtime libraries as dependencies so `apt` pulls them in automatically.

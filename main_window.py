@@ -20,7 +20,7 @@ from typing import List, Optional, Tuple
 from send2trash import send2trash
 import shiboken6
 from PySide6.QtCore import (
-    QBuffer, QByteArray, QDateTime, QEvent, QIODevice, QObject, Qt, QLocale,
+    QBuffer, QByteArray, QDateTime, QEvent, QIODevice, QObject, QProcess, Qt, QLocale,
     QSize,
     QTimer,
     QUrl, QFileSystemWatcher, QMimeData,
@@ -130,12 +130,14 @@ from settings import load_settings, save_setting, save_settings
 from welcome import DEFAULT_KEYS as WELCOME_KEYS, is_pristine_welcome, welcome_html
 from update_check import UpdateChecker
 from updater import (
-    UpdateInstaller, detect_install_kind, select_asset, supports_in_app_update,
-    sweep_stale_downloads,
+    APPIMAGE, MACOS_APP, UpdateInstaller, detect_install_kind, mac_bundle_path,
+    mac_place, select_asset, supports_in_app_update, sweep_stale_downloads,
 )
+import appimage_menu
+import removal
 from alerts import (
     CANCEL, DEFAULT, DESTRUCTIVE, NORMAL, Button, ask, ask_try_again,
-    confirm_destructive, inform,
+    ask_with_checkbox, confirm_destructive, inform,
 )
 from update_dialog import UpdateDialog, WhatsNewDialog
 from settings_window import SettingsWindow
@@ -1035,6 +1037,14 @@ class MainWindow(QMainWindow):
         self._start_ipc_server()
         QTimer.singleShot(0, lambda ws=resumed: self._announce_version_change(ws))
         QTimer.singleShot(3000, self._maybe_auto_check_for_updates)
+        QTimer.singleShot(1500, self._settle_install_place)
+        # A window left open for days still hears of a new version: the
+        # same quiet check is looked at every hour and runs once a day at
+        # most. The clock decides, so a computer that slept is caught up.
+        self._update_check_timer = QTimer(self)
+        self._update_check_timer.setInterval(self._UPDATE_LOOK_INTERVAL_MS)
+        self._update_check_timer.timeout.connect(self._maybe_auto_check_for_updates)
+        self._update_check_timer.start()
         # Downloads an earlier update could not delete (the Windows
         # installer runs from its folder after MyEditor has quit).
         QTimer.singleShot(5000, sweep_stale_downloads)
@@ -3084,6 +3094,9 @@ class MainWindow(QMainWindow):
         self.act_check_updates = add(Command("help.check_updates", _("Check for Updates\u2026"),
                                              HELP, keywords=("upgrade", "version")),
                                      triggered=self._check_for_updates_manual)
+        self.act_uninstall = add(Command("help.uninstall", _("Uninstall MyEditor\u2026"), HELP,
+                                         keywords=("remove", "delete", "deinstall")),
+                                 triggered=self._uninstall)
         self.act_show_logs = add(Command("help.show_logs", _("Show Log Files"), HELP,
                                          keywords=("diagnostics", "bug report", "crash")),
                                  triggered=self._show_log_files)
@@ -3355,6 +3368,7 @@ class MainWindow(QMainWindow):
         help_menu.addSeparator()
         help_menu.addAction(self.act_install_help)
         help_menu.addAction(self.act_check_updates)
+        help_menu.addAction(self.act_uninstall)
         help_menu.addAction(self.act_show_logs)
         help_menu.addSeparator()
         help_menu.addAction(self.act_about)
@@ -7274,13 +7288,19 @@ class MainWindow(QMainWindow):
     # UPDATE CHECK
     # ----------------------------------------------------------------------
     _UPDATE_CHECK_INTERVAL = 24 * 60 * 60  # seconds
+    _UPDATE_LOOK_INTERVAL_MS = 60 * 60 * 1000
 
     def _maybe_auto_check_for_updates(self):
-        """Silent startup check, throttled to once every 24 hours."""
+        """The quiet check, at start and every hour after, throttled to
+        once every 24 hours."""
         settings = load_settings()
         last_check = settings.get("last_update_check", 0)
         if time.time() - last_check < self._UPDATE_CHECK_INTERVAL:
             return
+        # A window left open checks once a day: the last day's checker goes.
+        old = getattr(self, "_auto_update_checker", None)
+        if old is not None:
+            old.deleteLater()
         self._auto_update_checker = UpdateChecker(self)
         self._auto_update_checker.update_available.connect(self._on_auto_update_available)
         self._auto_update_checker.check()
@@ -7344,6 +7364,128 @@ class MainWindow(QMainWindow):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(folder)):
             self.statusBar().showMessage(
                 _("The log files are in {folder}").format(folder=folder), 8000)
+
+    # -- the place MyEditor was installed in ------------------------------------
+
+    def _settle_install_place(self) -> None:
+        """Once the window is up: a Mac copy run from the disk image or from
+        where it was downloaded is told to move into Applications, and an
+        AppImage is offered a place in the applications menu, once. A menu
+        entry made earlier follows the file when it has moved. And when
+        Uninstall did not go through after MyEditor had quit, the helper
+        opened it again to say so (removal.NOT_REMOVED)."""
+        kind = detect_install_kind()
+        if os.environ.pop(removal.NOT_REMOVED, None) is not None:
+            self._removal_failed(removal.by_hand(kind))
+            return
+        if kind == MACOS_APP:
+            place = mac_place()
+            if place in ("disk image", "download"):
+                self._suggest_applications(place)
+        elif kind == APPIMAGE:
+            appimage = os.environ.get("APPIMAGE", "")
+            if appimage_menu.is_added():
+                appimage_menu.follow(appimage)
+            elif appimage and not load_settings().get("appimage_menu_offered"):
+                save_setting("appimage_menu_offered", True)
+                self._offer_appimage_menu(appimage)
+
+    def _suggest_applications(self, place: str) -> None:
+        """A Mac copy that isn't in Applications disappears with the disk
+        image, or can't update itself: say so, every start, until it is
+        moved. Not Now leaves it until the next start."""
+        title = _("Move MyEditor to Applications")
+        if place == "disk image":
+            answer = ask(self, title=title, message=_(
+                "MyEditor is running from the disk image. Drag it onto Applications "
+                "and open it from there, so it stays after you eject the disk and "
+                "can update itself."),
+                buttons=(Button(_("Not Now"), "later", CANCEL),
+                         Button(_("Show Disk Image"), "show", DEFAULT)))
+            if answer == "show":
+                QProcess.startDetached("open", ["-R", mac_bundle_path()])
+            return
+        inform(self, title=title, message=_(
+            "MyEditor is running from the folder it was downloaded to, so it can’t "
+            "update itself. Quit MyEditor, move it into your Applications folder, "
+            "and open it from there."))
+
+    def _offer_appimage_menu(self, appimage: str) -> None:
+        """Asked once, on the AppImage's first start (appimage_menu.py)."""
+        answer = ask(self, title=_("Add MyEditor to your applications menu?"), message=_(
+            "Then you can open it like any other app. If you move the file later, "
+            "the menu follows it."),
+            buttons=(Button(_("Not Now"), "later", CANCEL),
+                     Button(_("Add to Menu"), "add", DEFAULT)))
+        if answer == "add" and not appimage_menu.add(appimage):
+            inform(self, title=_("MyEditor couldn’t add itself to the menu"),
+                   message=_("Your home folder may be full or read-only."), caution=True)
+
+    # -- Help > Uninstall MyEditor… ----------------------------------------------
+
+    def _uninstall(self) -> None:
+        """One question, the same on every system, then the system's own way
+        of removing an app (removal.py). Settings stay unless the box is
+        ticked, so installing again brings everything back."""
+        kind = detect_install_kind()
+        if not removal.removes_itself(kind):
+            answer = ask(self, title=_("Uninstall MyEditor"), message=removal.by_hand(kind),
+                         buttons=(Button(_("Show Steps"), "guide", NORMAL),
+                                  Button(_("OK"), "ok", DEFAULT)))
+            if answer == "guide":
+                self._open_external(guide_url(kind, remove=True, machine=platform.machine()))
+            return
+        choice = removal.offers_settings_choice(kind)
+        keys = removal.accounts_with_saved_keys(self._profile_store, self._key_vault) \
+            if choice else []
+        message = removal.what_happens(kind) + " " + _("Your documents stay where they are.")
+        if not choice:
+            message += " " + _("Your settings stay on this computer too.")
+        if keys:
+            message += "\n\n" + ngettext(
+                "If you delete the settings, the private key of {names} goes too. "
+                "Back it up first if you still need this account.",
+                "If you delete the settings, the private keys of {names} go too. "
+                "Back them up first if you still need these accounts.",
+                len(keys)).format(names=", ".join(keys))
+        buttons = [Button(_("Uninstall"), "uninstall", DESTRUCTIVE)]
+        active = self._profile_store.default()
+        if active is not None and active.is_local and self._key_vault.has(active.user_pubkey):
+            buttons.append(Button(_("Back Up Account\u2026"), "backup", NORMAL))
+        buttons.append(Button(_("Cancel"), "cancel", DEFAULT))
+        if choice:
+            answer, delete_settings = ask_with_checkbox(
+                self, title=_("Uninstall MyEditor?"), message=message, buttons=buttons,
+                checkbox=_("Also delete my settings"),
+                caution=bool(keys))
+        else:
+            answer = ask(self, title=_("Uninstall MyEditor?"), message=message,
+                         buttons=buttons)
+            delete_settings = False
+        if answer == "backup":
+            # Back up, then the question again: nobody starts over.
+            window = self._accounts.backup_account()
+            if window is None:          # it said why there is nothing to back up
+                QTimer.singleShot(0, self._uninstall)
+            else:
+                window.finished.connect(lambda _result: QTimer.singleShot(0, self._uninstall))
+            return
+        if answer != "uninstall" or not self._resolve_unsaved_before_closing():
+            return
+        uninstaller = removal.Uninstaller(kind, self)
+        uninstaller.removed.connect(self._close_after_removal)
+        uninstaller.failed.connect(self._removal_failed)
+        self._uninstaller = uninstaller
+        uninstaller.start(delete_settings)
+
+    def _close_after_removal(self) -> None:
+        """The removal waits for MyEditor to end: close as Quit does,
+        without asking about unsaved work a second time."""
+        self._closing_for_removal = True
+        self.close()
+
+    def _removal_failed(self, message: str) -> None:
+        inform(self, title=_("MyEditor wasn’t removed"), message=message, caution=True)
 
     def _open_install_guide(self):
         """Help > Installation Help: the web guide, opened on this system."""
@@ -9278,9 +9420,11 @@ class MainWindow(QMainWindow):
                is_dark=self.is_dark_theme)
 
     def closeEvent(self, event):
-        # An update relaunch already handled unsaved work, so skip the prompt.
+        # An update relaunch, or Uninstall, already handled unsaved work, so
+        # skip the prompt.
         closing_for_update = getattr(self, "_closing_for_update", False)
-        if not closing_for_update and not self._resolve_unsaved_before_closing():
+        settled = closing_for_update or getattr(self, "_closing_for_removal", False)
+        if not settled and not self._resolve_unsaved_before_closing():
             event.ignore()
             return
         # Quitting from here: a Save As still running stops, and its part

@@ -220,6 +220,11 @@ html.js.list-view .stepper, html.js.list-view .step-nav { display: none; }
 /* --------------------------------------------------------------- filters */
 html[data-mode="install"] [data-mode="update"],
 html[data-mode="update"] [data-mode="install"],
+html:not([data-mode="remove"]) [data-mode="remove"],
+html[data-mode="remove"] [data-mode="install"],
+html[data-mode="remove"] [data-mode="update"],
+html[data-mode="remove"] .step:not([data-mode="remove"]),
+html[data-mode="remove"] .trouble,
 html[data-arch="arm64"] [data-arch="x86_64"],
 html[data-arch="x86_64"] [data-arch="arm64"],
 html[data-package="deb"] [data-package="appimage"]:not(.choice),

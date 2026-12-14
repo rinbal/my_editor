@@ -30,19 +30,22 @@ if (!context.arch) {
 
 // -- setup --------------------------------------------------------------------
 
-function applyContext({ update, arch, package: pkg }) {
-  root.dataset.mode = update ? "update" : "install";
+function applyContext({ update, remove, arch, package: pkg }) {
+  root.dataset.mode = update ? "update" : remove ? "remove" : "install";
   if (arch) root.dataset.arch = arch;
   // Most Linux desktops run a Debian-family system, so the .deb path is the
   // default. A link from the app names its package, and then the other
-  // download is hidden, because the app knows how it was installed.
-  root.dataset.package = pkg || "deb";
+  // download is hidden, because the app knows how it was installed. To
+  // remove MyEditor without that link, both ways show.
+  root.dataset.package = pkg || (remove ? "" : "deb");
   if (pkg) {
     for (const choice of doc.querySelectorAll(".choice")) choice.hidden = choice.dataset.package !== pkg;
   }
   if (update) {
     for (const el of doc.querySelectorAll("[data-update-version]")) el.textContent = update;
     doc.title = "Update MyEditor";
+  } else if (remove) {
+    doc.title = "Remove MyEditor";
   }
 }
 

@@ -84,12 +84,12 @@ _PKEXEC_NOT_AUTHORIZED = 127
 
 def detect_install_kind() -> str:
     """Work out how the running app was installed."""
-    # The AppImage runtime sets $APPIMAGE to the .AppImage path, even though the
-    # payload inside is itself a frozen PyInstaller build, so check it first.
-    if os.environ.get("APPIMAGE"):
-        return APPIMAGE
     if not getattr(sys, "frozen", False):
         return SOURCE
+    # The AppImage runtime sets $APPIMAGE to the .AppImage path, even though the
+    # payload inside is itself a frozen PyInstaller build, so check it first.
+    if running_from_appimage():
+        return APPIMAGE
     if sys.platform == "win32":
         return WINDOWS_INSTALLER
     if sys.platform == "darwin":
@@ -97,6 +97,20 @@ def detect_install_kind() -> str:
     if os.path.realpath(sys.executable).startswith(_DEB_PREFIX):
         return DEB
     return LINUX_OTHER
+
+
+def running_from_appimage(executable: str = None) -> bool:
+    """Whether this copy runs from an AppImage, and not merely from a program
+    started inside one: every child of an AppImage (a terminal, an editor)
+    inherits $APPIMAGE and $APPDIR, so the running file must lie inside the
+    mounted AppImage, $APPDIR."""
+    if not os.environ.get("APPIMAGE"):
+        return False
+    appdir = os.environ.get("APPDIR", "")
+    if not appdir:
+        return False
+    inside = os.path.realpath(appdir) + os.sep
+    return os.path.realpath(executable or sys.executable).startswith(inside)
 
 
 def supports_in_app_update(kind: str = None) -> bool:
@@ -164,6 +178,21 @@ def mac_bundle_path(executable: str = None):
     return bundle if bundle.endswith(".app") else None
 
 
+def mac_place(executable: str = None) -> str:
+    """Where a Mac copy runs from: "applications" (anywhere it was moved
+    to), "disk image", or "download" (opened where it was downloaded, so
+    macOS runs it from a hidden read-only copy, App Translocation). ""
+    when this is not a Mac app."""
+    bundle = mac_bundle_path(executable)
+    if bundle is None:
+        return ""
+    if bundle.startswith("/Volumes/"):
+        return "disk image"
+    if "/AppTranslocation/" in bundle:
+        return "download"
+    return "applications"
+
+
 def _mac_bundle_replaceable(executable: str = None) -> bool:
     """Whether the running app sits somewhere it can be replaced.
 
@@ -173,7 +202,7 @@ def _mac_bundle_replaceable(executable: str = None) -> bool:
     account cannot write to.
     """
     bundle = mac_bundle_path(executable)
-    if bundle is None or "/AppTranslocation/" in bundle:
+    if bundle is None or mac_place(executable) == "download":
         return False
     if not all(shutil.which(tool) for tool in ("hdiutil", "ditto", "codesign")):
         return False
