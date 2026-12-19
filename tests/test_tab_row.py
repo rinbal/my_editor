@@ -71,6 +71,18 @@ def widths(bar):
     return [bar.tabRect(index).width() for index in range(bar.count()) if bar.isTabVisible(index)]
 
 
+def test_the_row_keeps_its_height_with_no_document_open():
+    # The widgets at the row's end (new tab, account) take the row's height.
+    tabs, bar = row(["One"])
+    corner = tabs.cornerWidget(Qt.Corner.TopRightCorner)
+    height = corner.height()
+    assert height > 0
+    tabs.removeTab(0)
+    QApplication.processEvents()
+    assert bar.sizeHint().height() == tab_row.HEIGHT
+    assert corner.height() == height
+
+
 # -- names ---------------------------------------------------------------------------------
 
 def test_a_tab_shows_a_notes_name_without_its_ending_and_a_dot_for_the_star():
