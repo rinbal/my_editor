@@ -667,6 +667,12 @@ class DocumentTabBar(QTabBar):
     def minimumTabSizeHint(self, index: int) -> QSize:
         return self.tabSizeHint(index)
 
+    def sizeHint(self) -> QSize:
+        """The row's height even with no document open: the tab widget
+        gives the widgets at the row's end the row's height, so without it
+        they (the new tab button, the account) would vanish."""
+        return super().sizeHint().expandedTo(QSize(0, HEIGHT))
+
     def minimumSizeHint(self) -> QSize:
         """A sliver: the row gives way to a narrower window by holding
         fewer documents, so it never keeps the window wide."""
