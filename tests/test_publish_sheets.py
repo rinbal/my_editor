@@ -1278,3 +1278,71 @@ def test_the_accounts_arrow_stands_after_its_name_as_on_a_pop_up_button(tmp_path
     arrow = button._night_violet_arrow
     assert arrow.geometry().left() > button.width() - 24
     account.close()
+
+
+def test_saved_publication_warns_on_a_fresh_install_without_a_relay_match(
+        tmp_path, captured, monkeypatch):
+    import front_matter
+    from nostr.article_details import from_front_matter, front_matter_with
+    from nostr.events import sign_event
+    from nostr.publisher import FirstPublication, NEVER
+    from tests.outbox_fakes import SK
+
+    # An imported date and a slug alone must still go through discovery.
+    imported = ArticleDetails(identifier=RAW, title="Hello", published_at=FIRST)
+    sheet = article(tmp_path, default_title="Hello", default_slug=RAW, details=imported,
+                    first_published=FIRST, published_at_lookup=lambda a, s, done: done(
+                        FirstPublication(NEVER)))
+    sheet._on_publish()
+    signed = sign_event(captured.pop(), SK)
+    sheet._job.signed_event = signed
+    sheet._on_completed([(RELAY, False, "rejected")])
+    assert sheet.details().publication is None
+    sheet._on_publish()
+    sheet._on_completed([(RELAY, True, "")])
+    assert sheet.details_changed()  # even though title, slug and date were already present
+    text = front_matter.join(front_matter_with(sheet.details(), None), "Body")
+    front, body = front_matter.split(text)
+    restored = from_front_matter(front)
+    assert body == "Body" and restored.identifier == RAW
+    assert restored.publication.matches(PK, RAW)
+    assert restored.publication.event_id == signed["id"]
+    assert restored.publication.published_at == FIRST
+
+    prompts = []
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: prompts.append(k) or "cancel")
+    fresh = article(tmp_path, default_title="Hello", default_slug=RAW, details=restored,
+                    published_at_lookup=lambda *a: pytest.fail("unnecessary relay discovery"))
+    fresh._title_edit.setText("Corrected")
+    assert fresh._slug() == RAW and fresh._publish_btn.text() == "Update"
+    fresh._on_publish()
+    assert RAW in prompts[0]["message"] and not captured
+    assert fresh.details().publication == restored.publication
+
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: "replace")
+    fresh._on_publish()
+    edit = captured.pop()
+    assert ["published_at", str(FIRST)] in edit["tags"]
+    assert "myeditor_publication" not in str(edit) and signed["id"] not in str(edit)
+    updated = sign_event(edit, SK)
+    fresh._job.signed_event = updated
+    fresh._on_completed([(RELAY, True, "")])
+    assert updated["id"] != signed["id"]
+    assert fresh.details().publication.event_id == updated["id"]
+
+
+@pytest.mark.parametrize("author, identifier", [(CAROL, RAW), (PK, COMPOSED)])
+def test_a_portable_publication_belongs_only_to_its_author_and_exact_link(
+        tmp_path, captured, author, identifier):
+    from nostr.article_publication import ArticlePublication
+    from nostr.publisher import FirstPublication, NEVER
+    publication = ArticlePublication(author, identifier, FIRST, NOTE_ID)
+    details = ArticleDetails(identifier=RAW, title="Hello", published_at=FIRST, publication=publication)
+    asked = []
+    sheet = article(tmp_path, default_title="Hello", default_slug=RAW, details=details,
+                    first_published=FIRST, published_at_lookup=lambda a, s, done: asked.append(done))
+    sheet._on_publish()
+    assert len(asked) == 1
+    asked[0](FirstPublication(NEVER))
+    assert ["published_at", str(FIRST)] not in captured[0]["tags"]
+    assert NOTE_ID not in str(captured[0])

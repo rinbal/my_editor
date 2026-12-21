@@ -294,3 +294,40 @@ def test_article_details_fits_in_german_and_scrolls_in_a_small_window(tmp_path):
         assert shown["field"] >= 180                      # an address can be read
         assert shown["button"] and shown["cover fits"] and shown["body fits"]
         assert shown["scrolls"] is True and shown["overlaps"] == []
+
+
+def test_publication_survives_draft_sync_and_recovery_but_never_becomes_a_public_tag():
+    from main_window import MainWindow
+    from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
+    from nostr.draft_store import DraftStore
+    from nostr.drafts import parse_inner_event, serialize_inner_event
+    from nostr.ui.stash_kind_dialog import StashChoice, StashKind
+
+    window, ed = window_with_draft(), bound_editor()
+    ed._draft_binding.profile_pubkey = PK
+    publication = ArticlePublication(PK, "my-post", 1700000000, "cd" * 32)
+    details = OWN.with_changes(published_at=publication.published_at, publication=publication)
+    profile = types.SimpleNamespace(user_pubkey=PK)
+
+    def draft(identifier, owner=profile):
+        choice = StashChoice(kind=StashKind.ARTICLE, identifier=identifier, title=details.title)
+        return MainWindow._build_inner_for_choice(window, owner, choice, "Body", details=details)
+
+    inner = parse_inner_event(serialize_inner_event(draft("my-post")))
+    assert PUBLICATION_FIELD in inner and publication.event_id not in str(inner["tags"])
+    assert PUBLICATION_FIELD not in draft("new-link")
+    assert PUBLICATION_FIELD not in draft("my-post", types.SimpleNamespace(user_pubkey="ef" * 32))
+    assert PUBLICATION_FIELD not in parse_inner_event(serialize_inner_event(
+        dict(inner, tags=[["d", "another"]])))
+    store = window._draft_store = DraftStore()
+    store.upsert_from_inner(identifier="my-post", inner=inner, event_id="ef" * 32,
+                            created_at=1700000010, expiration=None)
+    reopened = window._article_details_of(ed)
+    assert reopened.publication == publication
+    assert publication.event_id not in str(reopened.published_tags("Body"))
+    tab_details.hold(ed, reopened)
+    restored = HtmlEditor()
+    workspace_restore.restore_identity(restored, None, None, "", recovery.tab_identity(ed)["details"],
+                                       draft_type=dict)
+    assert tab_details.details_of(restored).publication == publication
+    assert ArticleDetails.from_tags(reopened.tags()).publication is None

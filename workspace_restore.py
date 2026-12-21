@@ -373,7 +373,7 @@ def restore_identity(ed, draft, article, article_author, details=None,
     if isinstance(draft, dict):
         ed._draft_binding = _dataclass_from(draft_type, draft)
     if are_tags(article):
-        ed._published_article = ArticleDetails.from_tags(article)
+        ed._published_article = ArticleDetails.from_tags(article, recovery=True)
         ed._published_author = article_author if isinstance(article_author, str) else ""
     if isinstance(matter, str):
         ed._front_matter = front_matter.split(matter)[0]
@@ -394,7 +394,7 @@ def _set_in_tab(details, front) -> Optional[ArticleDetails]:
     in the file's case, so a save writes them as they were."""
     if not are_tags(details):
         return None
-    restored = ArticleDetails.from_tags(details)
+    restored = ArticleDetails.from_tags(details, recovery=True)
     if front is None:
         return restored
     own = from_front_matter(front)
