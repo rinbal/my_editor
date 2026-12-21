@@ -63,6 +63,7 @@ from nostr.ui import publish_article_dialog as article_module  # noqa: E402
 from nostr.ui import publish_note_dialog as note_module  # noqa: E402
 from nostr.ui import publish_sheet  # noqa: E402
 from tests.accessibility import unnamed_controls  # noqa: E402
+from tests.test_article_published_at import approve_update  # noqa: E402,F401, pytest fixture
 from tests.outbox_fakes import (  # noqa: E402
     PK, FakeClient, FakePool, FakeRelayDirectory, FakeSessionPool, HandPool,
 )
@@ -785,6 +786,113 @@ def file_article(tmp_path, asked, **more):
                        (author, slug, tuple(also), done)), **more)
 
 
+@pytest.mark.parametrize("key", [Qt.Key.Key_Return, Qt.Key.Key_Escape])
+def test_an_update_needs_explicit_consent(tmp_path, captured, monkeypatch, key):
+    from alerts import Alert
+    from nostr.first_publications import FirstPublications
+    record = FirstPublications(tmp_path / "first.json")
+    record.remember(PK, "my-post", FIRST)
+    sheet = article(tmp_path, default_title="Hello", default_slug="my-post",
+                    first_publications=record)
+
+    def dismiss(alert):
+        assert "my-post" in alert.message_label.text()
+        assert "previous version" in alert.message_label.text()
+        assert alert.buttons["Cancel"].isDefault()
+        assert alert.buttons["Replace Article"].objectName() == "destructive"
+        QTest.keyClick(alert, key)
+        return alert.value()
+
+    monkeypatch.setattr(Alert, "run", dismiss)
+    sheet._publish_btn.click()
+    assert captured == [] and sheet._job is None and sheet._publish_btn.isEnabled()
+    assert not sheet.details_changed()
+
+
+def test_a_different_link_is_checked_before_it_can_be_used(tmp_path, captured, monkeypatch):
+    from nostr.publisher import FOUND, NEVER, FirstPublication
+    prompts, asked = [], []
+
+    def choose(parent, **alert):
+        prompts.append(alert["message"])
+        return "rename" if len(prompts) == 1 else "cancel"
+
+    monkeypatch.setattr(article_module, "ask", choose)
+    sheet = article(tmp_path, default_title="Hello", default_slug="hello",
+                    published_at_lookup=lambda a, s, done: asked.append((s, done)))
+    sheet._on_publish()
+    asked[-1][1](FirstPublication(FOUND, FIRST))
+    assert "hello" in prompts[0] and sheet._details_toggle.isChecked()
+    assert sheet._slug_edit.selectedText() == "hello" and not captured
+    sheet._title_edit.setText("Corrected title")
+    assert sheet._slug() == "hello"
+    QTest.keyClicks(sheet._slug_edit, "another")
+    sheet._on_publish()
+    assert asked[-1][0] == "another"
+    asked[-1][1](FirstPublication(FOUND, FIRST + 1))
+    assert "another" in prompts[1] and not captured
+    sheet._slug_edit.selectAll()
+    QTest.keyClicks(sheet._slug_edit, "new-link")
+    sheet._on_publish()
+    assert asked[-1][0] == "new-link"
+    asked[-1][1](FirstPublication(NEVER))
+    assert len(prompts) == 2 and ["d", "new-link"] in captured[0]["tags"]
+    assert ["published_at", str(FIRST)] not in captured[0]["tags"]
+
+
+def test_cancel_keeps_the_file_link_and_does_not_record_an_update(tmp_path, captured, monkeypatch):
+    from nostr.publisher import FOUND, FirstPublication
+    asked, prompts = [], []
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: prompts.append(k) or "cancel")
+    sheet = file_article(tmp_path, asked)
+    sheet._on_publish()
+    asked[-1][3](FirstPublication(FOUND, FIRST, under=RAW))
+    assert RAW in prompts[0]["message"]
+    assert not captured and sheet._slug() == MADE and not sheet.details_changed()
+    assert sheet._first_publications.get(PK, RAW) is None
+    assert sheet._status.isHidden() and sheet._publish_btn.isEnabled()
+
+
+def test_relay_match_belongs_only_to_the_account_that_looked_it_up(tmp_path, captured, monkeypatch):
+    from nostr.profiles import Profile
+    from nostr.publisher import FOUND, NEVER, FirstPublication
+    asked = []
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: "cancel")
+    sheet = article(tmp_path, default_title="Hello", default_slug="hello",
+                    published_at_lookup=lambda a, s, done: asked.append((a, s, done)))
+    sheet._on_publish()
+    asked[-1][2](FirstPublication(FOUND, FIRST))
+    assert sheet._publish_btn.text() == "Update" and not captured
+    other = Profile(user_pubkey=CAROL, bunker_pubkey="c" * 64,
+                    bunker_relays=["wss://bunker.example"], local_secret_hex="0" * 64)
+    sheet._store.upsert(other)
+    sheet._account._switch(other)
+    assert sheet._publish_btn.text() == "Publish"
+    sheet._on_publish()
+    assert asked[-1][:2] == (CAROL, "hello")
+    asked[-1][2](FirstPublication(NEVER))
+    assert captured[0]["pubkey"] == CAROL and ["published_at", str(FIRST)] not in captured[0]["tags"]
+
+
+def test_publish_both_confirms_an_existing_original_before_either_is_signed(
+        tmp_path, captured, monkeypatch):
+    from uuid import uuid4
+    prompts = []
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: prompts.append(k) or "cancel")
+    target = str(uuid4())
+    source = ArticleDetails(identifier="original", title="Hello").with_language("de")
+    sheet = article(tmp_path, default_title="Hello", default_slug=target,
+                    language_context={"expected_event_id": None, "source": {"language": "de"}},
+                    pair_source={"details": source, "body": "Hello", "media": (), "owner": PK,
+                                 "expected_event_id": NOTE_ID})
+    sheet._set_pair(True)
+    sheet._on_publish()
+    assert "original" in prompts[0]["message"]
+    assert target in prompts[0]["message"] or target in prompts[0]["details"]
+    assert {b.value for b in prompts[0]["buttons"]} == {"cancel", "replace"}
+    assert sheet._job is None and not captured
+
+
 @pytest.mark.parametrize("state", ["found", "never", "unknown", "unknown-new"])
 def test_a_files_own_name_is_asked_about_at_publish_and_not_before(
         tmp_path, captured, monkeypatch, state):
@@ -804,7 +912,7 @@ def test_a_files_own_name_is_asked_about_at_publish_and_not_before(
                "unknown-new": FirstPublication(UNKNOWN)}
     alerts = []
     monkeypatch.setattr(article_module, "ask", lambda *a, **k: alerts.append(k) or (
-        "new" if state == "unknown-new" else "cancel"))
+        {"unknown-new": "new", "found": "replace"}.get(state, "cancel")))
     asked = []
     sheet = file_article(tmp_path, asked)
     assert asked == [] and sheet._status.isHidden() and sheet._publish_btn.isEnabled()
@@ -856,7 +964,7 @@ def test_when_nobody_can_tell_the_files_own_name_can_be_chosen_as_it_is(
 @pytest.mark.parametrize("name, made", [(RAW, MADE), ("My Post", "my-post")])
 @pytest.mark.parametrize("state", ["found", "never"])
 def test_a_files_own_name_is_asked_about_also_with_a_date_in_its_front_matter(
-        tmp_path, captured, name, made, state):
+        tmp_path, captured, name, made, state, approve_update):
     """Review round 4, B1: a Markdown file with a date in its front matter
     and no slug (as Jekyll, Hugo and Obsidian write them) went out under
     the made link name without a question: the known date kept the link
@@ -890,7 +998,7 @@ def test_a_files_own_name_is_asked_about_also_with_a_date_in_its_front_matter(
         assert ["d", made] in tags and ["published_at", str(details.published_at)] in tags
 
 
-def test_a_name_this_computer_published_under_is_not_asked_about_again(tmp_path, captured):
+def test_a_name_this_computer_published_under_is_not_asked_about_again(tmp_path, captured, approve_update):
     """The made link name this computer published the file under is the
     article: its own names are not asked about."""
     from nostr.first_publications import FirstPublications
@@ -903,7 +1011,7 @@ def test_a_name_this_computer_published_under_is_not_asked_about_again(tmp_path,
 
 
 def test_found_under_the_files_name_but_not_published_records_nothing(
-        tmp_path, captured, monkeypatch):
+        tmp_path, captured, monkeypatch, approve_update):
     """Review round 4, L3: this computer's record was written when the
     article was found under the file's name, before anything went out
     (the secret key check could still stop it). It is the record of what
@@ -940,7 +1048,7 @@ def test_a_link_name_typed_or_another_account_is_what_publish_asks_about(tmp_pat
     assert asked[-1][1:3] == ("my-own-name", ())
 
 
-def test_the_link_name_goes_back_to_the_document_only_once_published(tmp_path, captured):
+def test_the_link_name_goes_back_to_the_document_only_once_published(tmp_path, captured, approve_update):
     """Review round 3, M2: Cancel wrote a link name back to the document
     (and marked it changed), one chosen only because no relay answered.
     The link name and the first publication date go back only as the

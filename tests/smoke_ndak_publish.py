@@ -242,6 +242,13 @@ if rep.check("a note with an entitled relay publishes", published.fired, dialog.
 rep.section("Long-form article (NIP-23), then an edit of it")
 
 
+def approve_article_update(alert):
+    for button in alert["buttons"]:
+        if button.label == "Replace Article":
+            return button.value
+    return nd.default_alert_policy(alert)
+
+
 def article_dialog(profile, body, *, title, summary, slug, image, tags):
     dialog = PublishArticleDialog(
         body_markdown=body, active_profile=profile, store=stack.store,
@@ -305,8 +312,10 @@ body_2 = body_1 + "\n\nEdited: one more paragraph.\n"
 d2 = article_dialog(alice, body_2, title="ndak live article (edited)", summary="What the test wrote",
                     slug=slug, image=cover, tags="Nostr, #MyEditor, ndak")
 published2 = nd.Catch(d2.published)
+nd.ALERT_POLICY = approve_article_update
 d2._on_publish()
 nd.wait_until(lambda: published2.fired or (d2._job is None and "No relay" in d2._status.text()), 25_000)
+nd.ALERT_POLICY = nd.default_alert_policy
 if rep.check("editing the article (same slug) publishes", published2.fired, d2._status.text()) \
         and first_article is not None:
     nd.spin(500)
@@ -418,9 +427,11 @@ rep.check("nothing is asked before Publish: the sheet shows the made link name",
           df._slug_edit.text() == slugify(own_name) and not df._looking_up
           and df._status.isHidden(), df._slug_edit.text())
 published_f = nd.Catch(df.published)
+nd.ALERT_POLICY = approve_article_update
 df._on_publish()
 nd.wait_until(lambda: published_f.fired or (df._job is None and not df._looking_up
                                              and "not published" in df._status.text()), 40_000)
+nd.ALERT_POLICY = nd.default_alert_policy
 if rep.check("republishing it publishes", published_f.fired, df._status.text()):
     rep.check("asked at Publish, it went out under the file's own name, as it is",
               df.details().identifier == own_name and df._slug_edit.text() == own_name,

@@ -35,12 +35,11 @@ or one published before) keeps it as the title changes: another would
 publish another article. A key in the link name is said under it, with
 Publish dimmed, before anything is sent.
 
-Publishing asks the relays for the article's first publication date
-first (an edit keeps it), unless this computer or the draft knows it;
-when no relay can tell, the person decides. A file's article whose link
-name is still the one made for it is asked about under the file's own
-name too (3.3 published files under it), in the same question: found
-there, it goes out under that name. Nothing is asked before Publish.
+Before replacing an article, ask the writer. Check the account and
+link name here first, then on relays at Publish. A date alone can
+come from a blog import. When no relay can tell, the person decides.
+For a file with an automatic link, also check its original file name
+(used in 3.3) and confirm the actual link before adopting it.
 Then the event goes through the secret key check and the publish
 pipeline. The link name and the first publication date go back to the
 document only once it is published, as the record of that.
@@ -61,7 +60,8 @@ from PySide6.QtWidgets import (
 )
 
 import announce
-from alerts import CANCEL, DEFAULT, NORMAL, Button, answer_return_as_the_system_does, ask, inform
+from alerts import (CANCEL, DEFAULT, DESTRUCTIVE, NORMAL, Button,
+                    answer_return_as_the_system_does, ask, inform)
 from constants import (
     DARK_BORDER, DARK_MENU_BG, DARK_MUTED_FG, LIGHT_BG, LIGHT_BORDER, LIGHT_MUTED_FG,
 )
@@ -352,14 +352,12 @@ class PublishArticleDialog(QDialog):
         # The last publish no relay took: Try Again sends its signed article.
         self._not_taken: Optional[PublishJob] = None
         self._signed_event_id: Optional[str] = None
-        # NIP-23: ``published_at`` is when the article first went out, and
-        # an edit keeps it. Known when the tab came from a draft that
-        # carries it (for that draft's identifier) or when this computer
-        # published the article before; otherwise asked of the relays at
-        # publish time. "Now" only for a first publication; when nobody
-        # can tell, the person decides (never a guess).
-        self._first_published = (
-            {default_slug: first_published} if default_slug and first_published else {})
+        # A document can carry its original date even before its first
+        # Nostr publication (an import or a Markdown file). Keep that
+        # date separate from evidence of an article at this address.
+        self._document_address = (active_profile.user_pubkey, default_slug)
+        self._document_date = first_published
+        self._found_dates: dict[tuple[str, str], int] = {}
         self._first_publications = first_publications
         # ``(author, slug, on_done)``; for a file's article also ``also=``,
         # the file's own names (find_first_publication).
@@ -387,7 +385,7 @@ class PublishArticleDialog(QDialog):
         # does one this computer published under it: another one would
         # publish another article.
         self._slug_is_auto = not (
-            self._details.identifier or self._first_published
+            self._details.identifier or (default_slug and first_published)
             or "identifier" in self._details.kept_fields
             or (first_publications is not None and default_slug
                 and first_publications.get(active_profile.user_pubkey, default_slug)))
@@ -1056,13 +1054,11 @@ class PublishArticleDialog(QDialog):
         """The one label of the Publish button: Try Again after no relay
         took it; for a language version both languages when both go out,
         else "Update German" or "Publish German"; otherwise Update for an
-        article this computer published before under the account and link
-        name of now (FirstPublications, G15d), else Publish."""
+        article known here or found on relays for this account and link
+        name, else Publish."""
         if self._try_again:
             return _("Try Again")
-        record = self._first_publications
-        out = bool(record is not None
-                   and record.get(self._account.profile().user_pubkey, self._slug()))
+        out = bool(self._known_date(self._account.profile().user_pubkey, self._slug()))
         if self._language_context:
             target = language_name(self._details.language)
             if self._publish_pair and not self._pair_source_out:
@@ -1123,6 +1119,11 @@ class PublishArticleDialog(QDialog):
         find_first_publication(self._relay_pool, self._relay_directory, author, slug,
                                on_done, parent=self, also=also)
 
+    def _known_date(self, author: str, slug: str) -> Optional[int]:
+        record = self._first_publications
+        return self._found_dates.get((author, slug)) or (
+            record.get(author, slug) if record is not None else None)
+
     def _on_publish(self) -> None:
         slug = self._slug()
         if (self._job is not None or self._looking_up or slug_problem(slug)
@@ -1132,9 +1133,12 @@ class PublishArticleDialog(QDialog):
             self._set_status(self._pair_problem_words(), error=True)
             return
         author = self._account.profile().user_pubkey
-        known = self._first_published.get(slug) or (
-            self._first_publications.get(author, slug)
-            if self._first_publications is not None else None)
+        known = self._known_date(author, slug)
+        if known:
+            self._slug_is_auto = False
+            self._publish(slug, self._body, known, replacing=True)
+            return
+        carried = self._document_date if (author, slug) == self._document_address else None
         # New linked documents have an independent app-created UUID. Their
         # compare-before-send check establishes absence or reports uncertainty;
         # a second "publish as new" decision would ask the author to guess.
@@ -1145,35 +1149,26 @@ class PublishArticleDialog(QDialog):
             except (ValueError, AttributeError):
                 is_document_uuid = False
             if is_document_uuid:
-                self._publish(slug, self._body, known or int(time.time()))
+                self._publish(slug, self._body, carried or int(time.time()))
                 return
-        # A file's article with the link name made for it may be out under
-        # the file's own name: asked about in the same question, now that
-        # the person publishes, for the account and the link name of now,
-        # also when a date is known (its front matter's says nothing of
-        # the name).
-        also = self._file_names_to_ask(author, slug)
-        if known and not also:
-            self._publish(slug, self._body, known)
-            return
-        # An article published before keeps its date: find it first.
+        # Include legacy file names in the same lookup, even for a
+        # document with a date in its front matter.
+        also = self._file_names_to_ask(slug)
         self._looking_up = True
         self._set_busy(True)
         self._set_status(_("Checking whether this article was published before…"))
-        answer = (lambda when, s=slug, a=author, names=tuple(also), k=known:
-                  self._on_published_at(s, a, when, names, k))
+
+        def answer(found: FirstPublication) -> None:
+            self._on_published_at(slug, author, found, also, carried)
+
         if also:
             self._published_at_lookup(author, slug, answer, also=also)
         else:
             self._published_at_lookup(author, slug, answer)
 
-    def _file_names_to_ask(self, author: str, slug: str) -> List[str]:
-        """The file's own names to ask about with ``slug`` at Publish: none
-        for a link name typed, or one this computer published the article
-        under (that is the article)."""
-        if not self._file_names or self._slug_typed or (
-                self._first_publications is not None
-                and self._first_publications.get(author, slug)):
+    def _file_names_to_ask(self, slug: str) -> List[str]:
+        """Also check the old file names unless the writer chose a link."""
+        if self._slug_typed:
             return []
         return [name for name in self._file_names if name != slug]
 
@@ -1182,32 +1177,23 @@ class PublishArticleDialog(QDialog):
         if not self._looking_up:
             return                                     # the sheet was closed meanwhile
         self._looking_up = False
-        if (author != self._account.profile().user_pubkey
-                or slug != self._slug()):
-            # Changed while asking (another account, another link name).
-            self._set_busy(False)
-            self._set_status("")
-            return
         self._set_busy(False)
+        self._set_status("")
+        if author != self._account.profile().user_pubkey or slug != self._slug():
+            return  # The answer belongs to a different account or link.
         if found.state == FOUND:
-            if found.under:
-                # Out under the file's own name: that is the article, and
-                # its link name, exactly as it is (another would be a
-                # second article). This computer records it once it went
-                # out (_on_completed).
-                slug = found.under
+            # Keep the match in this sheet only. Even after Cancel, a
+            # title edit must not change a link we now know is in use.
+            self._found_dates[author, found.under or slug] = found.published_at
+            if not found.under:
                 self._slug_is_auto = False
-                self._kept_slug = slug
-                self._file_names = []                  # decided
-                self._slug_edit.setText(slug)
-            self._first_published[slug] = found.published_at
-            self._publish(slug, self._body, found.published_at)
+                self._publish_btn.setText(self._button_label())
+            self._publish(found.under or slug, self._body, found.published_at, replacing=True)
         elif found.state == NEVER:
             # A new article; one whose date is known (its front matter's)
             # keeps that date.
             self._publish(slug, self._body, known or int(time.time()))
         else:
-            self._set_status("")
             self._ask_when_nobody_can_tell(slug, self._body, file_names, known)
 
     def _ask_when_nobody_can_tell(self, slug: str, body: str,
@@ -1221,19 +1207,17 @@ class PublishArticleDialog(QDialog):
         would be written in one form, another name for a Mac's file), and
         the made one."""
         if file_names:
-            message = _("Earlier versions of MyEditor published this file as “{name}”, and "
-                        "another name makes a second article: try again, or choose the name "
-                        "to publish it under.").format(name=file_names[0])
-            choices = (Button(_("Publish as “{name}”").format(name=file_names[0]), "file",
-                              NORMAL),
+            message = _("To avoid replacing an article under the old link name “{name}” "
+                        "or the new one, try again.").format(name=file_names[0])
+            choices = (Button(_("Publish as “{name}”").format(name=file_names[0]), "file", NORMAL),
                        Button(_("Publish as “{name}”").format(name=slug), "new", NORMAL))
         else:
-            message = _("If it went out before, publishing it as new gives it today’s "
-                        "date: try again, or publish it as new.")
-            choices = (Button(_("Publish as New"), "new", NORMAL),)
+            message = _("To avoid replacing an article at “{name}” and changing its date, "
+                        "try again.").format(name=slug)
+            choices = (Button(_("Publish Anyway"), "new", DESTRUCTIVE),)
         choice = ask(
             self,
-            title=_("Couldn't check whether this article was published before"),
+            title=_("Couldn't check whether this article was published before"), caution=True,
             message=message,
             buttons=(*choices,
                      Button(_("Cancel"), "cancel", CANCEL),
@@ -1241,21 +1225,68 @@ class PublishArticleDialog(QDialog):
             is_dark=self._is_dark, nostr=True)
         if choice == "again":
             self._on_publish()
-        elif choice == "file":
-            slug = file_names[0]
-            self._slug_is_auto = False
-            self._kept_slug = slug
-            self._file_names = []                      # decided
-            self._slug_edit.setText(slug)
-            self._publish(slug, body, known or int(time.time()))
-        elif choice == "new":
-            self._publish(slug, body, known or int(time.time()))
+        elif choice in ("file", "new"):
+            name = file_names[0] if choice == "file" else slug
+            self._publish(name, body, known or int(time.time()))
 
-    def _publish(self, slug: str, body: str, published_at: int) -> None:
+    def _confirm_replacement(self, slug: str) -> bool:
+        """Only explicit consent can replace an article. A new link goes
+        back through the normal checks, including its own relay lookup."""
+        # Keep long, unbroken link names inside the alert. The full
+        # spelling stays available in Show Details.
+        full_names = []
+
+        def display_name(name: str) -> str:
+            shown = self._slug_edit.fontMetrics().elidedText(name, Qt.ElideMiddle, 220)
+            if shown != name:
+                full_names.append(name)
+            return shown
+
+        buttons = [Button(_("Cancel"), "cancel", DEFAULT)]
+        if self._publish_pair and not self._pair_source_out:
+            title = _("Publish both versions?")
+            message = _("This will replace any articles already published at “{original}” "
+                        "and “{translation}”. You may lose access to the previous versions.").format(
+                            original=display_name(self._pair_source["details"].identifier),
+                            translation=display_name(slug))
+            action = _("Publish Both")
+        else:
+            title = _("Replace the published article?")
+            message = _("Readers will see this version at “{name}”. "
+                        "You may lose access to the previous version.").format(name=display_name(slug))
+            action = _("Replace Article")
+            if not self._language_context and not self._slug_edit.isReadOnly():
+                message += "\n\n" + _("To keep both articles, choose a new link name.")
+                buttons.append(Button(_("Choose New Link Name…"), "rename", NORMAL))
+        buttons.append(Button(action, "replace", DESTRUCTIVE))
+        choice = ask(self, title=title, message=message, buttons=buttons,
+                     details="\n".join(full_names), caution=True, is_dark=self._is_dark, nostr=True)
+        if choice == "rename":
+            self._show_details(True)
+            self._scroll.ensureWidgetVisible(self._slug_edit)
+            self._slug_edit.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._slug_edit.selectAll()
+        return choice == "replace"
+
+    def _publish(self, slug: str, body: str, published_at: int, *, replacing: bool = False) -> None:
         profile = self._account.profile()
         if self._publish_pair and self._pair_problem_words():
             self._set_status(self._pair_problem_words(), error=True)
             return
+        # A linked version with an explicit None is guarded as new by
+        # PublishJob. An original with no such guarantee may already be out.
+        original_at_risk = (self._publish_pair and not self._pair_source_out
+                            and ("expected_event_id" not in self._pair_source
+                                 or self._pair_source["expected_event_id"] is not None))
+        target_at_risk = replacing or bool((self._language_context or {}).get("expected_event_id"))
+        if (target_at_risk or original_at_risk) and not self._confirm_replacement(slug):
+            return
+        # Adopt a legacy file name only after the author accepts it.
+        if slug != self._slug():
+            self._slug_is_auto = False
+            self._kept_slug = slug
+            self._file_names = []
+            self._slug_edit.setText(slug)
         try:
             unsigned = build_article(
                 content=body,

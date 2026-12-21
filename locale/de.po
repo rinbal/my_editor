@@ -23,12 +23,12 @@ msgstr "Details"
 
 #: alerts.py:213
 #: alerts.py:220
-#: nostr/ui/publish_article_dialog.py:682
+#: nostr/ui/publish_article_dialog.py:680
 msgid "Show Details"
 msgstr "Details einblenden"
 
 #: alerts.py:220
-#: nostr/ui/publish_article_dialog.py:682
+#: nostr/ui/publish_article_dialog.py:680
 msgid "Hide Details"
 msgstr "Details ausblenden"
 
@@ -2471,7 +2471,7 @@ msgstr "Ein anderer Export lädt noch seine Bilder."
 #: nostr/ui/article_details_panel.py:235
 #: nostr/ui/article_header.py:266
 #: nostr/ui/article_header.py:349
-#: nostr/ui/publish_article_dialog.py:536
+#: nostr/ui/publish_article_dialog.py:534
 #: nostr/ui/stash_kind_dialog.py:319
 msgid "Title"
 msgstr "Titel"
@@ -2479,7 +2479,7 @@ msgstr "Titel"
 #: main_window.py:5960
 #: nostr/ui/article_details_panel.py:240
 #: nostr/ui/article_header.py:274
-#: nostr/ui/publish_article_dialog.py:552
+#: nostr/ui/publish_article_dialog.py:550
 msgid "Summary"
 msgstr "Zusammenfassung"
 
@@ -2493,14 +2493,14 @@ msgstr "Titelbild"
 #: main_window.py:5961
 #: nostr/ui/article_details_panel.py:260
 #: nostr/ui/article_details_panel.py:262
-#: nostr/ui/publish_article_dialog.py:559
+#: nostr/ui/publish_article_dialog.py:557
 msgid "Hashtags"
 msgstr "Hashtags"
 
 #: main_window.py:5961
 #: nostr/readiness.py:55
 #: nostr/ui/article_details_panel.py:290
-#: nostr/ui/publish_article_dialog.py:607
+#: nostr/ui/publish_article_dialog.py:605
 #: nostr/ui/stash_kind_dialog.py:327
 msgid "Link name"
 msgstr "Linkname"
@@ -4596,9 +4596,9 @@ msgstr "Referenz"
 #: multilingual_authoring.py:221
 #: multilingual_authoring.py:1115
 #: picture_crop.py:77
-#: nostr/ui/publish_article_dialog.py:855
-#: nostr/ui/publish_article_dialog.py:771
-#: nostr/ui/publish_article_dialog.py:1069
+#: nostr/ui/publish_article_dialog.py:853
+#: nostr/ui/publish_article_dialog.py:769
+#: nostr/ui/publish_article_dialog.py:1065
 msgid "Original"
 msgstr "Original"
 
@@ -4634,7 +4634,7 @@ msgid "Article language"
 msgstr "Artikelsprache"
 
 #: multilingual_authoring.py:439
-#: nostr/ui/publish_article_dialog.py:894
+#: nostr/ui/publish_article_dialog.py:892
 msgid "Use the account that owns these versions."
 msgstr "Verwende das Konto, dem diese Fassungen gehören."
 
@@ -6809,7 +6809,7 @@ msgid_plural "{n} more"
 msgstr[0] "{n} weiteres"
 msgstr[1] "{n} weitere"
 
-#: tab_row.py:750
+#: tab_row.py:756
 #: tab_row.py:472
 #, python-brace-format
 msgid "{name} (edited)"
@@ -7927,7 +7927,7 @@ msgstr "Vorsicht"
 
 #: nostr/preview.py:649
 #: nostr/ui/drafts_preview.py:469
-#: nostr/ui/publish_article_dialog.py:753
+#: nostr/ui/publish_article_dialog.py:751
 #, python-brace-format
 msgid "{n} min read"
 msgid_plural "{n} min read"
@@ -10485,7 +10485,7 @@ msgstr "Vor dem Veröffentlichen"
 
 #: nostr/ui/article_details_panel.py:234
 #: nostr/ui/article_details_panel.py:536
-#: nostr/ui/publish_article_dialog.py:535
+#: nostr/ui/publish_article_dialog.py:533
 #: nostr/ui/stash_kind_dialog.py:316
 msgid "Article title"
 msgstr "Titel des Artikels"
@@ -10517,7 +10517,7 @@ msgid "Check Again"
 msgstr "Erneut prüfen"
 
 #: nostr/ui/article_details_panel.py:349
-#: nostr/ui/publish_article_dialog.py:1089
+#: nostr/ui/publish_article_dialog.py:1085
 #: nostr/ui/stash_kind_dialog.py:232
 msgid "Kept as written in the file."
 msgstr "Bleibt so, wie es in der Datei steht."
@@ -10527,7 +10527,7 @@ msgid "Choose language…"
 msgstr "Sprache wählen …"
 
 #: nostr/ui/article_details_panel.py:545
-#: nostr/ui/publish_article_dialog.py:642
+#: nostr/ui/publish_article_dialog.py:640
 msgid "Not published yet."
 msgstr "Noch nicht veröffentlicht."
 
@@ -10540,7 +10540,7 @@ msgid "Check"
 msgstr "Prüfen"
 
 #: nostr/ui/article_details_panel.py:597
-#: nostr/ui/publish_article_dialog.py:606
+#: nostr/ui/publish_article_dialog.py:604
 #: nostr/ui/stash_kind_dialog.py:323
 msgid "my-article"
 msgstr "mein-artikel"
@@ -10548,13 +10548,13 @@ msgstr "mein-artikel"
 #: nostr/ui/article_details_panel.py:223
 #: nostr/ui/imports_badge.py:29
 #: nostr/ui/media_library_dialog.py:352
-#: nostr/ui/publish_article_dialog.py:1028
+#: nostr/ui/publish_article_dialog.py:1026
 #: nostr/ui/readiness_view.py:135
 msgid "Show"
 msgstr "Anzeigen"
 
 #: nostr/ui/article_details_panel.py:543
-#: nostr/ui/publish_article_dialog.py:640
+#: nostr/ui/publish_article_dialog.py:638
 #, python-brace-format
 msgid "First published {moment}"
 msgstr "Zuerst veröffentlicht am {moment}"
@@ -10608,7 +10608,7 @@ msgid "Step {number}, failed"
 msgstr "Schritt {number}, fehlgeschlagen"
 
 #: nostr/ui/authors_section.py:110
-#: nostr/ui/publish_article_dialog.py:588
+#: nostr/ui/publish_article_dialog.py:586
 msgid "Add Co-Author…"
 msgstr "Mitautor hinzufügen …"
 
@@ -13420,7 +13420,7 @@ msgid "This computer couldn’t write the file there: choose another place and t
 msgstr "Dieser Computer konnte die Datei dort nicht schreiben: Wähle einen anderen Ort und versuche es erneut."
 
 #: nostr/ui/mention_picker.py:227
-#: nostr/ui/publish_article_dialog.py:592
+#: nostr/ui/publish_article_dialog.py:590
 #: nostr/ui/publish_note_dialog.py:293
 msgid "People"
 msgstr "Personen"
@@ -13633,72 +13633,72 @@ msgid "Your article wasn’t published"
 msgstr "Dein Artikel wurde nicht veröffentlicht"
 
 #: nostr/ui/publish_article_dialog.py:311
-#: nostr/ui/publish_article_dialog.py:445
+#: nostr/ui/publish_article_dialog.py:443
 msgid "Publish as Article"
 msgstr "Als Artikel veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:486
+#: nostr/ui/publish_article_dialog.py:484
 msgid "Open original"
 msgstr "Original öffnen"
 
-#: nostr/ui/publish_article_dialog.py:546
+#: nostr/ui/publish_article_dialog.py:544
 msgid "Title:"
 msgstr "Titel:"
 
-#: nostr/ui/publish_article_dialog.py:551
+#: nostr/ui/publish_article_dialog.py:549
 msgid "Short summary (one sentence)"
 msgstr "Kurze Zusammenfassung (ein Satz)"
 
-#: nostr/ui/publish_article_dialog.py:555
+#: nostr/ui/publish_article_dialog.py:553
 msgid "Summary:"
 msgstr "Zusammenfassung:"
 
-#: nostr/ui/publish_article_dialog.py:561
+#: nostr/ui/publish_article_dialog.py:559
 msgid "Hashtags:"
 msgstr "Hashtags:"
 
-#: nostr/ui/publish_article_dialog.py:586
+#: nostr/ui/publish_article_dialog.py:584
 msgid "Cover image:"
 msgstr "Titelbild:"
 
-#: nostr/ui/publish_article_dialog.py:594
+#: nostr/ui/publish_article_dialog.py:592
 #: nostr/ui/publish_note_dialog.py:289
 msgid "People:"
 msgstr "Personen:"
 
-#: nostr/ui/publish_article_dialog.py:626
+#: nostr/ui/publish_article_dialog.py:624
 msgid "A saved or published article keeps its link name; publishing it under another one makes another article."
 msgstr "Ein gespeicherter oder veröffentlichter Artikel behält seinen Linknamen; unter einem anderen veröffentlicht, wird er ein anderer Artikel."
 
-#: nostr/ui/publish_article_dialog.py:633
+#: nostr/ui/publish_article_dialog.py:631
 msgid "Link name:"
 msgstr "Linkname:"
 
-#: nostr/ui/publish_article_dialog.py:635
+#: nostr/ui/publish_article_dialog.py:633
 msgid "Cover image address"
 msgstr "Adresse des Titelbilds"
 
-#: nostr/ui/publish_article_dialog.py:637
+#: nostr/ui/publish_article_dialog.py:635
 msgid "Cover image address:"
 msgstr "Adresse des Titelbilds:"
 
-#: nostr/ui/publish_article_dialog.py:853
-#: nostr/ui/publish_article_dialog.py:1404
-#: nostr/ui/publish_article_dialog.py:1071
+#: nostr/ui/publish_article_dialog.py:851
+#: nostr/ui/publish_article_dialog.py:1435
+#: nostr/ui/publish_article_dialog.py:1067
 msgid "This version"
 msgstr "Diese Fassung"
 
-#: nostr/ui/publish_article_dialog.py:1027
+#: nostr/ui/publish_article_dialog.py:1025
 #: nostr/ui/secret_key_check.py:69
 msgid "Replace with Public Key"
 msgstr "Durch öffentlichen Schlüssel ersetzen"
 
-#: nostr/ui/publish_article_dialog.py:1076
+#: nostr/ui/publish_article_dialog.py:1072
 msgctxt "an article published before"
 msgid "Update"
 msgstr "Aktualisieren"
 
-#: nostr/ui/publish_article_dialog.py:1076
+#: nostr/ui/publish_article_dialog.py:1072
 #: nostr/ui/publish_note_dialog.py:304
 #: nostr/ui/publish_note_dialog.py:395
 #: nostr/ui/standup_correction_sheet.py:181
@@ -13707,115 +13707,150 @@ msgstr "Aktualisieren"
 msgid "Publish"
 msgstr "Veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1162
+#: nostr/ui/publish_article_dialog.py:1159
 msgid "Checking whether this article was published before…"
 msgstr "Prüfe, ob dieser Artikel schon veröffentlicht wurde …"
 
-#: nostr/ui/publish_article_dialog.py:1231
-msgid "If it went out before, publishing it as new gives it today’s date: try again, or publish it as new."
-msgstr "Falls er schon einmal erschienen ist, bekommt er als neuer Artikel das heutige Datum: Versuche es noch einmal, oder veröffentliche ihn als neu."
+#: nostr/ui/publish_article_dialog.py:1247
+msgid "Publish both versions?"
+msgstr "Beide Fassungen veröffentlichen?"
 
-#: nostr/ui/publish_article_dialog.py:503
+#: nostr/ui/publish_article_dialog.py:1252
+msgid "Publish Both"
+msgstr "Beide veröffentlichen"
+
+#: nostr/ui/publish_article_dialog.py:1254
+msgid "Replace the published article?"
+msgstr "Veröffentlichten Artikel ersetzen?"
+
+#: nostr/ui/publish_article_dialog.py:1257
+msgid "Replace Article"
+msgstr "Artikel ersetzen"
+
+#: nostr/ui/publish_article_dialog.py:501
 msgid "Publication options"
 msgstr "Veröffentlichungsoptionen"
 
-#: nostr/ui/publish_article_dialog.py:506
+#: nostr/ui/publish_article_dialog.py:504
 msgid "Publish this language"
 msgstr "Diese Sprachfassung veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:507
+#: nostr/ui/publish_article_dialog.py:505
 msgid "Publish both…"
 msgstr "Beide veröffentlichen …"
 
-#: nostr/ui/publish_article_dialog.py:865
+#: nostr/ui/publish_article_dialog.py:863
 msgid "Reference unavailable. Only this version will be published."
 msgstr "Die Referenz ist nicht verfügbar. Nur diese Fassung wird veröffentlicht."
 
-#: nostr/ui/publish_article_dialog.py:1236
+#: nostr/ui/publish_article_dialog.py:1220
 msgid "Couldn't check whether this article was published before"
 msgstr "Es konnte nicht geprüft werden, ob dieser Artikel schon veröffentlicht wurde"
 
-#: nostr/ui/publish_article_dialog.py:1405
+#: nostr/ui/publish_article_dialog.py:1436
 msgid "The original"
 msgstr "Das Original"
 
-#: nostr/ui/publish_article_dialog.py:857
-#: nostr/ui/publish_article_dialog.py:863
+#: nostr/ui/publish_article_dialog.py:855
+#: nostr/ui/publish_article_dialog.py:861
 #, python-brace-format
 msgid "{language} will be public."
 msgstr "{language} wird öffentlich."
 
-#: nostr/ui/publish_article_dialog.py:914
+#: nostr/ui/publish_article_dialog.py:912
 msgid "The original can’t go out yet."
 msgstr "Das Original kann noch nicht veröffentlicht werden."
 
-#: nostr/ui/publish_article_dialog.py:1038
+#: nostr/ui/publish_article_dialog.py:1036
 #: nostr/ui/secret_key_check.py:63
 #: nostr/ui/secret_key_check.py:52
 #: nostr/ui/secret_key_check.py:57
 msgid "This text contains a secret key"
 msgstr "Dieser Text enthält einen geheimen Schlüssel"
 
-#: nostr/ui/publish_article_dialog.py:1040
+#: nostr/ui/publish_article_dialog.py:1038
 #: nostr/ui/secret_key_check.py:59
 msgid "Anyone who has it can publish as its owner, and once published it can never be taken back. Remove it before publishing."
 msgstr "Wer ihn hat, kann im Namen seines Besitzers veröffentlichen, und einmal veröffentlicht, lässt er sich nie mehr zurückholen. Entferne ihn vor dem Veröffentlichen."
 
-#: nostr/ui/publish_article_dialog.py:1224
+#: nostr/ui/publish_article_dialog.py:1210
 #, python-brace-format
-msgid "Earlier versions of MyEditor published this file as “{name}”, and another name makes a second article: try again, or choose the name to publish it under."
-msgstr "Frühere Versionen von MyEditor haben diese Datei als „{name}“ veröffentlicht, und ein anderer Name ergibt einen zweiten Artikel: Versuche es noch einmal, oder wähle den Namen, unter dem er erscheinen soll."
+msgid "To avoid replacing an article under the old link name “{name}” or the new one, try again."
+msgstr "Versuche es erneut, damit du weder unter dem alten Linknamen „{name}“ noch unter dem neuen einen Artikel versehentlich ersetzt."
 
-#: nostr/ui/publish_article_dialog.py:1233
-msgid "Publish as New"
-msgstr "Als neu veröffentlichen"
+#: nostr/ui/publish_article_dialog.py:1215
+#, python-brace-format
+msgid "To avoid replacing an article at “{name}” and changing its date, try again."
+msgstr "Versuche es erneut, damit du unter „{name}“ keinen Artikel versehentlich ersetzt und sein Datum änderst."
 
-#: nostr/ui/publish_article_dialog.py:1276
+#: nostr/ui/publish_article_dialog.py:1217
+msgid "Publish Anyway"
+msgstr "Trotzdem veröffentlichen"
+
+#: nostr/ui/publish_article_dialog.py:1248
+#, python-brace-format
+msgid "This will replace any articles already published at “{original}” and “{translation}”. You may lose access to the previous versions."
+msgstr "Damit ersetzt du Artikel, die du unter „{original}“ und „{translation}“ bereits veröffentlicht hast. Die bisherigen Fassungen sind danach womöglich nicht mehr verfügbar."
+
+#: nostr/ui/publish_article_dialog.py:1255
+#, python-brace-format
+msgid "Readers will see this version at “{name}”. You may lose access to the previous version."
+msgstr "Unter „{name}“ ist dann diese Fassung zu lesen. Die bisherige Fassung ist danach womöglich nicht mehr verfügbar."
+
+#: nostr/ui/publish_article_dialog.py:1259
+msgid "To keep both articles, choose a new link name."
+msgstr "Wähle einen neuen Linknamen, wenn du beide Artikel behalten möchtest."
+
+#: nostr/ui/publish_article_dialog.py:1307
 msgid "Something in Article Details can’t be used: check it and try again."
 msgstr "Etwas in den Artikeldetails lässt sich nicht verwenden: Prüfe sie und versuche es noch einmal."
 
-#: nostr/ui/publish_article_dialog.py:1406
+#: nostr/ui/publish_article_dialog.py:1437
 #, python-brace-format
 msgid "{language} wasn’t published"
 msgstr "{language} wurde nicht veröffentlicht"
 
-#: nostr/ui/publish_article_dialog.py:1407
+#: nostr/ui/publish_article_dialog.py:1438
 #, python-brace-format
 msgid "{source} is public. Try again to publish {target}."
 msgstr "{source} ist öffentlich. Versuche es erneut, um {target} zu veröffentlichen."
 
-#: nostr/ui/publish_article_dialog.py:859
+#: nostr/ui/publish_article_dialog.py:857
 #, python-brace-format
 msgid "{source} and {target} will be public."
 msgstr "{source} und {target} werden öffentlich."
 
-#: nostr/ui/publish_article_dialog.py:1070
+#: nostr/ui/publish_article_dialog.py:1066
 #, python-brace-format
 msgid "Publish {source} and {target}"
 msgstr "{source} und {target} veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1323
+#: nostr/ui/publish_article_dialog.py:1260
+msgid "Choose New Link Name…"
+msgstr "Neuen Linknamen wählen …"
+
+#: nostr/ui/publish_article_dialog.py:1354
 msgid "Open the original to check its article details."
 msgstr "Öffne das Original, um seine Artikeldetails zu prüfen."
 
-#: nostr/ui/publish_article_dialog.py:861
+#: nostr/ui/publish_article_dialog.py:859
 #, python-brace-format
 msgid "{target} will be public. {source} stays unpublished."
 msgstr "{target} wird öffentlich. {source} bleibt unveröffentlicht."
 
-#: nostr/ui/publish_article_dialog.py:1074
+#: nostr/ui/publish_article_dialog.py:1070
 #, python-brace-format
 msgctxt "an article published before"
 msgid "Update {language}"
 msgstr "{language} aktualisieren"
 
-#: nostr/ui/publish_article_dialog.py:1075
+#: nostr/ui/publish_article_dialog.py:1071
 #, python-brace-format
 msgid "Publish {language}"
 msgstr "{language} veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1227
-#: nostr/ui/publish_article_dialog.py:1229
+#: nostr/ui/publish_article_dialog.py:1212
+#: nostr/ui/publish_article_dialog.py:1213
 #, python-brace-format
 msgid "Publish as “{name}”"
 msgstr "Als „{name}“ veröffentlichen"

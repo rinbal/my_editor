@@ -315,16 +315,26 @@ def _published_at(job) -> int:
     return int(next(t[1] for t in job.event["tags"] if t[0] == "published_at"))
 
 
-def test_a_draft_that_knows_its_first_publication_keeps_it(tmp_path, captured):
+@pytest.fixture
+def approve_update(monkeypatch):
+    def approve(parent, **alert):
+        assert alert["title"] == "Replace the published article?"
+        return "replace"
+
+    monkeypatch.setattr("nostr.ui.publish_article_dialog.ask", approve)
+
+
+def test_a_draft_keeps_its_date_even_if_relays_have_no_copy(tmp_path, captured):
     asked = []
     dialog = _dialog(tmp_path, first_published=FIRST,
-                     lookup=lambda *args: asked.append(args))
+                     lookup=lambda author, slug, done: asked.append(done))
     dialog._on_publish()
-    assert asked == []                               # nothing to look up
+    assert captured == []
+    asked[0](FirstPublication(NEVER))
     assert _published_at(captured[0]) == FIRST
 
 
-def test_an_edit_keeps_the_date_of_the_version_on_the_relays(tmp_path, captured):
+def test_an_edit_keeps_the_date_of_the_version_on_the_relays(tmp_path, captured, approve_update):
     asked = []
     dialog = _dialog(tmp_path, lookup=lambda author, slug, done: asked.append(
         (author, slug, done)))
@@ -368,7 +378,12 @@ def test_an_answer_after_closing_publishes_nothing(tmp_path, captured):
 def test_when_nobody_can_tell_the_person_decides(tmp_path, captured, monkeypatch, answer):
     import nostr.ui.publish_article_dialog as module
     alerts = []
-    monkeypatch.setattr(module, "ask", lambda *a, **k: alerts.append(k["title"]) or answer)
+
+    def choose(parent, **alert):
+        alerts.append(alert["title"])
+        return answer if len(alerts) == 1 else "replace"
+
+    monkeypatch.setattr(module, "ask", choose)
     asked = []
 
     def lookup(author, slug, done):
@@ -378,7 +393,10 @@ def test_when_nobody_can_tell_the_person_decides(tmp_path, captured, monkeypatch
     dialog = _dialog(tmp_path, lookup=lookup)
     before = int(time.time())
     dialog._on_publish()
-    assert alerts == ["Couldn't check whether this article was published before"]
+    expected = ["Couldn't check whether this article was published before"]
+    if answer == "again":
+        expected.append("Replace the published article?")
+    assert alerts == expected
     if answer == "cancel":
         assert captured == [] and dialog._publish_btn.isEnabled()      # nothing signed
     elif answer == "new":
@@ -387,7 +405,7 @@ def test_when_nobody_can_tell_the_person_decides(tmp_path, captured, monkeypatch
         assert asked == ["my-post", "my-post"] and _published_at(captured[0]) == FIRST
 
 
-def test_this_computer_remembers_its_own_first_publications(tmp_path, captured):
+def test_this_computer_remembers_its_own_first_publications(tmp_path, captured, approve_update):
     from nostr.first_publications import FirstPublications
     record = FirstPublications(tmp_path / "first.json")
     dialog = _dialog(tmp_path, lookup=lambda author, slug, done: done(
@@ -404,7 +422,7 @@ def test_this_computer_remembers_its_own_first_publications(tmp_path, captured):
     assert asked == [] and _published_at(captured[1]) == when
 
 
-def test_the_publishing_computer_keeps_the_date_in_the_reviewers_cases(tmp_path, captured):
+def test_the_publishing_computer_keeps_the_date_in_the_reviewers_cases(tmp_path, captured, approve_update):
     # The reviewer's two cases (the article's relay is down while another
     # answers; the relay list moved to relays that never had it) both make
     # the relays look as if the article were new. The computer that
