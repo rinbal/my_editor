@@ -26,7 +26,9 @@ The article's text is your document exactly as written: headings, bold, italic, 
 
 **Before it goes out, MyEditor checks the article.** Under the fields the sheet says what still keeps it from going out, such as a missing title or a cover address that can't be published, and **Publish** waits until that is fixed. **Show** takes you to the field. A secret key in the title, summary or text gets **Replace with Public Key** instead: the article then links to the key's owner. What would make the article better, such as a summary or a description for a picture, is one folded line of suggestions; they never stop you. For an article you handed in to a publication on [STANDUP](einundzwanzig.md), the check says **Ready for STANDUP** and also what helps an article on Discover. What only STANDUP refuses, such as an article longer than STANDUP takes, never keeps it from your relays: it is said as a suggestion. The same verdict is under the article's summary on the page (click it to open **Before Publishing** in Article Details), and in full in **Article Details**. **Publish both** checks the original too. STANDUP's editor checks with the same rules and words.
 
-**Publishing again updates the article.** An article keeps its link name once it is out, so publishing it again replaces the old version at the same address, and readers keep the date it first went out.
+**Updating a published article.** When MyEditor recognizes an existing article, it asks before replacing it. **Replace Article** keeps the link and the original publication date. Relays may discard the previous version, so save a copy first if you need it.
+
+Changing the title of a saved draft or published article keeps its link. To publish a separate article, click **Choose New Link Name…** when offered, enter a different name and publish again. The earlier article stays at its original link. MyEditor checks the new link before publishing. **Cancel** returns to the sheet without publishing. If MyEditor can’t check the link, choose **Try Again** to avoid replacing an article by mistake.
 
 ## Article Details
 

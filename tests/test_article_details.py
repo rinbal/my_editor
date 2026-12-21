@@ -183,14 +183,19 @@ def test_the_publish_dialog_offers_and_publishes_the_drafts_details(tmp_path, mo
             pass
 
     monkeypatch.setattr(module, "PublishJob", Captured)
+    monkeypatch.setattr(module, "ask", lambda *a, **k: pytest.fail("No article to replace"))
     details = ArticleDetails.from_tags(IMPORTED_TAGS)
     dialog = _dialog(tmp_path, details)
+    asked = []
+    dialog._published_at_lookup = lambda author, slug, done: asked.append(done)
     assert dialog._summary_edit.text() == "What it is about"
     assert dialog._image_edit.text() == COVER
     assert dialog._hashtags.tags() == ("bitcoin", "nostr")
     dialog._title_edit.setText("A new title")
     assert dialog._slug_edit.text() == "imported-post"        # the article keeps its identifier
     dialog._on_publish()
+    assert not made and dialog._looking_up  # an import's date says nothing about Nostr
+    asked[0](module.FirstPublication(module.NEVER))
     tags = made[0]["tags"]
     assert tag_values(tags, "published_at") == [str(FIRST)]
     assert tag_values(tags, "image") == [COVER]
