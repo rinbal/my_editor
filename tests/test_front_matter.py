@@ -691,7 +691,7 @@ def test_a_hashtag_with_quotes_and_commas_comes_back_from_the_field(tags):
 # -- what is read is what a YAML or TOML parser reads (round 7) ----------------
 
 ALL_DETAILS = frozenset({"title", "summary", "image", "tags", "slug", "date",
-                         "coauthors", "zap_split", "lang", "nostr_tags"})
+                         "coauthors", "zap_split", "lang", "nostr_tags", "myeditor_publication"})
 
 
 @pytest.mark.parametrize("text, kept, shown", [
@@ -1351,3 +1351,16 @@ def test_a_toml_list_over_lines_holding_numbers_keeps_its_lines_and_comments():
     assert changed(text, hashtags=tags + ("added",)) == text.replace(
         "  true,\n]", '  true,\n  "added",\n]')
     assert changed(text, hashtags=tags[1:]) == text.replace('  "python", # a\n', "")
+
+
+@pytest.mark.parametrize("value", ['not-json', '{}', '{"author":false}', '[]',
+                                   '{"author":"' + "a" * 64 + '","identifier":"post",'
+                                   '"published_at":true,"event_id":"' + "b" * 64 + '"}'])
+def test_unrecognized_publication_records_are_inert_and_preserved(value):
+    text = f"---\nslug: post\nmyeditor_publication: '{value}'\n---\n\nBody\n"
+    front, body = front_matter.split(text)
+    details = from_front_matter(front)
+    assert details.publication is None
+    assert "myeditor_publication" in kept_in_file(front)
+    saved = front_matter_with(details.with_changes(title="New title"), front)
+    assert f"myeditor_publication: '{value}'" in front_matter.join(saved, body)

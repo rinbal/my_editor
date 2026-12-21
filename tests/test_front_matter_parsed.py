@@ -21,6 +21,7 @@ import yaml
 
 import front_matter
 from nostr import article_details
+from nostr.article_publication import ArticlePublication
 from nostr.article_details import (
     from_front_matter, front_matter_with, kept_in_file)
 from tests.test_front_matter import HUGO, JEKYLL, TOML
@@ -32,7 +33,8 @@ SAMPLES = [(path.name, path.read_bytes().decode("utf-8")) for path in sorted(COR
 NAMES = {"title": {"title"}, "summary": {"summary", "description"},
          "image": {"image", "cover", "cover_image"}, "tags": {"tags", "hashtags"},
          "slug": {"slug"}, "date": {"date", "published_at"},
-         "lang": {"lang", "language"}, "nostr_tags": {"nostr_tags"}}
+         "lang": {"lang", "language"}, "nostr_tags": {"nostr_tags"},
+         "myeditor_publication": {"myeditor_publication"}}
 WHEN = 1791876318
 MISSING = object()
 
@@ -45,7 +47,9 @@ def changes(details):
     # A translator's credit is the one carried tag a file keeps (red-a-5).
     carried = details.carried + (('p', 'ab' * 32, '', 'translator'),)
     written = json.dumps([list(t) for t in carried if t[0] == 'p'], ensure_ascii=False, separators=(',', ':'))
+    publication = ArticlePublication("ab" * 32, 'Grüße: "1"', WHEN, "ef" * 32)
     return [
+        ("myeditor_publication", {"publication": publication}, publication.encode()),
         ('lang', {'carried': language_carried}, 'th'),
         ('nostr_tags', {'carried': carried}, written),
         ("tags", {"hashtags": details.hashtags + ("Extra",)}, details.hashtags + ("Extra",)),

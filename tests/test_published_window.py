@@ -35,7 +35,7 @@ app = QApplication(sys.argv[:1])
 import main_window
 import workspace_restore
 from nostr import crypto, events
-from nostr.article_details import ArticleDetails
+from types import SimpleNamespace
 from nostr.draft_relays import MoveOutcome, SaveOutcome
 from nostr.outbox.writer import WRITTEN, WriteOutcome
 from nostr.profiles import Profile
@@ -152,8 +152,12 @@ r["details"] = [details.identifier, details.title, details.summary, details.imag
 r["markdown"] = w._publish_text(ed, "markdown")
 r["stash_defaults"] = list(w._stash_defaults_for(ed, None)[:3])
 captured = workspace_restore.capture_editor_tab(ed)
-r["kept_for_restart"] = (ArticleDetails.from_tags(captured.article) == details
-                         and captured.article_author == pk)
+restored = SimpleNamespace()
+workspace_restore.restore_identity(restored, None, captured.article, captured.article_author,
+                                   draft_type=main_window.DraftBinding)
+r["kept_for_restart"] = (restored._published_article == details
+                         and restored._published_author == pk
+                         and details.publication.event_id == article["id"])
 # Another account in use: the tab is a plain document for it (review N8).
 bob_sk = crypto.generate_secret_key()
 bob_pk = events.sign_event({"kind": 1, "content": "", "tags": [], "created_at": 1},
