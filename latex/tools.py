@@ -1,0 +1,372 @@
+# SPDX-FileCopyrightText: 2026 rinbal
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The LaTeX on this computer, and getting one.
+
+A LaTeX that is there is always used: TeX Live, MacTeX, MiKTeX or
+TinyTeX, on the PATH or where each installs itself (an app started from
+the Finder does not get the PATH a terminal has).
+
+Where there is none, TinyTeX is installed when a person says so: TeX Live
+made small by the makers of R Markdown, about 70 MB, in the person's own
+folder and without an administrator. It comes from its releases on GitHub,
+each file checked against the SHA-256 GitHub gives for it, and goes where
+its own installer puts it, so R Markdown and RStudio find it too. A package
+a document needs and TinyTeX lacks comes from CTAN by TeX Live's own
+manager (tlmgr), which checks what it downloads.
+"""
+
+from __future__ import annotations
+
+import glob
+import itertools
+import json
+import lzma
+import os
+import platform
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from typing import Iterable, List, Optional, Tuple
+
+import rmd_toolchain
+import verified_download
+from latex import log as latex_log
+
+RELEASES = "https://api.github.com/repos/rstudio/tinytex-releases/releases/latest"
+HOSTS = ("api.github.com", "github.com", "objects.githubusercontent.com",
+         "release-assets.githubusercontent.com")
+# What TinyTeX-1 takes to download (its release of December 2026: 54 MB on
+# Linux, 67 on a Mac, 74 on Windows).
+DOWNLOAD_MB = 70
+
+
+class NoLatex(verified_download.DownloadError):
+    """TinyTeX could not be had, or is not what it was."""
+
+
+class NotReached(verified_download.DownloadError):
+    """CTAN could not be reached, or a package not downloaded."""
+
+
+class OutOfDate(verified_download.DownloadError):
+    """This LaTeX is from an earlier year. A TeX Live comes out each spring,
+    and CTAN has packages for the newest only."""
+
+
+# -- finding it ----------------------------------------------------------------------
+
+def _tinytex_folder() -> str:
+    """Where TinyTeX's own installer puts it (install-bin-unix.sh,
+    install-bin-windows.ps1)."""
+    home = os.path.expanduser("~")
+    if sys.platform == "darwin":
+        return os.path.join(home, "Library", "TinyTeX")
+    if sys.platform == "win32":
+        roaming = os.environ.get("APPDATA", "")
+        if not re.fullmatch(r"[!-~]+", roaming):        # TeX needs a plain path
+            roaming = os.environ.get("ProgramData", roaming)
+        return os.path.join(roaming, "TinyTeX")
+    return os.path.join(home, ".TinyTeX")
+
+
+def _places() -> List[str]:
+    """The folders a LaTeX installs its programs in, besides the PATH."""
+    if sys.platform == "darwin":
+        places = ["/Library/TeX/texbin", "/opt/homebrew/bin", "/usr/local/bin"]
+    elif sys.platform == "win32":
+        drive = os.environ.get("SystemDrive", "C:")
+        places = sorted(glob.glob(f"{drive}\\texlive\\*\\bin\\win*"), reverse=True)
+        places += [os.path.join(os.environ.get(name, ""), *folders, "miktex", "bin", "x64")
+                   for name, folders in (("LOCALAPPDATA", ("Programs", "MiKTeX")),
+                                         ("ProgramFiles", ("MiKTeX",)))]
+        places += glob.glob(os.path.join(os.environ.get("APPDATA", ""), "TinyTeX", "bin", "*"))
+    else:
+        places = sorted(glob.glob("/usr/local/texlive/*/bin/*"), reverse=True) \
+            + ["/usr/bin", "/usr/local/bin"]
+    return places + sorted(glob.glob(os.path.join(_tinytex_folder(), "bin", "*")))
+
+
+def folder() -> str:
+    """The folder of this computer's LaTeX programs; "" for none."""
+    found = shutil.which("pdflatex")
+    if found:
+        return os.path.dirname(found)
+    return next((place for place in _places() if shutil.which("pdflatex", path=place)), "")
+
+
+def program(name: str) -> Optional[str]:
+    """The LaTeX program ``name``: beside the others, or on the PATH."""
+    return shutil.which(name, path=folder()) or shutil.which(name)
+
+
+def environment(**more: str) -> dict:
+    """The environment LaTeX runs in: the person's own, its programs first
+    on the PATH, for they start each other."""
+    env = rmd_toolchain.program_environment()
+    place = folder()
+    if place:
+        env["PATH"] = place + os.pathsep + env.get("PATH", "")
+    env.update(more)
+    return env
+
+
+def long_lines(engine: str) -> List[str]:
+    """What has ``engine`` write a message on one line of its log, however
+    long: MiKTeX's programs take an option for it (its LuaLaTeX has none,
+    and stops at it), TeX Live's the environment (build.py)."""
+    miktex = shutil.which("initexmf", path=folder()) is not None
+    return ["-max-print-line=10000"] if miktex and engine != "lualatex" else []
+
+
+def _run(command: List[str], cancel=None, leave=None) -> Tuple[int, str]:
+    """Run ``command``: its exit code, and what it said. ``cancel.is_set()``
+    stops it, ``leave.is_set()`` lets it go on by itself (both raise
+    verified_download.Cancelled)."""
+    alone = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" \
+        else {"start_new_session": True}
+    # Into a file: a pipe would break under a program the app has left.
+    with tempfile.TemporaryFile() as said:
+        process = subprocess.Popen(
+            command, stdout=said, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+            env=environment(), **alone)
+        while True:
+            try:
+                process.wait(timeout=0.2)
+                break
+            except subprocess.TimeoutExpired:
+                if cancel is not None and cancel.is_set():
+                    _stop(process)
+                    process.wait()
+                    raise verified_download.Cancelled() from None
+                if leave is not None and leave.is_set():
+                    raise verified_download.Cancelled() from None
+        said.seek(0)
+        return process.returncode, said.read().decode("utf-8", "replace").replace("\r\n", "\n")
+
+
+def _stop(process: subprocess.Popen) -> None:
+    """Stop a program with those it started (tlmgr downloads through curl)."""
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        os.killpg(process.pid, signal.SIGTERM)
+
+
+# -- installing it -------------------------------------------------------------------
+
+def _bundle() -> str:
+    """The name of TinyTeX's file for this computer, without its version."""
+    if sys.platform == "win32":
+        return "TinyTeX-1-windows"
+    if sys.platform == "darwin":
+        return "TinyTeX-1-darwin"
+    machine = platform.machine().lower()
+    if machine in ("aarch64", "arm64"):
+        return "TinyTeX-1-linux-arm64"
+    if machine in ("x86_64", "amd64"):
+        return "TinyTeX-1-linux-x86_64"
+    raise NoLatex(f"no TinyTeX for {machine}")
+
+
+def can_install() -> bool:
+    try:
+        return bool(_bundle())
+    except NoLatex:
+        return False
+
+
+def _latest() -> Tuple[str, str]:
+    """(address, SHA-256) of TinyTeX's latest release for this computer."""
+    request = urllib.request.Request(RELEASES, headers={
+        "User-Agent": "MyEditor", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        if not verified_download.host_allowed(response.geturl(), HOSTS):
+            raise NoLatex("redirected away from the official source")
+        release = json.load(response)
+    wanted = re.compile(re.escape(_bundle()) + r"-v[\d.]+\.(?:tar\.xz|exe)")
+    for asset in release.get("assets", ()):
+        kind, _colon, digest = (asset.get("digest") or "").partition(":")
+        if wanted.fullmatch(asset.get("name", "")) and kind == "sha256" and digest:
+            return asset["browser_download_url"], digest
+    raise NoLatex("the latest TinyTeX has no file for this computer")
+
+
+def install(progress=None, cancel=None) -> None:
+    """Download TinyTeX and put it in its place. Raises
+    verified_download's errors, and OSError."""
+    try:
+        _install(progress, cancel)
+    except (ValueError, KeyError, EOFError, lzma.LZMAError, tarfile.TarError,
+            subprocess.SubprocessError) as problem:
+        raise NoLatex(str(problem)) from problem
+
+
+def _install(progress, cancel) -> None:
+    target = _tinytex_folder()
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    address, sha256 = _latest()
+    # Beside its place, so that it is there whole or not at all.
+    with tempfile.TemporaryDirectory(prefix=".TinyTeX-", dir=os.path.dirname(target),
+                                     ignore_cleanup_errors=True) as work:
+        archive = os.path.join(work, address.rsplit("/", 1)[-1])
+        verified_download.download(address, archive, hosts=HOSTS, sha256=sha256,
+                                   progress=progress, cancel=cancel)
+        if progress is not None:
+            progress(0, 0)                      # unpacking: how long is not known
+        unpacked = os.path.join(work, "unpacked")
+        os.makedirs(unpacked)
+        if archive.endswith(".exe"):
+            # An archive that unpacks itself (7-Zip's), as its installer runs it.
+            subprocess.run([archive, "-y"], cwd=unpacked, check=True, timeout=600,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            with tarfile.open(archive, "r:xz") as tar:
+                tar.extractall(unpacked, filter="tar")
+        inside = [os.path.join(unpacked, name) for name in os.listdir(unpacked)]
+        if len(inside) != 1 or not glob.glob(os.path.join(inside[0], "bin", "*", "pdflatex*")):
+            raise NoLatex("TinyTeX's archive is not laid out as it was")
+        if cancel is not None and cancel.is_set():
+            raise verified_download.Cancelled()
+        older = ""
+        if os.path.lexists(target):
+            # One of an earlier year, or a folder with no LaTeX in it any
+            # more. What else is in it is the person's.
+            older = _free_name(target + "-old")
+            os.rename(target, older)
+        try:
+            os.rename(inside[0], target)
+        except OSError:
+            if older:
+                os.rename(older, target)        # better an old LaTeX than none
+            raise
+        if older:
+            _bring_along(older, target)
+    if not folder():
+        raise NoLatex("TinyTeX is there but has no pdflatex that runs")
+    _manage("postaction", "install", "script", "xetex")      # as its installer does
+
+
+def _bring_along(older: str, target: str) -> None:
+    """The packages and fonts the person added to the LaTeX in ``older`` by
+    hand, for the one in ``target``."""
+    own = os.path.join(older, "texmf-local")
+    if os.path.isdir(own):
+        shutil.copytree(own, os.path.join(target, "texmf-local"), symlinks=True,
+                        dirs_exist_ok=True)
+    # The fonts named to it (updmap-sys --enable Map=…).
+    fonts = os.path.join("texmf-config", "web2c", "updmap.cfg")
+    if os.path.isfile(os.path.join(older, fonts)):
+        os.makedirs(os.path.dirname(os.path.join(target, fonts)), exist_ok=True)
+        shutil.copyfile(os.path.join(older, fonts), os.path.join(target, fonts))
+    _list_files()
+    mapper = program("updmap-sys")
+    if mapper is not None and any(os.path.isfile(os.path.join(target, place, "web2c", "updmap.cfg"))
+                                  for place in ("texmf-config", "texmf-local")):
+        _run([mapper])
+
+
+def _free_name(path: str) -> str:
+    """``path``, or with a number after it while something has that name."""
+    names = itertools.chain([path], (f"{path}-{number}" for number in itertools.count(2)))
+    return next(name for name in names if not os.path.lexists(name))
+
+
+# -- its packages --------------------------------------------------------------------
+
+def _manage(*arguments: str, cancel=None, leave=None) -> str:
+    """What TeX Live's manager says to ``arguments``."""
+    manager = program("tlmgr")
+    return "" if manager is None else _run([manager, *arguments], cancel, leave)[1]
+
+
+def _ask_ctan(*arguments: str, cancel=None, leave=None) -> str:
+    """The same for what needs CTAN. Raises NotReached and OutOfDate, which
+    it is known by its words: on Windows tlmgr is a .bat, and ends well
+    whatever happened."""
+    said = _manage(*arguments, cancel=cancel, leave=leave)
+    if "is older than remote repository" in said:
+        raise OutOfDate(said)
+    # (It names the archive once it has reached it.)
+    if "package repository" not in said or "downloading did not succeed" in said:
+        raise NotReached(said)
+    return said
+
+
+def _list_files() -> None:
+    """Have LaTeX look again which files there are."""
+    lister = program("mktexlsr")
+    if lister is not None:
+        _run([lister])
+
+
+def is_tinytex() -> bool:
+    """Whether the LaTeX in use is the TinyTeX in its place, which
+    :func:`install` can put a new one in."""
+    latex = program("pdflatex")
+    return latex is not None and os.path.realpath(latex).startswith(
+        os.path.realpath(_tinytex_folder()) + os.sep)
+
+
+def can_add_packages() -> bool:
+    """Whether this LaTeX is the person's own to add packages to: TinyTeX,
+    or a TeX Live in a folder of theirs."""
+    latex = program("pdflatex")
+    if latex is None or program("tlmgr") is None:
+        return False
+    # <its folder>/bin/<system>/pdflatex, whatever link on the PATH leads there.
+    programs = os.path.dirname(os.path.realpath(latex))
+    return os.access(os.path.join(os.path.dirname(os.path.dirname(programs)), "tlpkg"), os.W_OK)
+
+
+def not_there(names: Iterable[str]) -> List[str]:
+    """Those of LaTeX's files ``names`` it does not have, as far as it can
+    say."""
+    names, find = list(names), program("kpsewhich")
+    if not names or find is None:
+        return []
+    _code, said = _run([find, *names])
+    there = {os.path.basename(line.strip()) for line in said.splitlines()}
+    return [name for name in names if name not in there]
+
+
+def packages_with(names: Iterable[str], cancel=None) -> List[str]:
+    """The packages of CTAN that hold the files ``names``; a name may be a
+    package's own already (hyphen-german, latex.log). Raises NotReached and
+    OutOfDate."""
+    packages = []
+    for name in names:
+        if name.startswith("hyphen-") or name == latex_log.OUTLINES:
+            packages.append(name)
+            continue
+        # One search each: tlmgr is a .bat on Windows, whose shell would
+        # read the "|" of a pattern for several as a pipe.
+        said = _ask_ctan("search", "--global", "--file", f"/{re.escape(name)}$", cancel=cancel)
+        package = ""
+        for line in said.splitlines():
+            if line.endswith(":") and not line.startswith((" ", "\t")):
+                package = line[:-1].split(".")[0]    # (for one system: "biber.x86_64-linux")
+            elif package and os.path.basename(line.strip()) == name:
+                packages.append(package)
+                break
+    return list(dict.fromkeys(packages))
+
+
+def add_packages(packages: List[str], leave=None) -> None:
+    """Install ``packages`` from CTAN, those of them it has. Raises
+    NotReached when one could not be downloaded, and OutOfDate.
+
+    Nothing stops it: between a package's files and the lists and formats
+    made of them, LaTeX would lack its fonts for good. Quitting the app
+    (``leave.is_set()``) leaves it to end by itself."""
+    if "update --self" in _ask_ctan("install", *packages, leave=leave):
+        # The manager asks to be updated itself first.
+        _ask_ctan("update", "--self", leave=leave)
+        _ask_ctan("install", *packages, leave=leave)

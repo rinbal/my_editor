@@ -33,6 +33,7 @@ DOCUMENT_TYPES = {
     ".pdf": "application/pdf", ".txt": "text/plain", ".text": "text/plain",
     ".md": "text/markdown",
     ".markdown": "text/markdown", ".rmd": "text/plain", ".log": "text/plain", ".csv": "text/csv",
+    ".tex": "text/x-tex", ".ltx": "text/x-tex", ".sty": "text/x-tex", ".cls": "text/x-tex", ".bib": "text/x-bibtex",
     ".tsv": "text/tab-separated-values", ".json": "application/json",
     ".xml": "application/xml", ".yaml": "application/yaml", ".yml": "application/yaml",
     ".html": "text/html", ".htm": "text/html", ".css": "text/css",

@@ -31,6 +31,6 @@ R Markdown tabs (`.Rmd`) get **File > R Markdown > Knit to HTML** (**⇧⌘K** /
 
 Pictures that follow each other (a [photo group](pictures.md)) are saved to R Markdown as one `::: {.photo-group}` block, a picture or a caption on each line. Knit to HTML lays them out side by side in rows, as a document saved as HTML shows them. In a PDF or Word document knit from the file, here or in RStudio, they stand one under another, each picture with its caption under it, as other apps show them.
 
-If R, pandoc or the rmarkdown package is missing, MyEditor offers to install it from its official source (CRAN and pandoc's GitHub releases) into a folder of its own. Nothing is downloaded without your OK, and an R already on your computer is always used first. Knit to PDF also needs LaTeX, offered as an optional TinyTeX install of about 100 MB.
+If R, pandoc or the rmarkdown package is missing, MyEditor offers to install it from its official source (CRAN and pandoc's GitHub releases) into a folder of its own. Nothing is downloaded without your OK, and an R already on your computer is always used first. Knit to PDF also needs LaTeX, offered as an optional TinyTeX install of about 70 MB; a [LaTeX document](latex.md) uses the same one.
 
 **File > R Markdown > R Markdown Toolchain…** shows what is installed at any time.

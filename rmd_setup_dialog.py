@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 
 import rmd_toolchain
 from i18n import _
+from latex import tools as latex_tools
 from rmd_toolchain import Cancelled, ToolchainError
 from url_safety import is_safe_external_url
 
@@ -98,7 +99,7 @@ _COMPONENTS = [
     ("r", _("R interpreter"), _("from CRAN (cran.r-project.org)")),
     ("pandoc", "pandoc", _("from the official pandoc releases (github.com/jgm/pandoc)")),
     ("rmarkdown", _("rmarkdown package"), _("from CRAN into the app's private library")),
-    ("latex", _("LaTeX (optional, for PDF)"), _("TinyTeX via the official tinytex package")),
+    ("latex", _("LaTeX (optional, for PDF)"), _("TinyTeX, from its official releases (github.com/rstudio)")),
 ]
 
 
@@ -131,7 +132,8 @@ class _InstallWorker(QThread):
             if not rmd_toolchain.status(check_r_packages=True)["rmarkdown"].present:
                 rmd_toolchain.install_rmarkdown(log=log, cancel=cancel)
             if self._want_tinytex and not snapshot["latex"].present:
-                rmd_toolchain.install_tinytex(log=log, cancel=cancel)
+                rmd_toolchain.install_tinytex(progress=prog, log=log,
+                                              cancel=cancel)
         except Cancelled:
             self.cancelled.emit()
             return
@@ -189,7 +191,8 @@ class RmdSetupDialog(QDialog):
         root.addLayout(components)
 
         self._tinytex_box = QCheckBox(
-            _("Also install TinyTeX to enable Knit to PDF (about 100 MB)"))
+            _("Also install TinyTeX to enable Knit to PDF (about {size} MB)").format(
+                size=latex_tools.DOWNLOAD_MB))
         root.addWidget(self._tinytex_box)
 
         note = QLabel(_(

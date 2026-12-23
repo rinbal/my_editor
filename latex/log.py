@@ -73,6 +73,8 @@ _MOST_LINES_ABOVE = 200
 _RUNAWAY = re.compile(r"^Runaway argument\?\n(.+)\n\Z", re.M)
 _RUNAWAY_ENDS = re.compile(r"\\(?:par\b|ETC\.)")
 _RUNAWAY_PIECES = 6
+# The program that writes XeTeX's PDF gave up, and left a piece of one.
+_NOT_WRITTEN = re.compile(r"^Error \d+ \(driver return code\) generating output", re.M)
 # A picture that is none, as pdfTeX, LuaTeX and XeTeX say it.
 _NO_PICTURE = re.compile(r"\(file ([^()\n]{1,300}\.(?:png|jpe?g|pdf))\)"
                          r"|^Unable to load picture or PDF file '([^'\n]{1,300})'", re.I)
@@ -163,6 +165,11 @@ def missing(log: str) -> List[str]:
     names += [f"hyphen-{_HYPHENS.get(name, name)}" for name in _undivided(log)]
     names += [OUTLINES] * (_NO_OUTLINES in log)
     return [name for name in dict.fromkeys(names) if re.fullmatch(r"[\w.+-]+", name)]
+
+
+def was_written(log: str) -> bool:
+    """Whether the PDF there is, is a whole one."""
+    return _NOT_WRITTEN.search(log) is None
 
 
 def folders_to_make(log: str) -> List[str]:

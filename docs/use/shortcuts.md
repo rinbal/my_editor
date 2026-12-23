@@ -15,6 +15,7 @@ A dash (–) means the command is in the menu but has no key on that system.
 | Page Setup… | **⇧⌘P** | – |
 | Print… | **⌘P** | **Ctrl+P** |
 | Print Preview… | – | **Ctrl+Shift+O** |
+| Make PDF (LaTeX) | **⌥⌘B** | **Ctrl+T** |
 | Knit to HTML (R Markdown) | **⇧⌘K** | **Ctrl+Shift+K** |
 | Close Tab | **⌘W** | **Ctrl+W** or **Ctrl+F4** |
 | Quit | **⌘Q** | **Ctrl+Q** |

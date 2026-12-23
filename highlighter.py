@@ -51,7 +51,7 @@ _EXT_TO_LANG: dict[str, str] = {
     '.yaml': 'yaml', '.yml': 'yaml',
     '.toml': 'toml',
     '.sql': 'sql',
-    '.tex': 'latex', '.sty': 'latex', '.cls': 'latex', '.bib': 'latex',
+    '.tex': 'latex', '.ltx': 'latex', '.sty': 'latex', '.cls': 'latex', '.bib': 'latex',
     '.html': 'html', '.htm': 'html',
     '.md': 'markdown', '.markdown': 'markdown',
     '.rmd': 'markdown',
@@ -326,6 +326,7 @@ class CodeRules:
             'yaml':       self._yaml,
             'toml':       self._toml,
             'sql':        self._sql,
+            'latex':      self._latex,
         }
         build = dispatch.get(lang)
         if build:

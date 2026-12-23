@@ -151,7 +151,7 @@ def test_every_menu_command_has_a_key_or_a_reason_not_to(monkeypatch, platform):
 # The keys given where 3.3 had none, by the convention each follows (see
 # the comment at each command in main_window.py).
 EXTENDED = {
-    "darwin": {"format.code": "Ctrl+Shift+E", "format.list.tick": "Ctrl+Shift+U",
+    "darwin": {"file.make_pdf": "Ctrl+Alt+B", "format.code": "Ctrl+Shift+E", "format.list.tick": "Ctrl+Shift+U",
                "format.quote": "Ctrl+'", "insert.image": "Ctrl+Shift+V",
                "insert.table": "Ctrl+F12", "insert.divider": "Ctrl+Shift+-",
                "insert.code_block": "Ctrl+Alt+Shift+C", "insert.footnote": "Ctrl+Shift+F",
@@ -162,7 +162,7 @@ EXTENDED = {
                "nostr.insert_audio_video": "Ctrl+Shift+J", "nostr.imports": "Ctrl+Shift+N",
                "nostr.published": "Ctrl+Shift+B", "help.shortcuts": "Ctrl+/",
                "app.settings": "Ctrl+,"},
-    "other": {"format.code": "Ctrl+E", "format.list.tick": "Ctrl+Return",
+    "other": {"file.make_pdf": "Ctrl+T", "format.code": "Ctrl+E", "format.list.tick": "Ctrl+Return",
               "format.quote": "Ctrl+'", "insert.image": "Ctrl+Shift+E",
               "insert.table": "Ctrl+F12", "insert.divider": "Ctrl+Shift+-",
               "insert.code_block": "Ctrl+Shift+C", "insert.footnote": "Ctrl+Shift+F",

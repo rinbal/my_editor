@@ -30,6 +30,7 @@
 - **Keep every file in your folders.** Add folders to the sidebar and see notes, pictures, films, PDFs and office documents, with Quick Look on **Space**. Rename or move a file, and the links in your notes follow.
 - **Edit spreadsheets.** Excel, OpenDocument and CSV files open as tables you can edit, with formulas in your language.
 - **Lock a note with a password.** It is encrypted in place, in an open format that opens without MyEditor too.
+- **Do science.** Equations in TeX between dollar signs, set as you read, and [LaTeX documents](docs/use/latex.md) made into a PDF with one click, all on your computer.
 - **Save, print and export** to HTML, PDF, RTF and R Markdown. HTML and PDF files carry their pictures inside.
 - **Publish to Nostr, if you like.** Send a note or an article to the open Nostr network, keep encrypted drafts across devices, and manage your media. It stays out of sight until you choose it.
 

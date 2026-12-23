@@ -19,6 +19,7 @@ Several rules live in exactly one module, so that two places can never disagree.
 | How a photo group is laid out | `photo_layout.py`, shared with STANDUP ([decision 3](../decisions/0003-photo-groups-follow-standup.md)) |
 | Where the app keeps its own files: `~/.config/my_editor` and `~/.cache/my_editor` | `user_dirs.py` |
 | Which addresses the app may fetch or open | `url_safety.py` |
+| Which LaTeX is used, for LaTeX documents and R Markdown | `latex/tools.py` |
 
 ## Where things are
 
@@ -26,6 +27,7 @@ Several rules live in exactly one module, so that two places can never disagree.
 |---|---|
 | Writing | `editor.py`, `rich_text.py`, `paste.py`, `markdown_shortcuts.py`, `slash_menu.py`, `format_toolbar.py`, `selection_bar.py`, `find_replace.py`, `highlighter.py`, `front_matter.py` |
 | Equations | `formulas/`: KaTeX in Qt's JavaScript engine, its layout drawn with QPainter |
+| LaTeX documents | `latex/`: the source, the build, what LaTeX says, finding and installing a LaTeX, the pages in the window |
 | Pictures and photo groups | `photo_group*.py`, `photo_layout.py`, `photo_page.py`, `picture_crop.py`, `web/` |
 | Preview, export and print | `preview_pane.py`, `export_html.py`, `export_pdf.py`, `printing.py`, `rmarkdown.py`, `rmd_toolchain.py` |
 | Folders and files | `library_set.py`, `library_sidebar.py`, `library_window.py`, `file_list.py`, `folder_library.py`, `link_rewrite.py`, `quick_look.py` |

@@ -78,6 +78,9 @@ import front_matter
 import tab_details
 import tab_row
 import multilingual_authoring
+from latex import source as latex_source
+from latex.pages import PagesPane
+from latex.window import LatexWindow
 import media_badge
 import media_files
 import slash_menu
@@ -179,7 +182,7 @@ _PROSE_TEXT_EXTS = ('.txt', '.text')
 # .pdf opens read-only in the built-in PDF viewer, not in an editor. Any
 # other file a person drops opens too, in the tab its kind has
 # (open_path), unless it goes into the document (a picture, a film).
-_SUPPORTED_EXTS = {'.md', '.html', '.htm', '.txt', '.rmd', '.pdf'}
+_SUPPORTED_EXTS = {'.md', '.html', '.htm', '.txt', '.rmd', '.tex', '.pdf'}
 
 
 def _is_file_on_disk(path: str) -> bool:
@@ -213,7 +216,8 @@ _PASTE_UPLOAD_SETTING = "upload_pasted_images"
 _STYLE_MENU_SCALE = {1: 1.45, 2: 1.25, 3: 1.1}
 # Extensions the Save As dialog can produce; used to decide whether the
 # typed filename already carries one.
-_SAVE_EXTS = ('.txt', '.html', '.htm', '.md', '.rtf', '.pdf', '.rmd')
+_SAVE_EXTS = ('.txt', '.html', '.htm', '.md', '.rtf', '.pdf', '.rmd',
+              '.tex', '.ltx', '.sty', '.cls', '.bib')
 
 
 def _extension_from_filter(selected_filter: str) -> Optional[str]:
@@ -1257,14 +1261,16 @@ class MainWindow(QMainWindow):
 
     def _attach_highlighter(self, editor, path: str | None):
         """Detect language from path and attach / replace the highlighter:
-        syntax colors for a code file (while Syntax Highlighting is on),
+        syntax colors for a code file (while Syntax Highlighting is on) and
+        for a LaTeX document, whose commands stand among its words (always),
         the look of inline code and code blocks for a document with
         Markdown structure. One per document: two would undo each other."""
         lang = detect_language(path)
         editor._language = lang
         self._drop_highlighter(editor)
         # Only highlight plain-text source files, not rendered rich documents
-        if lang and path and not path.lower().endswith(_RICH_DOC_EXTS) and self.syntax_highlighting:
+        if lang and path and not path.lower().endswith(_RICH_DOC_EXTS) and (
+                self.syntax_highlighting or latex_source.is_latex(path)):
             editor._highlighter = SyntaxHighlighter(
                 editor.document(), lang, self.is_dark_theme
             )
@@ -1806,17 +1812,24 @@ class MainWindow(QMainWindow):
             target.setFocus(Qt.FocusReason.TabFocusReason)
 
     def _panes(self) -> list:
-        """The panes shown, in the order F6 visits them: the document,
-        Article Details, the Drafts panel."""
-        splitter = self._central_splitter
-        return [pane for pane in (splitter.widget(i) for i in range(splitter.count()))
-                if pane is self._editor_side or pane.isVisible()]
+        """The panes shown, in the order F6 visits them: the document, its
+        preview or pages beside it, Article Details, the Drafts panel."""
+        splitter, panes = self._central_splitter, []
+        for pane in (splitter.widget(i) for i in range(splitter.count())):
+            if pane is self._editor_side or pane.isVisible():
+                panes.append(pane)
+            if pane is self._editor_side:
+                beside = getattr(self.current_editor(), "_preview_pane", None)
+                if beside is not None and beside.isVisible():
+                    panes.append(beside)
+        return panes
 
     def _move_to_pane(self, step: int) -> None:
         """F6 (Shift+F6): the keyboard focus to the next (previous) pane."""
         panes = self._panes()
         focus = QApplication.focusWidget()
-        here = next((i for i, pane in enumerate(panes)
+        # (The last one: a preview is within the document's side.)
+        here = next((i for i, pane in reversed(list(enumerate(panes)))
                      if focus is not None and pane.isAncestorOf(focus)), 0)
         for offset in range(1, len(panes) + 1):
             target = self._pane_focus_target(panes[(here + step * offset) % len(panes)])
@@ -1835,6 +1848,8 @@ class MainWindow(QMainWindow):
             # its scroll area, through its focus proxy).
             other = self.current_reader() or self._sheet_from_widget(self.tabs.currentWidget())
             return other if other is not None else self.current_editor()
+        if pane is getattr(self.current_editor(), "_preview_pane", None):
+            return pane.view
         for view in pane.findChildren(QAbstractItemView):
             if view.isVisible() and view.focusPolicy() & Qt.FocusPolicy.TabFocus:
                 return view
@@ -2049,7 +2064,7 @@ class MainWindow(QMainWindow):
             self.act_paste.setEnabled(False)
             self.act_paste_plain.setEnabled(False)
             return
-        elif self.current_reader() is not None:
+        elif self.current_reader() is not None or self._pdf_in_use() is not None:
             # Copy only: the PDF's selected text, a viewer's file.
             selected, editable, pastes, plain = True, False, False, False
         elif self.current_sheet() is not None:
@@ -2081,6 +2096,9 @@ class MainWindow(QMainWindow):
         self._follow_field(new)
         self._on_field_changed()
         self._update_editor_commands()
+        # Two readers of one key are none: beside LaTeX's text, its pages
+        # zoom with the same keys.
+        self._update_zoom_commands()
 
     def _follow_field(self, widget) -> None:
         """Cut, Copy, Delete, Undo and Redo follow the text field with the
@@ -2241,6 +2259,12 @@ class MainWindow(QMainWindow):
         self.act_print_preview = add(Command("file.print_preview", _("Print Preview\u2026"),
                                              FILE, platform_keys(None, "Ctrl+Shift+O")),
                                      triggered=self._on_print_preview)
+        # LaTeX Workshop's key on a Mac (Build), TeXworks' elsewhere
+        # (Typeset; TeXstudio's F5 reads the drafts again here).
+        self.act_make_pdf = add(Command("file.make_pdf", _("Make PDF"), FILE,
+                                        platform_keys("Ctrl+Alt+B", "Ctrl+T"),
+                                        listed_as=_("Make a PDF of a LaTeX document")),
+                                triggered=lambda: self._latex.make())
         # Knitting renders the on-disk .Rmd through the R toolchain, so the
         # actions only light up for .Rmd tabs (see _update_knit_actions).
         self.act_knit_html = add(Command("file.knit_html", _("Knit to HTML"), FILE,
@@ -2457,8 +2481,8 @@ class MainWindow(QMainWindow):
         # Mac, Word's elsewhere.
         self.act_equation = add(Command("insert.equation", _("Equation"), INSERT,
                                         platform_keys("Ctrl+Alt+E", "Alt+="),
-                                        keywords=(_("formula"), _("math"), "latex", "tex",
-                                                  "katex"),
+                                        keywords=(_("formula"), _("math"), "equation", "latex",
+                                                  "tex", "katex"),
                                         slash_section=slash_menu.INSERT),
                                 triggered=lambda: self._editor_call("insert_equation"))
         # The language of the code block at the caret: Format > Code
@@ -3148,6 +3172,9 @@ class MainWindow(QMainWindow):
             m_file.addAction(self.act_print_preview)
         m_file.addAction(self.act_print)
         m_file.addSeparator()
+        # In the menu of a LaTeX document only (LatexWindow.update): beside
+        # any other it would read as the way to save that one as a PDF.
+        m_file.addAction(self.act_make_pdf)
         # R Markdown is for the few who write it: one item in the File menu,
         # its commands (and Knit's key) inside.
         self.m_rmarkdown = m_file.addMenu(_("R Markdown"))
@@ -3458,6 +3485,8 @@ class MainWindow(QMainWindow):
         self.view_switch = ViewSwitch(
             (self.act_view_write, self.act_view_preview, self.act_view_split),
             dark=self.is_dark_theme)
+        self._latex = LatexWindow(self, self.act_make_pdf)
+        self.format_toolbar.add_trailing(self._latex.button)
         # The switch sits right of the toolbar, outside it, so a narrow
         # window never hides it in the toolbar's chevron.
         self._view_switch_holder = self.format_toolbar.add_trailing(self.view_switch)
@@ -4064,8 +4093,7 @@ class MainWindow(QMainWindow):
         ed._file_path = new_path
         if hasattr(ed, '_backup'):
             ed._backup.update_file_path(new_path)
-        # Another extension is another kind of file, as after Save As.
-        self._attach_highlighter(ed, new_path)
+        self._follow_kind(ed, old_path, new_path)
         self.tabs.setTabText(idx, new_name)
         ed.setAccessibleName(self._document_name(ed))
         self._update_window_title()
@@ -4152,8 +4180,7 @@ class MainWindow(QMainWindow):
             ed._file_path = new_path
             if hasattr(ed, '_backup'):
                 ed._backup.update_file_path(new_path)
-            # Another extension is another kind of file, as after Save As.
-            self._attach_highlighter(ed, new_path)
+            self._follow_kind(ed, old_path, new_path)
             self.tabs.setTabText(index, self._compose_tab_title(ed))
             self.tabs.setTabToolTip(index, new_path)
             ed.setAccessibleName(self._document_name(ed))
@@ -4308,6 +4335,8 @@ class MainWindow(QMainWindow):
             if active_job is not None:
                 active_job.cancel()
                 editor._active_stash_job = None
+            if isinstance(getattr(editor, "_preview_pane", None), PagesPane):
+                editor._preview_pane.release()
             # An export waiting for its pictures goes quietly.
             waiting = getattr(editor, "_export_waiting", None)
             if waiting is not None:
@@ -4415,6 +4444,11 @@ class MainWindow(QMainWindow):
 
     def current_pdf_viewer(self) -> PdfViewerTab | None:
         return self._pdf_viewer_from_widget(self.tabs.currentWidget())
+
+    def _pdf_in_use(self) -> PdfViewerTab | None:
+        """The PDF Find, Copy and Zoom act on: the tab in front, or the
+        pages beside a LaTeX document while the keys go to them."""
+        return self.current_pdf_viewer() or self._latex.viewer_in_use()
 
     def _viewer_from_widget(self, w) -> FileViewerTab | None:
         """The file viewer a tab is (a picture, a film, sound, an office
@@ -4686,7 +4720,7 @@ class MainWindow(QMainWindow):
 
     def open_dialog(self):
         # Both .Rmd casings listed: some non-native dialogs glob case-sensitively.
-        notes = "*.md *.html *.htm *.txt *.Rmd *.rmd"
+        notes = "*.md *.html *.htm *.txt *.Rmd *.rmd *.tex"
         filters = ";;".join((
             _("Supported files ({patterns})").format(patterns=notes + " *.pdf"),
             _("Note files ({patterns})").format(patterns=notes),
@@ -5627,10 +5661,17 @@ class MainWindow(QMainWindow):
             return self._sheet_window.save_as(sheet)
         if self.current_reader() is not None:
             return False
+        kinds = (".txt (*.txt);; .html (*.html);; .pdf (*.pdf);; .md (*.md);; .rtf (*.rtf);; "
+                 ".Rmd (*.Rmd)")
+        ed = self.current_editor()
+        if self._latex.has_pages(ed):
+            # LaTeX's source stays LaTeX: its PDF is Make PDF's.
+            kinds = ".tex (*.tex);; .txt (*.txt)"
+        elif ed is not None and (self._editor_kind(ed) == "source" or ed.document().isEmpty()):
+            # (A formatted note is not turned into LaTeX.)
+            kinds += ";; .tex (*.tex)"
         path, selected_filter = QFileDialog.getSaveFileName(
-            self, _("Save As"), initial_path,
-            ".txt (*.txt);; .html (*.html);; .pdf (*.pdf);; .md (*.md);; .rtf (*.rtf);; .Rmd (*.Rmd)",
-            initial_filter
+            self, _("Save As"), initial_path, kinds, initial_filter
         )
         if not path:
             return False
@@ -5644,7 +5685,6 @@ class MainWindow(QMainWindow):
                 path += ext
 
         # Warn if saving to a format that loses formatting
-        ed = self.current_editor()
         result = self._ask_before_losing(ed, path) if ed else "save"
         if result == 'cancel':
             return False
@@ -5673,7 +5713,7 @@ class MainWindow(QMainWindow):
         self.set_current_path(path)
         ed = self.current_editor()
         if ed:
-            self._attach_highlighter(ed, path)
+            self._follow_kind(ed, old_path, path)
             self._update_status_bar()
             self._multilingual.file_saved(ed, path)
         if ed and hasattr(ed, '_backup'):
@@ -5681,6 +5721,20 @@ class MainWindow(QMainWindow):
         add_recent(path)
         self._populate_recent_menu()
         self._update_knit_actions()
+
+    def _follow_kind(self, ed, old_path: str, path: str) -> None:
+        """The document ``ed`` was at ``old_path`` ("" for a new one) and is
+        at ``path`` now (saved as, renamed or moved): another extension is
+        another kind of file, with its colors, its commands, and its preview
+        or its pages beside it."""
+        self._attach_highlighter(ed, path)
+        pane = ed._preview_pane
+        if pane is not None and isinstance(pane, PagesPane) != self._latex.has_pages(ed):
+            self._drop_preview(ed)
+        if ed is self.current_editor():
+            self._apply_view(ed)
+            self._update_knit_actions()
+        self._latex.moved(ed, old_path, path)
 
     def _save_to(self, path: str, *, asked: bool = False, then=None,
                  without_colors: bool = False) -> bool:
@@ -5762,9 +5816,17 @@ class MainWindow(QMainWindow):
                 # placeholder the old toPlainText call wrote out.
                 content = serialize_plain_with_images(ed.document(), lambda fmt: None)
 
+            encoding = "utf-8"
+            if latex_source.is_latex(path):
+                # (Its own file's, not that of one it is saved over. A locked
+                # file's bytes on the disk say nothing of its text's.)
+                encoding = latex_source.encoding_to_write(
+                    getattr(ed, "_file_path", None) or ""
+                    if getattr(ed, "_lock", None) is None else "", content)
+                latex_source.check_it_fits(content, encoding)
             MainWindow._write_document(self, ed, path, as_read.encode("utf-8")
                                        if as_read is not None else encode_text_document(
-                content, newline=getattr(ed, "_newline", None), head=head))
+                content, encoding=encoding, newline=getattr(ed, "_newline", None), head=head))
             if as_read is None:
                 ed._as_read = None          # the file is the writer's now
             if ext.endswith('.md'):
@@ -5913,6 +5975,7 @@ class MainWindow(QMainWindow):
                                  "Saved. {count} files go into the file once they are uploaded.",
                                  len(waiting)).format(name=waiting[0].alt, count=len(waiting)))
         self.status.showMessage(" ".join(said) or _("Saved: {path}").format(path=path))
+        self._latex.saved(path)
 
     def _on_media_uploaded(self, sha: str) -> None:
         """Audio or video a save had to leave out is uploaded: the documents
@@ -6176,7 +6239,8 @@ class MainWindow(QMainWindow):
         when it has no password). A locked one opens with ``lock`` (the
         password it had when read before) or asks for its password (unless
         ``ask`` is False); None when it is not given. Raises OSError, and
-        ValueError for text that is not UTF-8. Only a regular file is read:
+        ValueError for text that is not UTF-8 (a LaTeX file may be in an
+        older encoding, latex.source). Only a regular file is read:
         a pipe or a device named like a note would never end."""
         with regular_files.open_regular_file(path) as f:
             data = f.read()
@@ -6187,7 +6251,8 @@ class MainWindow(QMainWindow):
             lock, data = opened
         else:
             lock = None
-        text, newline = decode_text_as_written(data)
+        text, newline = decode_text_as_written(data, encoding=latex_source.encoding_of(data)
+                                               if latex_source.is_latex(path) else "utf-8")
         return text, newline, lock
 
     def _unlock(self, name: str, data: bytes, lock: Optional[Lock], *, ask: bool = True):
@@ -6913,16 +6978,19 @@ class MainWindow(QMainWindow):
         ``paint(printer)`` prints and returns the page count. None when
         the tab has nothing to print. A document's tab prints ``doc`` (a
         copy of its document) with its web pictures ``pictures``, gathered
-        before (_print_document)."""
-        viewer = self.current_pdf_viewer()
+        before (_print_document). A LaTeX document prints its pages while
+        they show."""
+        viewer, ed = self.current_pdf_viewer(), self.current_editor()
         if viewer is not None:
             return viewer.document_title(), lambda printer: printing.print_pdf(
                 viewer.document, printer)
-        ed = self.current_editor()
         if ed is None:
             return None
         path = getattr(ed, "_file_path", None)
         title = self._export_title_for(path) if path else _("Untitled")
+        pages = self._latex.pages_shown()
+        if pages is not None:
+            return title, lambda printer: printing.print_pdf(pages.document, printer)
         roots = self._image_roots_for(ed)
         document = doc if doc is not None else ed.document()
         return title, lambda printer: printing.print_document(
@@ -6935,7 +7003,8 @@ class MainWindow(QMainWindow):
         """``show(job)`` for the current tab's print job, a document's once
         its web pictures are in (_with_web_pictures), so a preview that
         paints again on every change of its settings fetches nothing."""
-        ed = self.current_editor() if self.current_pdf_viewer() is None else None
+        pages = self.current_pdf_viewer() or self._latex.pages_shown()
+        ed = self.current_editor() if pages is None else None
         if ed is None:
             job = self._print_job()
             if job is not None:
@@ -7005,6 +7074,8 @@ class MainWindow(QMainWindow):
     def _update_knit_actions(self):
         if not hasattr(self, 'act_knit_html'):
             return
+        if hasattr(self, "_latex"):
+            self._latex.update()
         busy = hasattr(self, '_knit_runner') and self._knit_runner.busy
         available = self._current_rmd_path() is not None and not busy
         self.act_knit_html.setEnabled(available)
@@ -7095,7 +7166,7 @@ class MainWindow(QMainWindow):
         if imports is not None:
             imports.focus_search()
             return
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             if viewer.findbar.isVisible():
                 viewer.findbar.focusIn()
@@ -7760,14 +7831,14 @@ class MainWindow(QMainWindow):
             current=current, total=total))
 
     def _find_next(self):
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             viewer.find_next()
             return
         self._find_once(True)
 
     def _find_prev(self):
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             viewer.find_prev()
             return
@@ -8212,8 +8283,8 @@ class MainWindow(QMainWindow):
 
     def _update_zoom_commands(self) -> None:
         """Zoom In, Zoom Out and Actual Size size a document's text; a PDF
-        tab zooms with its own keys, the same ones."""
-        text = self.current_editor() is not None and self.current_pdf_viewer() is None
+        zooms with its own keys, the same ones."""
+        text = self.current_editor() is not None and self._pdf_in_use() is None
         size = text_size()
         self.act_zoom_in.setEnabled(text and size.can_grow())
         self.act_zoom_out.setEnabled(text and size.can_shrink())
@@ -8271,7 +8342,7 @@ class MainWindow(QMainWindow):
         if imports is not None:
             imports.edit(name)
             return
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             if name == "copy":
                 viewer.view.copy_selection()
@@ -8377,8 +8448,9 @@ class MainWindow(QMainWindow):
             action.setEnabled(bool(kind) and not reading)
         for action in self._rich_actions:
             action.setEnabled(kind == "rich" and not reading)
-        # In a code block, words have no styles: the text is code.
-        if in_code:
+        # In a code block, and in LaTeX, words have no styles: the text is code.
+        latex = latex_source.is_latex(getattr(self.current_editor(), "_file_path", None))
+        if in_code or latex:
             for action in self._word_actions:
                 action.setEnabled(False)
         for action in self.act_code_languages:
@@ -8402,12 +8474,13 @@ class MainWindow(QMainWindow):
                     and not sheet.book.is_text_table)
         for action in getattr(self, "act_sheet_commands", ()):
             action.setEnabled(workbook)
-        # Code files only: a document's code blocks are always colored.
-        self.act_toggle_syntax_hl.setEnabled(kind != "rich")
+        # Code files only: a document's code blocks, and LaTeX, are always
+        # colored.
+        self.act_toggle_syntax_hl.setEnabled(kind != "rich" and not latex)
         # Find acts on a document's text, and on a PDF (its own find bar);
         # Replace on a document's only. A picture, a file shown as a card
         # and a sheet have nothing Find reaches.
-        pdf = self.current_pdf_viewer() is not None
+        pdf = self._pdf_in_use() is not None
         for action in (self.act_find, self.act_find_next, self.act_find_prev):
             action.setEnabled(bool(kind) and not reading or pdf)
         self.act_replace.setEnabled(bool(kind) and not reading)
@@ -8849,10 +8922,12 @@ class MainWindow(QMainWindow):
     def _previewable(self, ed) -> bool:
         """Whether a tab has a preview: a document with Markdown structure,
         or Markdown opened as its text (published as it is written, so a
-        reader draws it the same way). Plain text, code and R Markdown
-        have none."""
+        reader draws it the same way), or a LaTeX document, whose preview is
+        its pages (latex/pages.py). Plain text, code and R Markdown have
+        none."""
         return (ed is not None and getattr(ed, "_view_splitter", None) is not None
-                and (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)))
+                and (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)
+                     or self._latex.has_pages(ed)))
 
     def _view_choice(self, ed) -> str:
         """The view chosen for a tab: its own while it has one
@@ -8867,7 +8942,10 @@ class MainWindow(QMainWindow):
         tab's own view until one is chosen (_choose_view). Only while the
         window shows the text alone, and while nothing is to be published:
         then the preview is what an article's readers get, its HTML as
-        text."""
+        text. A LaTeX document, the other way round, opens as its text while
+        it has no pages to read yet."""
+        if self._latex.has_pages(ed) and self.view_mode == PREVIEW:
+            ed._own_view = WRITE
         if (getattr(ed, "_markdown_source", False) and self.view_mode == WRITE
                 and not self.nostr_state.active):
             ed._own_view = SPLIT
@@ -9053,15 +9131,26 @@ class MainWindow(QMainWindow):
                 if getattr(widget, "_view_splitter", None) is not None:
                     widget._view_side = WRITE
                 return
-            if isinstance(widget, PreviewPane):
+            if isinstance(widget, (PreviewPane, PagesPane)):
                 ed = self._editor_from_widget(widget.parentWidget())
                 if ed is not None:
                     ed._view_side = PREVIEW
                 return
             widget = widget.parentWidget()
 
-    def _preview_pane_for(self, ed) -> PreviewPane:
+    @staticmethod
+    def _drop_preview(ed) -> None:
+        pane, ed._preview_pane = ed._preview_pane, None
+        if isinstance(pane, PagesPane):
+            pane.release()
+        pane.hide()
+        pane.setParent(None)
+        pane.deleteLater()
+
+    def _preview_pane_for(self, ed) -> PreviewPane | PagesPane:
         """The tab's preview, made the first time it shows."""
+        if self._latex.has_pages(ed):
+            return self._latex.pane_for(ed)
         if ed._preview_pane is None:
             binding = getattr(ed, "_draft_binding", None)
             pane = PreviewPane(
@@ -9457,6 +9546,8 @@ class MainWindow(QMainWindow):
             self._drop_media_reads(self._editor_from_widget(self.tabs.widget(i)))
         if hasattr(self, "_knit_runner"):
             self._knit_runner.kill()
+        if hasattr(self, "_latex"):
+            self._latex.close()
         self._asset_manager.flush()
         update_ws = getattr(self, "_update_workspace", None) if closing_for_update else None
         if update_ws is None:
