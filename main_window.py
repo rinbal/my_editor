@@ -94,6 +94,7 @@ from preview_pane import (
 from nostr import preview as preview_module
 from nostr.preview import Article as PreviewArticle
 from nostr.rss.urls import is_web
+from formulas import source as formula_source
 from doc_walk import image_positions, iter_block_runs, iter_blocks, iter_image_names
 from plain_writer import serialize_plain_with_images
 from markdown_writer import (
@@ -2452,6 +2453,14 @@ class MainWindow(QMainWindow):
                                                     "fence"),
                                           slash_section=slash_menu.BLOCKS),
                                   triggered=self._insert_code_block)
+        # Equation: a formula in TeX (formulas.editing). Pages' key on a
+        # Mac, Word's elsewhere.
+        self.act_equation = add(Command("insert.equation", _("Equation"), INSERT,
+                                        platform_keys("Ctrl+Alt+E", "Alt+="),
+                                        keywords=(_("formula"), _("math"), "latex", "tex",
+                                                  "katex"),
+                                        slash_section=slash_menu.INSERT),
+                                triggered=lambda: self._editor_call("insert_equation"))
         # The language of the code block at the caret: Format > Code
         # Language, one choice of a group.
         self._code_language_group = QActionGroup(self)
@@ -2599,8 +2608,8 @@ class MainWindow(QMainWindow):
         self._rich_actions = [self.act_strike, self.act_code, *self.act_styles,
                               self.act_bullets, self.act_numbers, self.act_checklist,
                               self.act_quote, self.act_divider, self.act_link,
-                              self.act_code_block, self.act_table, self.act_footnote,
-                              self.act_insert_image]
+                              self.act_code_block, self.act_table, self.act_equation,
+                              self.act_footnote, self.act_insert_image]
         # Paragraph structure, which a table cell (one line of words in
         # Markdown) cannot hold: off in a table.
         self._block_actions = [*self.act_styles, self.act_bullets, self.act_numbers,
@@ -2611,7 +2620,7 @@ class MainWindow(QMainWindow):
         self._word_actions = [self.act_bold, self.act_italic, self.act_underline,
                               self.act_strike, self.act_code, self.act_link,
                               *self.act_colors, self.act_remove_color, self.act_reset_format,
-                              self.act_footnote, self.act_insert_image]
+                              self.act_equation, self.act_footnote, self.act_insert_image]
 
         self._search_matches = []
         self._current_match_index = -1
@@ -3199,6 +3208,7 @@ class MainWindow(QMainWindow):
         self.m_insert.addAction(self.act_table)
         self.m_insert.addAction(self.act_divider)
         self.m_insert.addAction(self.act_code_block)
+        self.m_insert.addAction(self.act_equation)
         self.m_insert.addAction(self.act_footnote)
         # Nostr's own insertions, in the Insert menu only while a Nostr
         # account is in use (decision D-1); always in the Nostr menu.
@@ -6862,7 +6872,8 @@ class MainWindow(QMainWindow):
                        title=self._export_title_for(path),
                        image_roots=self._image_roots_for(editor),
                        asset_resolver=self._asset_manager.export_view,
-                       remote_pictures=pictures)
+                       remote_pictures=pictures,
+                       formulas=self._editor_kind(editor) == "rich")
             editor._recovered_title = ""
             if editor.document().revision() == revision:
                 editor.document().setModified(False)
@@ -6917,7 +6928,8 @@ class MainWindow(QMainWindow):
         return title, lambda printer: printing.print_document(
             document, printer, image_roots=roots,
             asset_resolver=self._asset_manager.export_view,
-            remote_pictures=pictures or {})
+            remote_pictures=pictures or {},
+            formulas=self._editor_kind(ed) == "rich")
 
     def _print_document(self, show) -> None:
         """``show(job)`` for the current tab's print job, a document's once
@@ -9112,6 +9124,8 @@ class MainWindow(QMainWindow):
         if rich_text.footnote_marks(ed.document()):
             checks.append(_("Some apps (Amethyst, Coracle, Damus) show footnotes as typed: "
                             "the marks in brackets and the notes at the end."))
+        if any(formula_source.in_block(block) for block in iter_blocks(ed.document())):
+            checks.append(_("Some apps show equations as typed, with their dollar signs."))
         if rich_text.orphan_notes(ed.document()):
             checks.append(_("A note no mark refers to: most apps leave it out."))
         details = self._article_details_of(ed)

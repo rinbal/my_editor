@@ -100,4 +100,6 @@ python main.py                   # or: python main.py path/to/file.md
 
   The German region and script names the language chooser shows, `nostr/language_display_names.json`, are Unicode CLDR data under the Unicode License V3, Copyright © 2015-2024 Unicode, Inc. ([LICENSES/Unicode-3.0.txt](LICENSES/Unicode-3.0.txt)); `scripts/cldr_display_names.py` makes the file again from a pinned CLDR release.
 
+  Equations are set by KaTeX, `formulas/katex/`, with its fonts and its chemistry extension: Copyright (c) 2013-2020 Khan Academy and other contributors, under the MIT licence ([formulas/katex/LICENSE](formulas/katex/LICENSE)). The chemistry extension, `mhchem.min.js`, is KaTeX's adaptation of MathJax's mhchem, Copyright (c) 2011-2015 The MathJax Consortium and Copyright (c) 2015-2018 Martin Hensel, under the Apache License 2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)).
+
 [chat]: https://nostr-ecosystem.netlify.app/join/g/groups.0xchat.com/my-editor-public-talk?n=My+Editor+-+Public+Talk&a=A+community+for+users%2C+contributors%2C+and+anyone+interested+in+a+clean%2C+distraction-free+note-taking+editor+built+with+Python+and+PySide6.%0A%0AS&p=https%3A%2F%2Fblossom.primal.net%2F6173a8dc06038a1d67d6149755166fb48d74d92d41ef6af8b6cd863489eb3095

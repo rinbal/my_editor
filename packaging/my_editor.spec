@@ -53,6 +53,10 @@ datas += [(os.path.join(ROOT, "locale", name), "locale")
 datas += [(os.path.join(ROOT, "web", name), "web")
           for name in sorted(os.listdir(os.path.join(ROOT, "web")))
           if name.endswith((".css", ".js", ".json"))]
+# KaTeX, which sets formulas (formulas/engine.py), with its fonts and licence.
+datas += [(os.path.join(folder, name), os.path.relpath(folder, ROOT))
+          for folder, _folders, names in os.walk(os.path.join(ROOT, "formulas", "katex"))
+          for name in sorted(names)]
 
 # Static analysis misses these (native ext / lazily-imported Qt submodules).
 hiddenimports = [
@@ -67,6 +71,8 @@ hiddenimports = [
     # Edit > Speech (speech.py), imported at the first word read; the Qt
     # hook brings the system's voice engines (texttospeech plugins).
     "PySide6.QtTextToSpeech",
+    # Runs KaTeX (formulas/engine.py), imported at the first formula.
+    "PySide6.QtQml",
     # Full-text recovery (nostr/imports/fulltext.py): readability-lxml
     # rides on lxml's compiled extensions, which static analysis can
     # only partially see.
@@ -117,7 +123,6 @@ excludes = [
     "PySide6.QtWebEngineCore",
     "PySide6.QtWebEngineWidgets",
     "PySide6.QtWebEngineQuick",
-    "PySide6.QtQml",
     "PySide6.QtQuick",
     "PySide6.QtQuick3D",
     "PySide6.Qt3DCore",
@@ -142,7 +147,7 @@ a = Analysis(
     binaries=coincurve_binaries + dictation_binaries,
     datas=datas,
     hiddenimports=hiddenimports,
-    hookspath=[],
+    hookspath=[os.path.join(ROOT, "packaging", "hooks")],
     hooksconfig={},
     runtime_hooks=[],
     excludes=excludes,

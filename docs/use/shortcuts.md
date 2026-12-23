@@ -63,6 +63,7 @@ A dash (–) means the command is in the menu but has no key on that system.
 | Table… | **⌘F12** | **Ctrl+F12** |
 | Divider | **⇧⌘-** | **Ctrl+Shift+-** |
 | Code Block | **⌥⇧⌘C** | **Ctrl+Shift+C** |
+| Equation | **⌥⌘E** | **Alt+=** |
 | Footnote | **⇧⌘F** | **Ctrl+Shift+F** |
 | The slash menu | **/** at the start of a word | **/** at the start of a word |
 

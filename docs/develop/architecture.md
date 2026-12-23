@@ -12,6 +12,7 @@ Several rules live in exactly one module, so that two places can never disagree.
 |---|---|
 | Every command: its menu, title, shortcut, slash-menu entry, and its line in Help > Keyboard Shortcuts | `commands.py` (the commands themselves are declared in `main_window.py`) |
 | Every Markdown the app writes: files, drafts, published articles | `markdown_writer.py` |
+| What is Markdown's own in a text, and what is an equation (`$…$`) | `markdown_scan.py` |
 | Every file write: atomic, keeps permissions, Finder tags and line endings | `atomic_file.py` |
 | Every text a person sees, in their language | `i18n.py` and `locale/` ([translating.md](translating.md)) |
 | Whether Nostr is in use | `nostr/state.py` ([decision 2](../decisions/0002-nostr-is-opt-in.md)) |
@@ -24,6 +25,7 @@ Several rules live in exactly one module, so that two places can never disagree.
 | Area | Main modules |
 |---|---|
 | Writing | `editor.py`, `rich_text.py`, `paste.py`, `markdown_shortcuts.py`, `slash_menu.py`, `format_toolbar.py`, `selection_bar.py`, `find_replace.py`, `highlighter.py`, `front_matter.py` |
+| Equations | `formulas/`: KaTeX in Qt's JavaScript engine, its layout drawn with QPainter |
 | Pictures and photo groups | `photo_group*.py`, `photo_layout.py`, `photo_page.py`, `picture_crop.py`, `web/` |
 | Preview, export and print | `preview_pane.py`, `export_html.py`, `export_pdf.py`, `printing.py`, `rmarkdown.py`, `rmd_toolchain.py` |
 | Folders and files | `library_set.py`, `library_sidebar.py`, `library_window.py`, `file_list.py`, `folder_library.py`, `link_rewrite.py`, `quick_look.py` |
