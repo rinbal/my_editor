@@ -171,7 +171,7 @@ class NoDraftMedia:
 
     copies = SimpleNamespace(has=lambda _sha: False, away=lambda _shas: [],
                              name_of=lambda _sha: "", is_coming=lambda _sha: False,
-                             of=lambda _shas: {})
+                             of=lambda _shas: {}, clear=lambda: None)
     all_here = staticmethod(lambda _ed, _again, **_how: True)
     bring = staticmethod(lambda _ed, _shas, then, **_how: then())
     for_showing = staticmethod(lambda text: text)

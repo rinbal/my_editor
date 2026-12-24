@@ -36,6 +36,7 @@ from PySide6.QtCore import QObject, Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from test_commands import StandIn  # noqa: E402
+from media_fakes import NoDraftMedia  # noqa: E402
 
 PK = "ab" * 32
 
@@ -211,6 +212,7 @@ def test_the_drafts_panel_goes_when_no_account_is_in_use():
                           _show_pane_toggles=toggles.append,
                           _update_article_headers=lambda: None,
                           _redraw_badges=lambda: None,
+                          _draft_media=NoDraftMedia(),
                           _cancel_upload_waits=lambda: None)
     MainWindow._on_nostr_in_use_changed(win, True)
     assert hidden == [] and toggles == [True]
