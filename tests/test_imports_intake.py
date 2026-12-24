@@ -192,10 +192,29 @@ def test_a_whole_source_or_one_post(address, whole):
     assert is_whole_source(address) is whole
 
 
+@pytest.mark.parametrize("typed, whole", [
+    (" blog.example ", "https://blog.example"),
+    ("blog.example/2026/hello", "https://blog.example/2026/hello"),
+    ("blog.example/list.opml", "https://blog.example/list.opml"),
+    ("http://blog.example/a", "http://blog.example/a"),
+    ("github.com/owner/repo/tree/main/posts", "https://github.com/owner/repo/tree/main/posts"),
+    ("name@example.com", "name@example.com"),
+    ("npub1sg6plzptd64u62a878hep2kev88swjh3tw00gjsfl8f237lmu63q0uf63m",
+     "npub1sg6plzptd64u62a878hep2kev88swjh3tw00gjsfl8f237lmu63q0uf63m"),
+    ("bsky.app/profile/name.example/post/3abc", "bsky.app/profile/name.example/post/3abc"),
+    ("not an address", "not an address"),
+])
+def test_a_typed_address_is_made_whole(typed, whole):
+    from nostr.imports.intake import whole_address
+    assert whole_address(typed) == whole
+
+
 def test_the_same_page_whatever_the_scheme_slash_or_fragment():
     from nostr.imports.intake import same_page
     assert same_page("https://www.blog.example/a/", "http://blog.example/a#top")
     assert same_page("https://blog.example/a?x=1", "https://blog.example/a/?x=1")
     assert not same_page("https://blog.example/a", "https://blog.example/b")
     assert not same_page("https://blog.example/a?x=1", "https://blog.example/a?x=2")
+    assert not same_page("https://blog.example:8443/a", "https://blog.example/a")
+    assert not same_page("http://[::1", "https://blog.example/a")
     assert not same_page("", "")

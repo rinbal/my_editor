@@ -225,10 +225,37 @@ class TestCreating:
         settle()
         assert win.place == ("file", opened.id)
         assert [p.title for p in win.posts.model_.checked()] == ["Two"]
-        win.create_drafts()
+        win.account_came()
         settle()
         assert [kw["items"][0].title for kw in jobs.kwargs] == ["Two"]
         controller.account_changed(None)
+
+    def test_an_account_that_follows_the_website_already_makes_nothing_unasked(
+            self, tmp_path, jobs):
+        """At another address: its own list of the website is shown then,
+        and the open post of it was not the one chosen."""
+        mine = make_controller(tmp_path, jobs)
+        person = mine._profile
+        mine.account_changed(None)
+        controller = make_controller(tmp_path, jobs, account=False)
+        controller.begin_guest()
+        items = [make_item(title, guid=f"{JOURNAL}-{title}", published_at=NOW - 60)
+                 for title in ("Self-custody", "Small blogs")]
+        address = JOURNAL.replace("https://", "http://www.")
+        result = SimpleNamespace(url=address, feed=SimpleNamespace(
+            title="", link=None, items=items))
+        key = controller.follow(address, result=result)
+        win = ImportsTab(controller)
+        win.show_place("source", key)
+        win.posts.model_.set_checked(1, True)
+        win.create_drafts()
+        controller.account_changed(person)
+        settle()
+        win.account_came()
+        settle()
+        assert len(controller.sources()) == 2 and jobs.started == []
+        controller.account_changed(None)
+        settle()
 
     def test_a_tab_that_only_shows_creates_nothing(self, tmp_path, jobs):
         controller = make_controller(tmp_path, jobs)
@@ -354,6 +381,9 @@ class TestWhatExistsAlready:
         assert jobs.kwargs == []
         job = controller.activity()
         assert (job.status, job.error) == ("paused", "Couldn't check your existing drafts.")
+        # Said where the person looks, with the button that tries again.
+        assert win.banner.label.text() == "Couldn't check your existing drafts."
+        assert win.banner.action.text() == "Resume"
         win._show_job_card()
         assert "Couldn't check your existing drafts." in win.job_card.problem.text()
         win.job_card.hide()

@@ -38,10 +38,9 @@ def _windows_deleted():
 def window(tmp_path):
     controller = controller_for(tmp_path)
     controller.subscriptions.add_feed(FEED, "An archive")
-    for start in range(0, POSTS, 500):      # an answer keeps its newest 500
-        controller.inbox.ingest(source_key(FEED), [
-            make_item(f"Post {n}", guid=f"g{n}", published_at=NOW - 86400 - n)
-            for n in range(start, start + 500)])       # all Older Posts
+    controller.inbox.ingest(source_key(FEED), [
+        make_item(f"Post {n}", guid=f"g{n}", published_at=NOW - 86400 - n)
+        for n in range(POSTS)])             # all Older Posts
     controller._announce()
     win = ImportsTab(controller, load_settings=lambda: {},
                         save_settings=lambda value: None)
@@ -127,6 +126,7 @@ def test_progress_reads_no_stored_posts(tmp_path):
         for n in range(2000)])
     (light,) = controller.inbox.jobs(payloads=False)
     assert all(row.snapshot is None and row.signed_event is None for row in light.rows)
+    light.status, controller.runner._job = "running", light
     started = time.perf_counter()
     busy, failed = controller.posts_in_progress()
     controller.activity()

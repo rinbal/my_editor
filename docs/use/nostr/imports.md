@@ -24,6 +24,8 @@ Each draft keeps the post's title, summary, cover, hashtags and original date, a
 
 **Skip** (or **Delete**) sets posts aside. **Undo** brings them back, and so does **Restore** in the **Skipped** list, which the name above the posts opens.
 
+If MyEditor is closed before an import is done, **Import Posts…** leads back to it: a line above the posts says how many are still to come, and **Resume** goes on.
+
 Importing again never overwrites a draft: a post that already has a draft, an article, or was deleted, is left alone. An imported draft you never change is removed after 90 days; once you change and save it, it stays.
 
 ## Your websites
