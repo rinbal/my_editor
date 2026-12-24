@@ -58,8 +58,8 @@ The German translation should read like a well-made German app, in the everyday 
 | article | Artikel |
 | back up (an account) | (Konto) sichern; backup file: Sicherungsdatei |
 | bold / italic / underline / strikethrough | Fett / Kursiv / Unterstrichen / Durchgestrichen |
-| connect a signer app | Signer-App verbinden |
 | draft | Entwurf |
+| editorial team (a publication's); send to it | Redaktion; an eine Redaktion senden |
 | EINUNDZWANZIG | EINUNDZWANZIG |
 | feed | Feed |
 | fee (membership) | Mitgliedsbeitrag |
@@ -82,17 +82,18 @@ The German translation should read like a well-made German app, in the everyday 
 | media server | Medienserver |
 | member / membership | Mitglied / Mitgliedschaft |
 | mention | Erwähnung; to mention someone: jemanden erwähnen |
-| note (kind 1) | Notiz |
+| short post (kind 1); a "note" is a document of one's own | Kurzbeitrag; Notiz |
 | Nostr address | Nostr-Adresse |
 | Open in {app}; Open With | In {app} öffnen; Öffnen mit |
 | paper mode | Papiermodus |
 | profile | Profil |
-| publish | veröffentlichen |
+| private / public; public, changed | privat / öffentlich; öffentlich, geändert |
+| publish; Publish (the menu) | veröffentlichen; Veröffentlichen |
 | Quick Look | Übersicht |
 | quit | beenden |
 | quote | Zitat |
 | Recent Files | Zuletzt geöffnet |
-| relay / relay list | Relay (das Relay, die Relays) / Relay-Liste |
+| relay / relay list (only in Details and in the draft setting) | Relay (das Relay, die Relays) / Relay-Liste |
 | restore | wiederherstellen |
 | save / save as | speichern / speichern unter |
 | sats | Sats |
@@ -102,7 +103,7 @@ The German translation should read like a well-made German app, in the everyday 
 | Show in Finder / Explorer / File Manager | Im Finder / Explorer / Dateimanager zeigen |
 | sidebar | Seitenleiste |
 | sign out | abmelden |
-| signer app | Signer-App |
+| key app (never "signer": an app that holds the account's key) | Schlüssel-App |
 | statutes | Satzung |
 | subscribe / subscription | abonnieren / Abonnement |
 | syntax highlighting | Syntaxhervorhebung |

@@ -14311,6 +14311,7 @@ msgid "After this, everyone can read it. It can’t be taken back completely."
 msgstr ""
 
 #: nostr/ui/publish_sheet.py:551
+#: nostr/ui/standup_publish_sheet.py:147
 #, python-brace-format
 msgid "Under the name {name}"
 msgstr ""
@@ -15022,11 +15023,6 @@ msgstr ""
 #: nostr/ui/standup_publish_sheet.py:80
 #: nostr/ui/standup_publish_sheet.py:105
 msgid "Publish as an Article"
-msgstr ""
-
-#: nostr/ui/standup_publish_sheet.py:147
-#, python-brace-format
-msgid "Publishing as {name}"
 msgstr ""
 
 #: nostr/ui/standup_publish_words.py:18

@@ -1,11 +1,11 @@
 # Media Library
 
-The Media Library keeps your pictures, films, sound and other files on media servers you choose, and lets you put them into any note or article. It works like a Finder window.
+The Media Library keeps your pictures, films, sound and other files on media servers you choose, and lets you put them into any text. It works like a Finder window.
 
 ## Open it
 
-- **Nostr > Media Library…** (**⇧⌘M** / **Ctrl+Shift+M**) opens the library.
-- **Nostr > Insert from Media Library…** (**⇧⌘I** / **Ctrl+Shift+I**), or **Insert > From Media Library…**, opens it to pick a file for the document. So does **Choose…** at an article's cover.
+- **Publish > Media Library…** (**⇧⌘M** / **Ctrl+Shift+M**) opens the library.
+- **Insert > From Media Library…** (**⇧⌘I** / **Ctrl+Shift+I**) opens it to pick a file for the document. So does **Choose…** at an article's cover.
 
 ## Find your files
 
@@ -27,10 +27,10 @@ Drag a tile onto a document to put it there.
 
 Anything you add can be opened by anyone who has its link, as the line at the foot of the library says. That is how media servers work.
 
-Some other Nostr apps keep files privately, encrypted. Those carry a small lock in the corner ("Only you can see this"). Putting a private picture into a document asks first, then makes a separate public copy without camera and location details. **Stop Sharing** deletes that public copy again; the private original stays.
+The pictures of your drafts and the files some other apps keep privately are encrypted. Those carry a small lock in the corner ("Only you can see this"). Putting a private picture into a document asks first, then makes a separate public copy without camera and location details. **Stop Sharing** deletes that public copy again; the private original stays.
 
 ## Media servers
 
-**Media Servers…** in the action menu lists your servers in the order uploads use them: new files go to the first, and the others keep copies. **Make Primary**, **Remove** and **Add Server** change the list. Servers your Nostr account already lists are offered there. **Share with Other Apps…** publishes your list, so other Nostr apps find your files.
+**Media Servers…** in the action menu lists your servers in the order uploads use them: new files go to the first, and the others keep copies. **Make Primary**, **Remove** and **Add Server** change the list. Servers your account already lists are offered there. **Share with Other Apps…** publishes your list, so other apps find your files.
 
 Until you choose your own, MyEditor uses two independent servers, nostr.download and blossom.primal.net. EINUNDZWANZIG members also get the members' server, with 5 GB of their own; the line at the foot of the library then says how much is used.

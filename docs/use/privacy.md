@@ -1,6 +1,6 @@
 # Privacy and safety
 
-MyEditor is a local app. Your notes are files on your computer, there is no account to sign in to, and nothing about you or your writing is sent anywhere unless you publish it.
+MyEditor is a local app. Your notes are files on your computer, you need no account, and nothing about you or your writing is sent anywhere unless you publish it.
 
 ## Lock a note with a password
 
@@ -27,7 +27,7 @@ When MyEditor updates itself, every open tab comes back afterwards with its unsa
 
 ## What goes online
 
-Without a Nostr account, MyEditor connects to the internet only for these:
+Without an account, MyEditor connects to the internet only for these:
 
 - **Updates.** Once a day, when it starts or while it stays open, it asks GitHub whether a new version is out. An update is downloaded only when you choose to install it, and is checked against the fingerprint GitHub published for it.
 - **Downloads you ask for.** The speech model for dictation on this computer, pandoc for Word documents, R and pandoc for R Markdown, and [LaTeX](latex.md#latex-itself) with the packages your documents need. Each comes from its official source, and nothing is downloaded until you agree.
@@ -36,12 +36,13 @@ Without a Nostr account, MyEditor connects to the internet only for these:
 
 Spell checking uses your system's own checker. Links you click open in your browser.
 
-## With a Nostr account
+## With an account
 
-Nostr is optional, and nothing of it is active until you create or connect an account. Once you do, MyEditor talks to Nostr relays and media servers for the things you use: publishing, drafts, the Media Library and imports.
+Publishing is optional, and nothing of it is active until you set up an account or look at a blog to import. Once you have an account, MyEditor talks to the relays and media servers of the Nostr network for the things you use: publishing, drafts, the Media Library and imports.
 
-- Drafts are encrypted to your own key before they leave the computer. Only you can read them.
-- With a signer app, your private key never enters MyEditor. An account kept on this computer stores its key in a file only your user account can read.
-- What you upload to a media server can be opened by anyone who has its link. MyEditor says so wherever you upload.
+- Your text is private until you publish it.
+- Drafts, with the pictures, sound and films in them, are encrypted with your own key before they leave the computer. Only you can open them.
+- With a key app, your private key never enters MyEditor. An account kept on this computer stores its key in a file only your user account can read.
+- What you add to the Media Library, and the pictures of what you publish, can be opened by anyone who has their link. MyEditor says so wherever you upload.
 
-[Publishing to Nostr](nostr/README.md) explains each part.
+[Publish what you write](nostr/README.md) explains each part.

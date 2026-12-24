@@ -14326,6 +14326,7 @@ msgid "After this, everyone can read it. It can’t be taken back completely."
 msgstr "Danach können ihn alle lesen. Ganz zurückholen lässt er sich nicht."
 
 #: nostr/ui/publish_sheet.py:551
+#: nostr/ui/standup_publish_sheet.py:147
 #, python-brace-format
 msgid "Under the name {name}"
 msgstr "Unter dem Namen {name}"
@@ -15038,11 +15039,6 @@ msgstr "Ohne die Schlüssel-App veröffentlichen"
 #: nostr/ui/standup_publish_sheet.py:105
 msgid "Publish as an Article"
 msgstr "Als Artikel veröffentlichen"
-
-#: nostr/ui/standup_publish_sheet.py:147
-#, python-brace-format
-msgid "Publishing as {name}"
-msgstr "Veröffentlichen als {name}"
 
 #: nostr/ui/standup_publish_words.py:18
 msgid "First the pictures go up to your media server."

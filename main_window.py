@@ -2265,7 +2265,7 @@ class MainWindow(QMainWindow):
                                         keywords=(_("lock"), _("encrypt"), _("protect"))),
                                 triggered=self._choose_password)
         # Shift-Command-P on a Mac, the key Apple's guidelines give Page
-        # Setup (MyEditor 3.3's Publish as Note key moves off it there).
+        # Setup (where MyEditor 3.3 had publishing a note).
         self.act_page_setup = add(Command("file.page_setup", _("Page Setup…"), FILE,
                                           platform_keys("Ctrl+Shift+P", None)),
                                   triggered=self._on_page_setup)
@@ -2907,7 +2907,7 @@ class MainWindow(QMainWindow):
         # Publishing. Only the ones that need an account are marked. Those
         # that begin with one (_BEGIN_AN_ACCOUNT) are offered without it too
         # and ask for the name on the way. MyEditor 3.3's Ctrl+Shift family
-        # (P, A, M, I, D); on a Mac Publish as Note is Option-Command-P, as
+        # (P, A, M, I, D); on a Mac Publish as Short Post is Option-Command-P, as
         # Shift-Command-P is Page Setup there.
         self.act_nostr_publish_note = add(
             Command("nostr.publish_note", _("Publish as Short Post…"), NOSTR,

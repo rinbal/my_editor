@@ -144,7 +144,7 @@ class PublishSheet(QDialog):
         self.status.setFocusPolicy(Qt.FocusPolicy.ClickFocus)   # it takes the focus
         root.addWidget(self.status)
         self.signing_as = self._label(
-            _("Publishing as {name}").format(name=account_name) if account_name else "")
+            _("Under the name {name}").format(name=account_name) if account_name else "")
         self.signing_as.setVisible(bool(account_name))
         root.addWidget(self.signing_as)
         buttons = QDialogButtonBox()

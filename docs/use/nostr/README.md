@@ -1,31 +1,38 @@
-# Publishing to Nostr
+# Publish what you write
 
-MyEditor is a writing app first. If you also want to publish what you write, it can send your notes and articles to [Nostr](https://nostr.com), an open network where no company owns your account or your readers. This part is optional: until you choose it, MyEditor shows nothing of Nostr except the **Nostr** menu.
+Your text is private until you publish it. That is the one rule to know: whatever you write stays with you, on this computer or on all your devices, and becomes public only when you choose **Publish**.
+
+This part of MyEditor is optional. Until you choose it, you see nothing of it except the **Publish** menu.
 
 ## What you get
 
-- **Publish as a note or an article.** A short note for a quick thought, a long-form article with a title, a summary, a cover and hashtags. [Publish](publish.md)
-- **Submit to a publication.** Hand a text in to a publication on EINUNDZWANZIG STANDUP and talk it through with its editorial team. [Submit](publish.md#submit-to-a-publication)
-- **Private drafts on every device.** Drafts are encrypted so that only you can read them, and they follow you to every computer and phone where you use the same account. [Drafts](drafts.md)
-- **A media library.** Your pictures, films and sound on media servers you choose, ready to put into any article. [Media Library](media.md)
-- **Imports.** Bring your blog or a website you follow into drafts, from a feed, an export file or a single link. [Imports](imports.md)
-- **EINUNDZWANZIG membership.** Join the EINUNDZWANZIG Bitcoin association from inside the app, and get its relay, a Nostr address and media storage. [Membership](einundzwanzig.md)
+- **Publish an article or a short post.** One sheet, which says who can read the text afterwards. [Publish](publish.md)
+- **Private drafts on all your devices.** Only you can read them. [Drafts](drafts.md)
+- **Your blog, brought along.** Posts from a website, an export file or a single link become drafts you can publish again. [Import posts](imports.md)
+- **An editorial team that reads first.** Send a text to a publication and talk it through before it is public. [Editorial teams](publish.md#send-a-text-to-an-editorial-team)
+- **A media library.** Your pictures, films and sound, ready for every text. [Media Library](media.md)
+- **EINUNDZWANZIG membership.** Join the EINUNDZWANZIG Bitcoin association from inside the app. [Membership](einundzwanzig.md)
 
 ## Start
 
-Open the **Nostr** menu and choose one way in:
+Write something and choose **Publish > Publish as Article…**, or bring your blog with **Publish > Import Posts…**. The first time, MyEditor asks one question: which name you want to publish under. Then it goes on with what you wanted to do. [Your account](account.md) has the rest.
 
-- **Create Account…** if you are new to Nostr. It takes a minute, and helps you save a backup.
-- **Connect Signer App…** if you already use a signer app such as Amber, Primal, Amethyst or Bunker46. Your key stays in that app.
-- **Restore Account…** if you have a backup file or your private key.
+Afterwards your picture sits at the right end of the tab row. Beside it, every text says who can read it:
 
-[Your account](account.md) walks through each one. Once an account is in use, its picture sits at the right end of the tab row, and the Nostr features appear where they help: in the Insert menu, the slash menu and the Drafts panel. **Nostr > Sign Out** takes them away again.
+- A lock and **Private**: only you.
+- A globe and **Public**: everyone. **View** beside it opens the text as readers see it.
+- A globe and **Public, changed**: everyone reads the version before your changes, until you publish them.
 
-## Words you will meet
+Click it to see since when, under which name, and where the text is kept, and to copy the link.
 
-- **Relay**: a server that passes your posts on to readers. MyEditor picks good ones for you.
-- **Signer app**: an app that holds your private key and approves each post, so MyEditor never sees the key.
-- **Media server**: a server that keeps your pictures and other files for your posts.
+## What is behind it
+
+What you publish goes to [Nostr](https://nostr.com), an open network. No company owns your account or your readers, and the same account works in many other apps. You don't need to know more than that to use it. If you want to, these are the words you will meet:
+
+- **Relay**: a server that keeps your posts and passes them on to readers. MyEditor picks good ones for you.
+- **Key**: what your account is made of. Whoever has it can use the account, so keep a backup.
+- **Key app**: an app on your phone, such as Amber or Primal, that can hold the key and asks you each time it is needed. Other apps call it a signer.
+- **Media server**: a server that keeps the pictures and other files of your posts.
 - **Zap**: a small Bitcoin payment a reader sends to say thanks.
 
 How MyEditor talks to the network, for the curious and for developers, is in [How MyEditor speaks Nostr](../../develop/nostr.md).

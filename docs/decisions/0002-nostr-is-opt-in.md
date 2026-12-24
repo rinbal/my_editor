@@ -8,9 +8,11 @@ MyEditor began as a calm local text editor and grew a Nostr publishing client. M
 
 ## Decision
 
-The editor shows nothing of Nostr until the person chooses it. The Nostr menu is the one way in. Once an account is in use (connected through a signer app, or kept on this computer), the Nostr features appear where they help: the Insert menu's Nostr items, the slash menu, the Drafts and Published panels, Article Details and the account button at the end of the tab row. Signing out takes them away again.
+The editor shows nothing of Nostr until the person chooses it. The Publish menu is the one way in. Once an account is in use (its key in an app on the phone, or kept on this computer), the Nostr features appear where they help: the Insert menu's Nostr items, the slash menu, the Drafts and Published panels, Article Details, and the account button at the end of the tab row with the lock or globe beside it. Signing out takes them away again.
 
 Every surface asks one object whether Nostr is in use (`nostr/state.py`, `NostrState.active`), instead of checking accounts its own way.
+
+The interface says what a person wants to do, not what it is built on (2026-12-24, [issue 77](https://github.com/rinbal/my_editor/issues/77)): the menu is named **Publish**, texts are private or public, and the words Nostr, relay and key are where someone looks for them, under Details, in the account's own settings and in the guide. Publishing and importing can be chosen without an account: they ask for a name on the way and go on.
 
 ## Consequences
 

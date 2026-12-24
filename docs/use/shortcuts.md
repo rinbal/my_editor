@@ -103,13 +103,13 @@ A dash (–) means the command is in the menu but has no key on that system.
 
 [Reading PDFs](pdf.md#move-around) lists the reader's keys: **Space**, **j** and **k**, **n** and **p**, **g**, **F12** and the zoom keys.
 
-## Nostr
+## Publishing
 
-These work while a Nostr account is in use; without one, the commands are dimmed and Help > Keyboard Shortcuts leaves them out.
+These are for the **Publish** menu. Most work while an account is in use; without one they are dimmed, and Help > Keyboard Shortcuts leaves them out. Publishing and importing work right away and ask for your name on the way.
 
 | Action | Mac | Windows and Linux |
 |---|---|---|
-| Publish as Note… | **⌥⌘P** | **Ctrl+Shift+P** |
+| Publish as Short Post… | **⌥⌘P** | **Ctrl+Shift+P** |
 | Publish as Article… | **⇧⌘A** | **Ctrl+Shift+A** |
 | Media Library… | **⇧⌘M** | **Ctrl+Shift+M** |
 | Insert from Media Library… | **⇧⌘I** | **Ctrl+Shift+I** |
@@ -122,4 +122,4 @@ These work while a Nostr account is in use; without one, the commands are dimmed
 | Drafts | **⇧⌘D** | **Ctrl+Shift+D** |
 | Published | **⇧⌘B** | **Ctrl+Shift+B** |
 | Refresh the Drafts panel | **⌘R** | **F5** |
-| Imports… | **⇧⌘N** | **Ctrl+Shift+N** |
+| Import Posts… | **⇧⌘N** | **Ctrl+Shift+N** |
