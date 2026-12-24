@@ -899,7 +899,6 @@ class MainWindow(QMainWindow):
             parent=self,
         )
         self._asset_manager.asset_changed.connect(self._refresh_asset_in_documents)
-        self._asset_manager.asset_changed.connect(self._show_own_cover)
         self._asset_manager.asset_changed.connect(self._on_media_uploaded)
         self._asset_manager.asset_changed.connect(lambda _sha: self._redraw_badges())
         self._asset_manager.asset_upload_failed.connect(self._on_asset_upload_failed)
@@ -922,6 +921,7 @@ class MainWindow(QMainWindow):
         self._draft_store.record_removed.connect(self._draft_media.unlearn)
         self._draft_store.cleared.connect(self._draft_media.copies.clear)
         self._draft_media.copies.moved.connect(self._redraw_badges)
+        self._draft_media.copies.moved.connect(self._show_own_covers)
         self._web_images.ready.connect(self._draft_media.picture_ready)
         # Audio and video uploading from a document show how far they have
         # got on their cards (the upload's own indicator), redrawn while
@@ -10744,18 +10744,21 @@ class MainWindow(QMainWindow):
             self._asset_manager.request_upload(asset.sha256)
         return asset.key
 
-    def _own_cover(self, key: str) -> QPixmap:
+    def _own_cover(self, key: str) -> Tuple[QPixmap, str]:
+        """The picture of a cover not published yet, or what its place says
+        until it is here, as a picture in the text does (_media_badge)."""
         image = self._asset_manager.resolve_image(key)
-        return QPixmap.fromImage(image) if image is not None else QPixmap()
+        if image is not None:
+            return QPixmap.fromImage(image), ""
+        copies, sha = self._draft_media.copies, parse_asset_key(key)
+        return QPixmap(), _("Loading…") if copies.is_coming(sha) else _("Couldn’t Load")
 
-    def _show_own_cover(self, sha: str) -> None:
-        """A picture came from the media servers: the articles it is the
-        cover of show it."""
-        key, cover = asset_key(sha), self._article_details_panel.cover
-        if cover.text() == key:
-            cover.show_own()
+    def _show_own_covers(self) -> None:
+        """Pictures come from the media servers, or do not: articles whose
+        cover is not published yet show it as it is now."""
+        self._article_details_panel.cover.show_own()
         for ed in self._all_editors():
-            self._article_headers.cover_arrived(ed, key)
+            self._article_headers.show_own_cover(ed)
 
     def _cover_sent(self, ed, image: str) -> str:
         """How the cover ``image`` of ``ed``'s article goes out: a file of
@@ -12640,7 +12643,8 @@ class MainWindow(QMainWindow):
         # so the user can save the draft locally if they want. Silent
         # re-stashes go through Ctrl+S, which respects the binding via
         # ``_restash_with_binding``.
-        self._update_tab_title()
+        # An article shows its cover and title at once, as its text.
+        self._on_article_changed(ed)
         cursor = ed.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         ed.setTextCursor(cursor)

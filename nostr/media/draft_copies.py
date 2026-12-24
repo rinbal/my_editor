@@ -222,7 +222,8 @@ class DraftCopies(QObject):
         def came(data: Optional[bytes], code: str) -> None:
             if data is not None:
                 self._tries = 0
-                self.take(file, data)
+                if self.take(file, data):
+                    return
             elif code in _LATER and (self._again.isActive() or self._tries < _AGAIN_TIMES):
                 if not self._again.isActive():
                     self._again.start(_AGAIN_MS * 2 ** self._tries)
@@ -238,6 +239,8 @@ class DraftCopies(QObject):
         taken = self._assets.take(file.sha256, data)
         if taken:
             self._drop_sealed(file)
+            self._wanted.discard(file.sha256)
+            self.moved.emit()
         return taken
 
     def _drop_sealed(self, file: DraftFile) -> None:

@@ -92,12 +92,12 @@ class ArticleHeaders(QObject):
             header.set_derived_title(title)
             header.show_readiness(result)
 
-    def cover_arrived(self, ed, key: str) -> None:
-        """The picture of the private cover ``key`` came from the media
-        servers: ``ed``'s article shows it when it is its cover."""
+    def show_own_cover(self, ed) -> None:
+        """A private cover came from the media servers, or did not: the
+        head of ``ed``'s article shows its own as it is now."""
         header = self.header_of(ed)
         if header is not None:
-            header.cover_arrived(key)
+            header.show_own()
 
     def set_dark(self, is_dark: bool, editors) -> None:
         self._is_dark = is_dark

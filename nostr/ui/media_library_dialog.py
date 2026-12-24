@@ -1007,14 +1007,9 @@ class MediaLibraryDialog(QDialog):
         title = (_("Delete “{name}”?").format(name=files[0].name) if len(files) == 1
                  else ngettext("Delete {count} item?", "Delete {count} items?",
                                len(files)).format(count=len(files)))
-        if any(tile.submission for tile in files):
-            message = ngettext(
-                "It belongs to one of your drafts or submissions, which can no longer show "
-                "it. You can’t undo this action.",
-                "They belong to your drafts or submissions, which can no longer show them. "
-                "You can’t undo this action.", len(files))
-        elif any(tile.unsure for tile in files):
-            # Not told yet whether it is one: never the plain warning.
+        if any(tile.submission or tile.unsure for tile in files):
+            # An encrypted file, or not told yet whether it is one. A draft
+            # may not use its copy any more: which one does is not known here.
             message = ngettext(
                 "If it belongs to one of your drafts or submissions, that can no longer show "
                 "it. You can’t undo this action.",

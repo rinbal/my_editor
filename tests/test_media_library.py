@@ -1373,8 +1373,8 @@ def test_submission_files_are_apart_never_offered_and_deleting_one_warns(tmp_pat
     alert, shown = fake_alert(click="Cancel")
     monkeypatch.setattr(alerts, "Alert", alert)
     world.dialog._delete()
-    assert shown[0].message == ("It belongs to one of your drafts or submissions, which can no "
-                                "longer show it. You can’t undo this action.")
+    assert shown[0].message == ("If it belongs to one of your drafts or submissions, that can "
+                                "no longer show it. You can’t undo this action.")
     picker = build(tmp_path, monkeypatch, store, pick=True)
     assert picker.dialog._filter_combo.findData("submission") == -1
     assert [tile.key for tile in tiles(picker)] == [picture_sha]      # never insertable

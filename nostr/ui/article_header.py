@@ -393,7 +393,7 @@ class ArticleHeader(HeaderWidget):
         sha = library_picture_hash(self._media_store, cover) if self._loader else ""
         self._cover_hash = sha
         if parse_asset_key(cover) is not None:
-            self.cover_arrived(cover)
+            self.show_own()
         elif sha:
             self.banner.set_picture(QPixmap())
             self._loader.load(sha, cover)
@@ -401,12 +401,11 @@ class ArticleHeader(HeaderWidget):
             self.banner.set_picture(QPixmap(), _("Cover from the web"))
         self._show_hover_actions()
 
-    def cover_arrived(self, key: str) -> None:
-        """Show the private cover ``key`` (an asset key) if it is this
-        article's; its place, while it is on its way."""
-        if key == self._cover:
-            self.banner.set_picture(self._own_covers.picture(key)
-                                    if self._own_covers is not None else QPixmap())
+    def show_own(self) -> None:
+        """Show the picture of a private cover, or why it is not here."""
+        if parse_asset_key(self._cover or "") is not None:
+            self.banner.set_picture(*(self._own_covers.picture(self._cover)
+                                      if self._own_covers is not None else (QPixmap(),)))
 
     def _on_picture(self, sha: str, _path: str, picture: QPixmap) -> None:
         if sha.lower() == self._cover_hash and not picture.isNull():

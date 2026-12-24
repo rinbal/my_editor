@@ -116,10 +116,11 @@ def computer(tmp_path, monkeypatch):
 
 
 def save_draft(window, ed, *, kind=StashKind.ARTICLE):
-    """What the draft's encrypted text holds, once it is saved."""
+    """What the draft's encrypted text holds, once it is saved (at a time
+    of its own, so two saves compare)."""
     kept = []
     window._fire_draft_publish_job = lambda _ed, _profile, _choice, inner: kept.append(
-        serialize_inner_event(inner))
+        serialize_inner_event({**inner, "created_at": 1_790_000_000}))
     choice = StashChoice(kind=kind, identifier="two-weeks", title="Two Weeks", summary="")
     window._after_uploads(ed, lambda: window._save_draft(ed, ME, choice), draft=True)
     until(lambda: kept)
@@ -188,6 +189,8 @@ def test_a_drafts_files_go_from_one_computer_to_the_next_and_are_public_only_onc
     for sha in (sea.sha256, film.sha256):
         assert f"https://media.example/{sha}" in published[0]
     assert servers.files[f"https://media.example/{film.sha256}"] == VIDEO
+    assert there._cover_sent(opened, cover.key).startswith(
+        f"https://media.example/{cover.sha256}")
 
 
 def test_a_note_opens_with_its_picture_in_place_and_is_saved_again_as_it_was(computer):

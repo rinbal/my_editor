@@ -56,7 +56,7 @@ import os
 import tempfile
 import uuid
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence, QPainter, QPainterPath, QPixmap
@@ -103,10 +103,10 @@ THUMB = QSize(144, 81)             # the same 16:9 framing as the article card
 class OwnCovers:
     """The covers of articles not published yet: ``keep(data, mime, name)``
     makes a picture a file of this app and gives its asset key ("" when it
-    can't), ``picture(key)`` shows one (null while it is on its way from the
-    media servers)."""
+    can't), ``picture(key)`` gives one to show, and the words for its place
+    while it is on its way from the media servers, or did not come."""
     keep: Callable[[bytes, str, str], str]
-    picture: Callable[[str], QPixmap]
+    picture: Callable[[str], Tuple[QPixmap, str]]
 
 
 @dataclass(frozen=True)
@@ -706,12 +706,13 @@ class CoverImageField(QWidget):
             self.changed.emit(text)
 
     def show_own(self) -> None:
-        """Show the picture of a private cover, or that it is on its way."""
+        """Show the picture of a private cover, or why it is not here."""
         if not self._key:
             return
-        picture = self._own.picture(self._key) if self._own is not None else QPixmap()
+        picture, words = (self._own.picture(self._key) if self._own is not None
+                          else (QPixmap(), ""))
         if picture.isNull():
-            self._show_placeholder(_("Loading…"))
+            self._show_placeholder(words)
         else:
             self._thumb_hash = ""
             self._show_picture(picture)
