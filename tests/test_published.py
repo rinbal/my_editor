@@ -362,6 +362,17 @@ def test_the_same_account_again_changes_nothing():
     assert len(relays.subs) == asked and len(model.items()) == 1
 
 
+def test_nobody_again_says_nothing():
+    """It said "changed" each time: the lock at the tabs then asked for the
+    account once more, without end."""
+    model, _relays, _seen = setup()
+    model.set_account(None)
+    said = []
+    model.changed.connect(lambda: said.append(True))
+    model.set_account(None)
+    assert said == []
+
+
 # -- deleting -----------------------------------------------------------------------------
 
 def test_deleting_hides_the_item_once_a_relay_took_the_request():

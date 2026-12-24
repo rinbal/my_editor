@@ -364,9 +364,11 @@ class PublishedList(QObject):
     # -- the account --------------------------------------------------------
 
     def set_account(self, profile) -> None:
-        """Show ``profile``'s items (None: nobody's). The same account
-        again changes nothing; another one starts over, and whatever is
+        """Show ``profile``'s items (None: nobody's). The same account, or
+        nobody, again changes nothing; another one starts over, and whatever is
         still on its way for the previous one is dropped."""
+        if profile is None and self._profile is None:
+            return
         same = (profile is not None and self._profile is not None
                 and profile.user_pubkey.lower() == self._profile.user_pubkey.lower())
         self._profile = profile
