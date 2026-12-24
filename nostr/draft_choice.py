@@ -49,8 +49,12 @@ class StashChoice:
 def reads_as_article(markdown: str, plain: str) -> bool:
     """Whether a text is an article: ``markdown`` is the text as an article
     has it, ``plain`` as a short post has it. A picture is in both."""
-    if len(plain) >= LONG_POST_CHARS:
-        return True
+    return len(plain) >= LONG_POST_CHARS or loses_formatting(markdown, plain)
+
+
+def loses_formatting(markdown: str, plain: str) -> bool:
+    """Whether the text says or shows less as a short post: a heading, bold
+    words, a list, a link's address."""
     words = _ESCAPED.sub(r"\1", _IMAGE.sub(r" \1 ", markdown)).split()
     return words != plain.split()
 

@@ -649,6 +649,16 @@ def _draw_at(painter: QPainter, ink: QColor) -> None:
     painter.drawText(QRectF(0, -0.5, SIZE, SIZE), Qt.AlignmentFlag.AlignCenter, "@")
 
 
+def _draw_globe(painter: QPainter, ink: QColor) -> None:
+    """A globe: everyone can read it."""
+    painter.setPen(_pen(ink, 1.4))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QRectF(2, 2, 14, 14))
+    painter.drawEllipse(QRectF(5.8, 2, 6.4, 14))
+    painter.drawLine(QPointF(2.7, 6.6), QPointF(15.3, 6.6))
+    painter.drawLine(QPointF(2.7, 11.4), QPointF(15.3, 11.4))
+
+
 def _draw_ellipsis(painter: QPainter, ink: QColor) -> None:
     """Three dots: more."""
     painter.setPen(Qt.PenStyle.NoPen)
@@ -732,7 +742,7 @@ _GLYPHS = {"layout_folders": _draw_layout_folders, "layout_files": _draw_layout_
            "spreadsheet": _draw_spreadsheet, "presentation": _draw_presentation,
            "archive": _draw_archive, "book": _draw_book, "relay": _draw_relay,
            "photo": _draw_photo, "at": _draw_at, "ellipsis": _draw_ellipsis,
-           "info": _draw_info}
+           "info": _draw_info, "globe": _draw_globe}
 
 
 def paint(name: str, painter: QPainter, rect: QRectF, color: QColor) -> None:

@@ -339,7 +339,9 @@ from nostr.ui.published_view import PublishedView, add_to_panel as add_published
 from nostr.membership_controller import MembershipController
 from nostr.key_vault import KeyVault
 from nostr.account_controller import AccountController
-from nostr.draft_choice import StashChoice, StashKind, free_link_name, reads_as_article
+from nostr.draft_choice import (
+    StashChoice, StashKind, free_link_name, loses_formatting, reads_as_article,
+)
 from nostr.ui.media_library_dialog import MediaLibraryDialog, format_size
 from nostr.ui.media_saver import MediaSaver, save_failure, saves_failure
 from nostr.ui.media_servers_dialog import MediaServersDialog
@@ -355,6 +357,7 @@ from nostr.ui.submissions_view import PANEL_VIEW as SUBMISSIONS_VIEW
 from nostr.ui.submissions_view import SubmissionsView, add_to_panel as add_submissions_view
 from nostr.ui.publish_copy_dialog import resolve_pick
 from nostr.ui.publish_note_dialog import PublishNoteDialog
+from nostr.ui.publish_window import AS_ARTICLE, AS_SHORT_POST, PublishWindow
 from nostr.ui.secret_key_check import slug_problem
 from nostr.ui.save_destination_dialog import SaveDestination, SaveDestinationDialog
 from nostr.ui.thumbnail_loader import ThumbnailLoader
@@ -10385,21 +10388,40 @@ class MainWindow(QMainWindow):
 
     def _on_nostr_publish_note(self):
         self._begin_publishing(lambda ed: self._after_uploads(
-            ed, lambda: self._open_publish_note(ed)))
+            ed, lambda: self._open_publish_window(ed, AS_SHORT_POST)))
 
-    def _open_publish_note(self, ed) -> None:
-        active = self._profile_store.default()
-        if active is None:
+    def _on_nostr_publish_article(self):
+        self._begin_publishing(lambda ed: self._multilingual.prepare_source(
+            ed, lambda ready: self._after_uploads(
+                ed, lambda: self._open_publish_window(ed, AS_ARTICLE)) if ready else None))
+
+    def _on_nostr_publish_text(self) -> None:
+        """Publish what is in front, as what it reads as; the sheet says
+        so at its head and lets it be changed there."""
+        self._begin_publishing(lambda ed: self._on_nostr_publish_article()
+                               if self._is_article(ed) else self._on_nostr_publish_note())
+
+    def _open_publish_window(self, ed, kind: str) -> None:
+        """The publish sheet on ``ed``'s text, with ``kind`` shown first."""
+        if self._profile_store.default() is None:
             return
-        content, media = self._publish_payload(ed, "note") if ed is not None else ("", [])
-        content = content.strip()
-        if not content:
+        if not self._publish_payload(ed, "note")[0].strip():
             self._say_nothing_to_publish()
             return
+        window = PublishWindow(
+            lambda kind: (self._article_page if kind == AS_ARTICLE else self._note_page)(ed),
+            kind, is_dark=self.is_dark_theme, parent=self)
+        window.finished.connect(
+            lambda _result: self._article_sheet_closed(window.pages.get(AS_ARTICLE), ed))
+        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._publish_sheet = window
+        window.open()
 
+    def _note_page(self, ed) -> PublishNoteDialog:
+        content, media = self._publish_payload(ed, "note")
         dialog = PublishNoteDialog(
-            content=content,
-            active_profile=active,
+            content=content.strip(),
+            active_profile=self._profile_store.default(),
             store=self._profile_store,
             relay_pool=self._relay_pool,
             relay_directory=self._relay_directory,
@@ -10410,15 +10432,14 @@ class MainWindow(QMainWindow):
             avatars=self._avatars,
             address_check=self._address_check,
             media=media,
+            loses_formatting=loses_formatting(self._publish_text(ed, "markdown"), content),
             parent=self,
             is_dark=self.is_dark_theme,
         )
-        dialog.published.connect(self._on_nostr_note_published)
         # Composed for sharing, as a share sheet is: the document is not
         # changed by what is changed in it.
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self._publish_sheet = dialog
-        dialog.open()
+        dialog.published.connect(self._on_nostr_note_published)
+        return dialog
 
     def _toggle_ticks(self) -> None:
         ed = self.current_editor()
@@ -11435,15 +11456,8 @@ class MainWindow(QMainWindow):
     def _on_nostr_note_published(self, _event_id_hex: str, results):
         self._say_published(results, article=False)
 
-    def _on_nostr_publish_article(self):
-        self._begin_publishing(lambda ed: self._multilingual.prepare_source(
-            ed, lambda ready: self._after_uploads(
-                ed, lambda: self._open_publish_article(ed)) if ready else None))
-
-    def _open_publish_article(self, ed) -> None:
+    def _article_page(self, ed) -> PublishArticleDialog:
         active = self._profile_store.default()
-        if active is None:
-            return
         # Pre-fill metadata. Precedence:
         #   1. Draft binding (so a published article inherits the exact
         #      ``d`` and title from its draft, preserving the addressable
@@ -11453,9 +11467,6 @@ class MainWindow(QMainWindow):
         #      a title (article_details.default_title).
         body, media, details, title, default_slug, file_name = self._publish_start(
             ed, active.user_pubkey)
-        if not body:
-            self._say_nothing_to_publish()
-            return
         first_published = details.published_at
 
         dialog = PublishArticleDialog(
@@ -11495,10 +11506,7 @@ class MainWindow(QMainWindow):
         dialog.version_published.connect(lambda event, target=ed: self._language_version_published(target, event))
         dialog.open_original.connect(lambda target=ed: self._open_language_original(target))
         dialog.published.connect(self._on_nostr_article_published)
-        dialog.finished.connect(lambda _result, d=dialog, e=ed: self._article_sheet_closed(d, e))
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self._publish_sheet = dialog
-        dialog.open()
+        return dialog
 
     def _language_version_published(self, target, event):
         if target is None or not shiboken6.isValid(target):
@@ -11865,9 +11873,10 @@ class MainWindow(QMainWindow):
         return slugify(name)
 
     def _article_sheet_closed(self, dialog, ed) -> None:
-        """Publish as Article closed, published or not: what was changed
-        there is the article's, as in Article Details."""
-        if ed is not None and shiboken6.isValid(ed) and dialog.details_changed():
+        """The publish sheet closed, published or not: what was changed on
+        its article page (``dialog``, None when it was never shown) is the
+        article's, as in Article Details."""
+        if dialog is not None and ed is not None and shiboken6.isValid(ed) and dialog.details_changed():
             self._set_article_details(ed, dialog.details())
 
     def _on_nostr_article_published(self, _naddr: str, results):
@@ -12898,19 +12907,25 @@ class MainWindow(QMainWindow):
         inform(self, title=_("There is nothing to save yet"),
                message=_("Write something first."), nostr=True)
 
+    def _is_article(self, ed) -> bool:
+        """Whether the text is an article: one already (its draft, the
+        published article it edits, one with details or in another
+        language), or one as soon as a short post would lose something of
+        it (draft_choice), also a draft that began as a short post."""
+        binding = getattr(ed, "_draft_binding", None)
+        return bool((binding is not None and binding.inner_kind == INNER_KIND_LONG_FORM)
+                    or self._article_details_of(ed) != ArticleDetails()
+                    or getattr(ed, "_language_link", None) is not None
+                    or reads_as_article(self._publish_text(ed, "markdown"),
+                                        self._publish_text(ed, "note")))
+
     def _draft_choice(self, ed, profile: Profile) -> StashChoice:
-        """What the text is saved as. An article (its draft, the published
-        article it edits, one with details or in another language) stays
-        one; any other text is one as soon as a short post would lose
-        something of it (draft_choice), also a draft that began as a short
-        post. A new article's address is made of its title, a free one."""
+        """What the text is saved as (_is_article), and where. A new
+        article's address is made of its title, a free one."""
         prior: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
         was_article = prior is not None and prior.inner_kind == INNER_KIND_LONG_FORM
         details = self._article_details_of(ed)
-        if not (was_article or details != ArticleDetails()
-                or getattr(ed, "_language_link", None) is not None
-                or reads_as_article(self._publish_text(ed, "markdown"),
-                                    self._publish_text(ed, "note"))):
+        if not self._is_article(ed):
             return StashChoice(StashKind.NOTE,
                                prior.identifier if prior is not None else new_note_identifier())
         identifier = prior.identifier if was_article else details.identifier

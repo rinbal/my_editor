@@ -162,18 +162,6 @@ def test_both_are_sheets_on_their_window(tmp_path, make):
     sheet.close()
 
 
-def test_the_window_opens_them_as_sheets_and_takes_back_what_changed():
-    import inspect
-    from main_window import MainWindow
-    for handler in (MainWindow._open_publish_article, MainWindow._open_publish_note):
-        source = inspect.getsource(handler)
-        assert "dialog.open()" in source and ".exec()" not in source
-    article_source = inspect.getsource(MainWindow._open_publish_article)
-    assert "dialog.finished.connect" in article_source
-    # A note is composed for sharing: nothing goes back to the document.
-    assert "finished" not in inspect.getsource(MainWindow._open_publish_note)
-
-
 def test_what_changed_goes_back_when_the_sheet_closes_published_or_not(tmp_path):
     from main_window import MainWindow
     from editor import HtmlEditor
@@ -445,7 +433,7 @@ def test_every_control_is_named_and_tab_goes_top_to_bottom(tmp_path):
     assert chain[:14] == [
         "Title", "Summary", "Remove bitcoin", "Hashtags", "Choose Cover Image",
         "Remove Carol", "Add Co-Author…", "Hide Details", "Web address",
-        "Cover image address", "2 suggestions", "Publishing as DrShift"] + [
+        "Cover image address", "2 suggestions", "Under the name DrShift"] + [
             b.text() for b in left_to_right]
     sheet.close()
 
@@ -596,14 +584,6 @@ def test_a_sheet_follows_the_appearance_while_it_is_open(tmp_path, make):
     else:
         assert sheet._text_edit._look._is_dark
     sheet.close()
-
-
-def test_the_window_gives_an_open_sheet_its_new_appearance():
-    import inspect
-    from main_window import MainWindow
-    assert "_publish_sheet" in inspect.getsource(MainWindow._set_theme)
-    for handler in (MainWindow._open_publish_article, MainWindow._open_publish_note):
-        assert "self._publish_sheet = dialog" in inspect.getsource(handler)
 
 
 @pytest.mark.parametrize("make", [article, note])

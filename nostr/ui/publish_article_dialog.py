@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Publish as Article: a sheet on the document's window that publishes it
-as a long-form article (NIP-23, kind 30023).
+"""Publish as an article (NIP-23, kind 30023): the page of the publish
+sheet (publish_window.py) for one.
+
+    Publish                                  [ Article | Short Post ]
 
     ┌──────────────┐  Title:        [Fafuui S s                  ]
     │   [ cover ]  │  Summary:      [One sentence                ]
@@ -10,7 +12,8 @@ as a long-form article (NIP-23, kind 30023).
     │ DrShift ·    │  People:       (DrShift mentioned) Add Co-Author…
     │ 1 min read   │                ▸ Show Details
     └──────────────┘
-    Publishing as (D) DrShift ▾                      [Cancel] [Publish]
+    (globe) After this, everyone can read it. …
+    under the name (D) DrShift ▾                     [Cancel] [Publish]
 
 What is published is the document's text, as it is written: there is no
 second copy of it to edit here. The card at the leading edge shows the
@@ -101,8 +104,8 @@ from .mention_picker import MentionPicker
 from .readiness_view import ReadinessView, check_article
 from . import appearance
 from .publish_sheet import (
-    AccountRow, BottomRow, PeopleRow, StatusLine, cut_after_a_word, fit_margins, fit_to_window,
-    make_sheet, people_tagged, scroll_area, sheet_stylesheet,
+    AccountRow, BottomRow, KindHead, PeopleRow, PublicLine, StatusLine, cut_after_a_word,
+    fit_margins, fit_to_window, make_sheet, people_tagged, scroll_area, sheet_stylesheet,
 )
 from .secret_key_check import publishable, slug_problem
 from .tag_field import TagField
@@ -438,9 +441,11 @@ class PublishArticleDialog(QDialog):
         page = QVBoxLayout(content)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(10)
-        heading = QLabel(_("Publish as Article"))
-        heading.setObjectName("title")
-        page.addWidget(heading)
+        # A new version of an article, or one in several languages, is an
+        # article: nothing to choose.
+        self.head = KindHead("article", is_dark=self._is_dark, switch=not (
+            self._language_context or self._details.publication))
+        page.addWidget(self.head)
         self._columns = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         page.addLayout(self._columns, 1)
         self._columns.setContentsMargins(0, 0, 4, 0)
@@ -485,6 +490,8 @@ class PublishArticleDialog(QDialog):
         root.addWidget(self._pair_problem)
         self._status = StatusLine(self._is_dark)
         root.addWidget(self._status)
+        self._public = PublicLine(self._is_dark)
+        root.addWidget(self._public)
 
         buttons = QDialogButtonBox()
         self._cancel_btn = buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
@@ -701,6 +708,8 @@ class PublishArticleDialog(QDialog):
         self._hashtags.set_dark(is_dark)
         self._cover.set_dark(is_dark)
         self._account.set_dark(is_dark)
+        self.head.set_dark(is_dark)
+        self._public.set_dark(is_dark)
         self._status.set_dark(is_dark)
         self._readiness.set_dark(is_dark)
         if self._coauthor_picker is not None:
@@ -1106,6 +1115,7 @@ class PublishArticleDialog(QDialog):
         self._cover.setBusy(busy)
         self._people.setEnabled(not busy)
         self._account.setEnabled(not busy)
+        self.head.setEnabled(not busy)
         self._refresh_publish_enabled()
         if busy:
             self._publish_btn.setEnabled(False)

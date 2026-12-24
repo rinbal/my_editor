@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Publish as Article and Publish as Note share.
+"""What publishing an article and publishing a short post share.
 
-Both are sheets on the document's window (window-modal; on macOS they
+Both are pages of one sheet (publish_window.py) on the document's window (window-modal; on macOS they
 slide down from its title bar), never taller than that window, in the
 theme's colours, light and dark. Both show who the event will tag, and
 who publishes it, the same way:
@@ -16,15 +16,21 @@ who publishes it, the same way:
     Co-Author…. A click on a person shows their name and Nostr address.
 
 ``AccountRow``
-    "Publishing as" with the account's avatar and name, and a menu to
-    publish as another account.
+    "under the name" with the account's avatar and name, and a menu to
+    publish under another one.
+
+``KindHead``
+    "Publish" and the switch between Article and Short Post.
+
+``PublicLine``
+    The globe, and who can read the text after this.
 
 ``StatusLine``
     Progress in muted words, a failure in the theme's red, above the
     buttons; hidden while there is nothing to say.
 
 ``BottomRow``
-    "Publishing as" at the leading edge, Cancel and Publish at the
+    The name at the leading edge, Cancel and Publish at the
     trailing edge; in a window too narrow for both, the buttons go under
     the account.
 """
@@ -36,7 +42,7 @@ import shiboken6
 from typing import Iterable, List, Optional, Tuple
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal, Slot
-from PySide6.QtGui import QFontMetrics, QIcon
+from PySide6.QtGui import QColor, QFontMetrics, QIcon
 from PySide6.QtWidgets import (
     QApplication, QBoxLayout, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QMenu, QPlainTextEdit, QPushButton, QScrollArea, QStyle, QToolButton, QToolTip, QWidget,
@@ -46,6 +52,7 @@ import announce
 from . import appearance
 from i18n import _
 from popup_placement import fitting_size
+from segmented_control import SegmentedControl
 
 from ..article_details import AUTHOR_MARKER
 from ..failures import markup, spoken
@@ -58,6 +65,7 @@ from ..publisher import extract_inline_mentions
 from .assistant import stylesheet as assistant_stylesheet
 from .avatar import make_avatar_pixmap_from_image, pixmap_for_profile
 from .flow_layout import FlowLayout
+from .post_list import symbol_pixmap
 
 # How a person is tagged.
 MENTIONED = "mentioned"
@@ -65,9 +73,11 @@ QUOTED = "quoted"
 COAUTHOR = "co-author"
 
 _PERSON_AVATAR = 18
-# The account's picture in "Publishing as", and where its arrow ends from
+# The account's picture beside the name, and where its arrow ends from
 # the button's trailing edge.
 _ACCOUNT_AVATAR = 20
+# The globe before "everyone can read it".
+_GLOBE = 16
 _ACCOUNT_ARROW_END = 10
 # Room kept between a sheet and the edges of the window it hangs from.
 _WINDOW_MARGIN = 24
@@ -85,8 +95,9 @@ def fit_to_window(dialog: QDialog, wanted: QSize) -> None:
     """Open ``dialog`` at ``wanted``, made small enough for the window it
     is attached to and for the screen: never taller than its window (its
     content scrolls instead)."""
-    size = fitting_size(dialog, wanted)
-    parent = dialog.parentWidget()
+    outer = dialog.window()             # itself, or the window it is a page of
+    size = fitting_size(outer, wanted)
+    parent = outer.parentWidget()
     window = parent.window() if parent is not None else None
     if window is not None and window.isVisible():
         size = QSize(min(size.width(), window.width() - _WINDOW_MARGIN),
@@ -94,7 +105,9 @@ def fit_to_window(dialog: QDialog, wanted: QSize) -> None:
     least = dialog.minimumSize()
     dialog.setMinimumSize(QSize(min(least.width(), size.width()),
                                 min(least.height(), size.height())))
-    dialog.resize(size)
+    if outer is not dialog and outer.layout() is not None:
+        outer.layout().activate()
+    outer.resize(size)
 
 
 def fit_minimum(dialog: QDialog, least: QSize) -> None:
@@ -368,6 +381,75 @@ class _Person(QFrame):
         super().mousePressEvent(event)
 
 
+class KindHead(QWidget):
+    """What the sheet is for, and what the text goes out as. ``chosen``
+    with the kind picked (publish_window.AS_ARTICLE or AS_SHORT_POST).
+    ``switch`` False: no choice, as for a new version of an article."""
+
+    chosen = Signal(str)
+
+    def __init__(self, kind: str, *, is_dark: bool, switch: bool = True,
+                 parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._kind = kind
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(12)
+        title = QLabel(_("Publish"))
+        title.setObjectName("title")
+        row.addWidget(title)
+        row.addStretch(1)
+        self.control = SegmentedControl(dark=is_dark)
+        self.control.setAccessibleName(_("What it is published as"))
+        self.control.set_segments((
+            ("article", _("Article"), _("With a title, pictures and formatting")),
+            ("note", _("Short Post"), _("A few lines of plain text"))))
+        self.control.chosen.connect(self._on_chosen)
+        self.control.setVisible(switch)
+        row.addWidget(self.control)
+        self.show_kind(kind)
+
+    def show_kind(self, kind: str) -> None:
+        self._kind = kind
+        self.control.set_current(kind)
+
+    def _on_chosen(self, kind: str) -> None:
+        if kind != self._kind:
+            self.control.set_current(self._kind)    # its page is another one
+            self.chosen.emit(kind)
+
+    def take_focus(self) -> None:
+        """The switch goes on where it was used, on the page it opened."""
+        for segment in self.control.segments:
+            if segment.key == self._kind:
+                segment.setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def set_dark(self, is_dark: bool) -> None:
+        self.control.set_dark(is_dark)
+
+
+class PublicLine(QWidget):
+    """Who can read the text once it is published, said before it is."""
+
+    def __init__(self, is_dark: bool, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(7)
+        self._symbol = QLabel()
+        self._symbol.setFixedSize(_GLOBE, _GLOBE)
+        row.addWidget(self._symbol, 0, Qt.AlignmentFlag.AlignTop)
+        self.words = QLabel(_("After this, everyone can read it. It can’t be taken back "
+                              "completely."))
+        self.words.setWordWrap(True)
+        row.addWidget(self.words, 1)
+        self.set_dark(is_dark)
+
+    def set_dark(self, is_dark: bool) -> None:
+        self._symbol.setPixmap(symbol_pixmap("globe", _GLOBE,
+                                             QColor(appearance.roles(is_dark).icon)))
+
+
 class PeopleRow(QWidget):
     """Everyone tagged (see the module docstring). ``remove_requested`` with
     a co-author's pubkey when their × is chosen."""
@@ -445,7 +527,7 @@ class PeopleRow(QWidget):
 
 
 class AccountRow(QWidget):
-    """"Publishing as" (or ``label``, with ``accessible`` naming the
+    """"under the name" (or ``label``, with ``accessible`` naming the
     button, ``{name}`` the account's) and the account, with a menu of the
     others. ``switched(profile)`` when another is chosen; it becomes the
     account in use, as at the window's own account menu."""
@@ -456,7 +538,7 @@ class AccountRow(QWidget):
                  is_dark: bool, label: str = "", accessible: str = "",
                  parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self._accessible = accessible or _("Publishing as {name}")
+        self._accessible = accessible or _("Under the name {name}")
         self._profile = profile
         self._store = store
         self._avatars = avatars
@@ -464,7 +546,7 @@ class AccountRow(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
-        row.addWidget(QLabel(label or _("Publishing as")))
+        row.addWidget(QLabel(label or _("Under the name")))
         self.button = QToolButton()
         self.button.setObjectName("profile_switch")
         self.button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
