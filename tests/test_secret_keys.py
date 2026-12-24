@@ -461,33 +461,6 @@ def test_a_key_in_the_slug_is_refused_never_rewritten(tmp_path, answers):
     assert ["d", f"backup-{NSEC}"] in without_secret_keys(unsigned)["tags"]   # never changed
 
 
-@pytest.mark.parametrize("language", ["en", "pseudo"])
-@pytest.mark.parametrize("typed", [False, True])
-def test_the_slug_message_has_the_room_it_needs(language, typed):
-    """Opened with the message, or with it appearing while the slug is
-    typed, in English and in the longer test language: every line shows,
-    and the slug field keeps its height."""
-    import i18n
-    from PySide6.QtTest import QTest
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
-    i18n.install(language)
-    try:
-        dialog = StashKindDialog(default=StashKind.ARTICLE, is_dark=False,
-                                 suggested_slug="" if typed else f"backup-{NSEC}")
-        dialog.show()
-        QApplication.processEvents()
-        if typed:
-            QTest.keyClicks(dialog._slug_edit, f"backup-{NSEC}")
-            QApplication.processEvents()
-        label, field = dialog._slug_problem, dialog._slug_edit
-        assert not label.isHidden()
-        assert label.height() >= label.heightForWidth(label.width())
-        assert field.height() >= field.minimumSizeHint().height()
-        dialog.close()
-    finally:
-        i18n.install(i18n.ENGLISH)
-
-
 def test_a_key_in_the_slug_never_leaves_the_computer(tmp_path, monkeypatch):
     """Said under the slug, with its section opened, before anything is
     sent: not even the question whether the article went out before."""
@@ -520,22 +493,3 @@ def test_a_key_in_the_slug_never_leaves_the_computer(tmp_path, monkeypatch):
     dialog.show()                              # opened with it: said once shown
     assert heard == [dialog._slug_problem.text()]
     dialog.close()
-
-
-def test_save_as_draft_refuses_a_key_in_the_slug(monkeypatch):
-    import announce
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
-    heard = []
-    monkeypatch.setattr(announce, "announce", lambda source, text: heard.append(text))
-    dialog = StashKindDialog(default=StashKind.ARTICLE, suggested_slug=f"backup-{NSEC}")
-    assert not dialog._save_btn.isEnabled()
-    assert not dialog._slug_problem.isHidden()
-    assert "web address" in dialog._slug_problem.text()
-    assert dialog._slug_edit.accessibleDescription() == dialog._slug_problem.text()
-    assert heard == []                         # not shown yet: no one to hear it
-    dialog.show()                              # opened with it: said once, now
-    assert heard == [dialog._slug_problem.text()]
-    dialog.close()
-    dialog._slug_edit.setText("backup")
-    dialog._on_slug_edited("backup")
-    assert dialog._save_btn.isEnabled() and dialog._slug_problem.isHidden()

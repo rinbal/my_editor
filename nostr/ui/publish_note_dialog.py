@@ -41,6 +41,7 @@ from .. import refs
 from ..avatar_store import AvatarStore
 from ..bech32 import encode_nprofile, encode_npub
 from ..bunker import BunkerSessionPool, signer_failure_words
+from ..draft_choice import LONG_POST_CHARS
 from ..known_people import KnownPeople
 from ..nip05_check import Nip05Check
 from ..outbox import RelayDirectory, relays_from
@@ -60,9 +61,6 @@ from .secret_key_check import publishable
 
 # What did not happen, the title of a total failure (lessons 36).
 NOTE_NOT_PUBLISHED = N_("Your short post wasn’t published")
-
-# Length above which we softly suggest using long-form (kind 30023) instead.
-_LONGFORM_HINT_CHARS = 1_000
 
 
 class NoteText(QTextEdit):
@@ -355,7 +353,7 @@ class PublishNoteDialog(QDialog):
         # As long as it reads: a mention counts as its name.
         n = len(self._text_edit.toPlainText().strip())
         msg = ngettext("{n} character", "{n} characters", n).format(n=n)
-        if n >= _LONGFORM_HINT_CHARS:
+        if n >= LONG_POST_CHARS:
             msg = _("{count} · long note, consider Publish as Article instead").format(
                 count=msg)
         self._char_count.setText(msg)

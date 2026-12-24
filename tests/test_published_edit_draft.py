@@ -29,7 +29,6 @@ from nostr import crypto, events
 from nostr.drafts import DraftWrapMeta
 from nostr.profiles import Profile
 from nostr.published import PublishedItem
-from nostr.ui.stash_kind_dialog import StashChoice, StashKind
 
 asked, answers = [], []
 
@@ -108,28 +107,16 @@ r["cancelled"] = edit()["tabs"]
 answers.append("published")
 r["published"] = edit()
 
-# Saving that published-version tab as a draft with the dialog's defaults
-# targets the draft's identifier: asked before it is replaced.
+# Saving that published-version tab in the account targets the draft's
+# identifier: asked before it is replaced.
 fired = []
 w._fire_draft_publish_job = lambda ed, profile, choice, inner: fired.append(choice.identifier)
-
-
-class Picker:
-    def __init__(self, **_kw):
-        self.choice = StashChoice(kind=StashKind.ARTICLE, identifier="my-post",
-                                  title="My Post", summary="")
-
-    def exec(self):
-        return QDialog.Accepted
-
-
-main_window.StashKindDialog = Picker
 answers.append(False)                                 # Cancel, the default
-w._stash_current_tab_as_draft()
+w._save_in_the_account(w.current_editor())
 r["replace_question"] = asked[-1]
 r["fired_after_cancel"] = list(fired)
 answers.append(True)                                  # Replace
-w._stash_current_tab_as_draft()
+w._save_in_the_account(w.current_editor())
 r["fired_after_replace"] = list(fired)
 # A tab bound to the draft saves it again without a word.
 count = len(asked)
@@ -137,7 +124,7 @@ close_current()
 draft("The body, and my unpublished edits.")
 answers.append("draft")
 edit()
-w._stash_current_tab_as_draft()
+w._save_in_the_account(w.current_editor())
 r["bound_tab_asked"] = len(asked) - count - 1         # less the Edit question
 r["bound_tab_fired"] = fired[-1]
 

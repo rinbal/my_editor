@@ -112,7 +112,7 @@ def _bound_editor(identifier="imported-post", title="Imported, edited"):
 
 
 def test_saving_an_imported_draft_again_keeps_its_details():
-    from nostr.ui.stash_kind_dialog import StashChoice, StashKind
+    from nostr.draft_choice import StashChoice, StashKind
     window_class, window = _window_with_draft(IMPORTED_TAGS)
     ed = _bound_editor()
     details = window._article_details_of(ed)
@@ -131,7 +131,7 @@ def test_saving_an_imported_draft_again_keeps_its_details():
 
 
 def test_saved_under_another_identifier_it_has_no_first_publication_yet():
-    from nostr.ui.stash_kind_dialog import StashChoice, StashKind
+    from nostr.draft_choice import StashChoice, StashKind
     window_class, window = _window_with_draft(IMPORTED_TAGS)
     details = window._article_details_of(_bound_editor())
     choice = StashChoice(kind=StashKind.ARTICLE, identifier="a-new-article", title="New")
@@ -282,19 +282,6 @@ def test_the_publish_window_shows_a_kept_detail_read_only_saying_so(tmp_path, qt
     assert dialog._title_edit.isReadOnly() and dialog._hashtags.isReadOnly()
     dialog._title_edit.setText("A real title")
     assert dialog.details().title == "Hello"
-    dialog.close()
-
-
-def test_save_as_draft_shows_a_kept_detail_read_only_saying_so(qt_app):
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
-    dialog = StashKindDialog(default=StashKind.ARTICLE, suggested_title="Hello",
-                             suggested_slug="hello", kept={"title"})
-    dialog.show()
-    QApplication.processEvents()
-    notes = [label for label in dialog.findChildren(type(dialog._slug_problem))
-             if label.text() == "Kept as written in the file." and label.isVisibleTo(dialog)]
-    assert dialog._title_edit.isReadOnly() and not dialog._slug_edit.isReadOnly()
-    assert len(notes) == 1
     dialog.close()
 
 

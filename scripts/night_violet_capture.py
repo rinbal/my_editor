@@ -137,8 +137,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
                                 illustration(), "Ada Writer · 2 min read")
         capture(sheet, "publishing", dark)
         from tests.window_fixture import make_window
-        from nostr.ui.save_destination_dialog import SaveDestination
-        from main_window import DRAFTS_PANEL
+        from main_window import DRAFTS_PANEL, DraftBinding
         shell = make_window(folder / "workspace", patch, settings_values={"appearance": "dark" if dark else "light"})
         shell._set_theme(dark)
         editor = shell.current_editor()
@@ -146,7 +145,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
                        "<p>A quiet space to collect ideas, revise a paragraph, and keep something worth returning to.</p>")
         shell.tabs.setTabText(shell._editor_widget_index(editor), "Personal journal")
         draft = shell.new_tab()
-        draft._save_destination = SaveDestination.NOSTR_DRAFT
+        draft._draft_binding = DraftBinding(identifier="notes", inner_kind=1)
         draft.setPlainText("Notes for tomorrow")
         shell.tabs.setTabText(shell._editor_widget_index(draft), "Notes for tomorrow")
         shell.tabs.setCurrentIndex(shell._editor_widget_index(editor))
@@ -182,10 +181,8 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
         if args.extended:
             from tests.test_publish_sheets import note
             capture(note(folder, content="A small thought worth sharing. What did you notice today?", is_dark=dark), "publish-note", dark)
-            from nostr.ui.save_destination_dialog import SaveDestinationDialog
+            from nostr.ui.save_destination_dialog import SaveDestination, SaveDestinationDialog
             capture(SaveDestinationDialog(is_dark=dark, default=SaveDestination.NOSTR_DRAFT), "save-destination", dark)
-            from nostr.ui.stash_kind_dialog import StashKindDialog
-            capture(StashKindDialog(is_dark=dark), "save-draft", dark)
             from nostr.ui.profile_window import ProfileWindow
             from tests.test_profile_window import found
             profile = ProfileWindow(read=lambda done: done(found(display_name="Ada Writer", name="ada",

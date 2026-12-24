@@ -296,6 +296,8 @@ from nostr.drafts import (
     INNER_KIND_SHORT_NOTE,
     SUPPORTED_INNER_KINDS,
     build_inner_event,
+    derive_title_from_markdown,
+    new_note_identifier,
     serialize_inner_event,
 )
 from nostr.known_people import KnownPeople, Person
@@ -337,6 +339,7 @@ from nostr.ui.published_view import PublishedView, add_to_panel as add_published
 from nostr.membership_controller import MembershipController
 from nostr.key_vault import KeyVault
 from nostr.account_controller import AccountController
+from nostr.draft_choice import StashChoice, StashKind, free_link_name, reads_as_article
 from nostr.ui.media_library_dialog import MediaLibraryDialog, format_size
 from nostr.ui.media_saver import MediaSaver, save_failure, saves_failure
 from nostr.ui.media_servers_dialog import MediaServersDialog
@@ -352,8 +355,8 @@ from nostr.ui.submissions_view import PANEL_VIEW as SUBMISSIONS_VIEW
 from nostr.ui.submissions_view import SubmissionsView, add_to_panel as add_submissions_view
 from nostr.ui.publish_copy_dialog import resolve_pick
 from nostr.ui.publish_note_dialog import PublishNoteDialog
+from nostr.ui.secret_key_check import slug_problem
 from nostr.ui.save_destination_dialog import SaveDestination, SaveDestinationDialog
-from nostr.ui.stash_kind_dialog import StashChoice, StashKind, StashKindDialog
 from nostr.ui.thumbnail_loader import ThumbnailLoader
 
 # Monotonic counter for clipboard / drop upload job names. Pairs with
@@ -1745,7 +1748,9 @@ class MainWindow(QMainWindow):
             from nostr.ui.language_chooser import language_name
             return f"{source['title']} · {language_name(own.language)}"
         if binding:
-            return _("Untitled draft")
+            # A draft without a title is named as its row in the list is.
+            return derive_title_from_markdown(ed.toPlainText(), max_len=60,
+                                              fallback=_("Untitled draft"))
         return _("Untitled")
 
     def _update_status_bar(self):
@@ -2229,11 +2234,9 @@ class MainWindow(QMainWindow):
                                     QKeySequence.StandardKey.Open, listed_as=_("Open file")),
                             triggered=self.open_dialog)
         self.act_save = add(Command("file.save", _("Save"), FILE, QKeySequence.StandardKey.Save),
-                            triggered=self.save)
-        # Contextual: behaves as classic Save As when no Nostr profile
-        # is connected; otherwise asks where to save (local file vs.
-        # encrypted Nostr draft) and remembers the per-tab choice. See
-        # ``_on_save_as_pressed`` for the full decision tree.
+                            triggered=self._on_save_pressed)
+        # Save As is the system's own dialog without an account; with one
+        # it asks where the text should live (_on_save_as_pressed).
         self.act_save_as = add(Command("file.save_as", _("Save As…"), FILE, "Ctrl+Shift+S"),
                                triggered=self._on_save_as_pressed)
         # The version on disk in place of this one, asked first (a Mac's
@@ -5601,11 +5604,8 @@ class MainWindow(QMainWindow):
             return self._sheet_window.save(sheet)
         path = self.current_path()
         if not path:
-            # No local file backs this tab. If it's a draft tab (opened
-            # from the drafts panel, or stashed and never disk-saved),
-            # the user pressing Ctrl+S means "save what I'm working on"
-            # - i.e. re-stash with the same kind + d-tag, no dialogs.
-            # Otherwise fall through to the standard "Save As" prompt.
+            # No local file backs this tab. A draft's tab saves its draft
+            # again, without a question; any other asks for a file.
             ed = self.current_editor()
             binding = getattr(ed, "_draft_binding", None) if ed else None
             if binding is not None and self._has_active_nostr_profile():
@@ -5628,7 +5628,7 @@ class MainWindow(QMainWindow):
                                 self, title=_("That account isn\u2019t signed in anymore"),
                                 message=_("Add it again in Publish > Account to save here."))
                             return False
-                self._restash_with_binding(ed, binding)
+                self._save_in_the_account(ed)
                 return True
             return self.save_as()
         ed = self.current_editor()
@@ -12507,11 +12507,6 @@ class MainWindow(QMainWindow):
             title=record.title,
             profile_pubkey=active.user_pubkey.lower() if active else "",
         )
-        # Deliberately NOT pre-setting ``_save_destination`` - the
-        # destination dialog should still appear on first Ctrl+Shift+S
-        # so the user can save the draft locally if they want. Silent
-        # re-stashes go through Ctrl+S, which respects the binding via
-        # ``_restash_with_binding``.
         self._update_tab_title()
         cursor = ed.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
@@ -12584,13 +12579,11 @@ class MainWindow(QMainWindow):
         count = len(skipped)
         inform(
             self,
-            title=ngettext("This draft was created by another Nostr client",
-                           "These {count} drafts were created by other Nostr clients",
+            title=ngettext("This draft was made in another app",
+                           "These {count} drafts were made in other apps",
                            count).format(count=count),
-            message=_("They use a draft format this editor doesn't recognise, so "
-                      "removing them from here might leave them visible in the other "
-                      "client.\n\nTo remove them cleanly, open them in the app that "
-                      "created them and delete them there."),
+            message=_("MyEditor can’t read it well enough to delete it. Delete it in the "
+                      "app that made it."),
             details="\n".join(skipped), nostr=True)
 
     def _confirm_draft_deletion(
@@ -12606,35 +12599,24 @@ class MainWindow(QMainWindow):
                 heading = _("Delete this draft?")
             action = _("Delete")
         else:
-            heading = ngettext("Delete {count} draft from your Nostr drafts?",
-                               "Delete {count} drafts from your Nostr drafts?",
+            heading = ngettext("Delete {count} draft?", "Delete {count} drafts?",
                                count).format(count=count)
             action = ngettext("Delete {count} Draft", "Delete {count} Drafts",
                               count).format(count=count)
 
-        # A draft whose slug holds a secret key is deleted by a request, not
-        # by a replacement (DraftDeleteJob), so the key isn't sent again.
+        # A draft whose web address holds a secret key is deleted by a
+        # request, not by a replacement (DraftDeleteJob), so the key isn't
+        # sent again; an app that doesn't follow such requests keeps it.
         keyed = sum(1 for identifier, _kind in deletable if refs.secret_keys_in(identifier))
-        replaced = count - keyed
-        lines = []
-        if replaced:
-            lines.append(ngettext(
-                "A blank-content replacement will be published to your relays. "
-                "Other clients (and your other devices) will treat the draft as removed. "
-                "This action can't be undone.",
-                "A blank-content replacement will be published to your relays. "
-                "Other clients (and your other devices) will treat them as removed. "
-                "This action can't be undone.", replaced))
+        lines = [ngettext("It is deleted on all your devices. This can’t be undone.",
+                          "They are deleted on all your devices. This can’t be undone.",
+                          count)]
         if keyed:
             lines.append(ngettext(
-                "A draft whose link name holds a secret key is deleted by a request instead, "
-                "which doesn't send the key again. Your other devices, and apps that "
-                "follow such requests, will treat it as removed. This action can't be "
-                "undone.",
-                "Drafts whose link names hold a secret key are deleted by a request each "
-                "instead, which doesn't send the keys again. Your other devices, and apps "
-                "that follow such requests, will treat them as removed. This action can't "
-                "be undone.", keyed))
+                "The web address of {count} draft holds a secret key. Another app may still "
+                "show that draft.",
+                "The web addresses of {count} drafts hold a secret key. Another app may "
+                "still show those drafts.", keyed).format(count=keyed))
         # Said before the first prompt appears rather than discovered at
         # the fourth: each deletion is separately signed, and an imported
         # draft's takes a second request that tells other apps it is gone
@@ -12661,10 +12643,9 @@ class MainWindow(QMainWindow):
         if skipped:
             n = len(skipped)
             lines.append(ngettext(
-                "{count} draft from another Nostr client is not included, and will be "
-                "left alone.",
-                "{count} drafts from another Nostr client are not included, and will be "
-                "left alone.", n).format(count=n))
+                "{count} draft from another app is not included, and will be left alone.",
+                "{count} drafts from another app are not included, and will be left alone.",
+                n).format(count=n))
         return confirm_destructive(
             self, title=heading, message="\n\n".join(lines),
             action=action,
@@ -12672,8 +12653,10 @@ class MainWindow(QMainWindow):
             details=(_("Not included:") + "\n" + "\n".join(skipped)) if skipped else "", nostr=True)
 
     def _run_draft_deletion(
-        self, profile, deletable: List[Tuple[str, int]],
+        self, profile, deletable: List[Tuple[str, int]], *, quiet: bool = False,
     ) -> None:
+        """Delete these drafts. ``quiet``: one the person didn't ask to
+        delete (it was saved anew as something else), so nothing is said."""
         try:
             job = DraftBulkDeleteJob(
                 relay_pool=self._relay_pool,
@@ -12716,11 +12699,12 @@ class MainWindow(QMainWindow):
 
         job.progress.connect(on_progress)
         job.tombstoned.connect(self._on_draft_tombstoned)
-        job.finished.connect(
-            lambda deleted, failures: self._on_draft_deletion_finished(
-                deleted, failures, total, progress, job, profile, deletable,
+        if not quiet:
+            job.finished.connect(
+                lambda deleted, failures: self._on_draft_deletion_finished(
+                    deleted, failures, total, progress, job, profile, deletable,
+                )
             )
-        )
         job.start()
 
     @staticmethod
@@ -12826,24 +12810,23 @@ class MainWindow(QMainWindow):
     def _has_active_nostr_profile(self) -> bool:
         return self._profile_store.default() is not None
 
+    def _on_save_pressed(self) -> None:
+        """Save. A text saved nowhere yet asks where it should live, while an
+        account is in use; every other one is saved where it is."""
+        ed = self.current_editor()
+        if (ed is not None and self._has_active_nostr_profile() and not self.current_path()
+                and getattr(ed, "_draft_binding", None) is None):
+            self._on_save_as_pressed()
+        else:
+            self.save()
+
     def _on_save_as_pressed(self) -> None:
-        """Handler for ``Ctrl+Shift+S``.
+        """Save As: the system's own dialog; while an account is in use, first
+        where the text should live (SaveDestinationDialog).
 
-        Three-way decision:
-          1. No Nostr profile connected → behave as classic ``Save As``.
-          2. Nostr connected + this tab already chose a destination →
-             use that destination silently.
-          3. Otherwise → open the chooser dialog; optionally remember
-             the choice for this tab.
-
-        Two safety guards run before any dialog opens:
-          - **Debounce**: if a stash is already in flight for this tab,
-            we surface a status message and bail. Prevents rapid-fire
-            shortcut presses from stacking up signer prompts.
-          - **Profile mismatch**: if the tab is bound to a draft from a
-            different identity, the user picks between switching back,
-            saving a copy under the active profile, or cancelling.
-        """
+        Two guards come first: a draft being saved is not saved twice, and a
+        draft of another account is that account's (switch to it, or save a
+        copy under the one in use)."""
         ed = self.current_editor()
         if ed is None:
             return
@@ -12876,81 +12859,72 @@ class MainWindow(QMainWindow):
             elif outcome == "fork":
                 self._fork_draft_binding(ed)
 
-        remembered = getattr(ed, "_save_destination", None)
-        if remembered is SaveDestination.LOCAL:
-            self.save_as()
-            return
-        if remembered is SaveDestination.NOSTR_DRAFT:
-            self._stash_current_tab_as_draft()
-            return
-
-        # Default the chooser to the option that matches the tab's
-        # current identity: if it's a draft tab, pre-select "Save as
-        # Nostr draft" - but still show the dialog so the user can
-        # change their mind. Otherwise default to the safer disk option.
-        is_draft_tab = getattr(ed, "_draft_binding", None) is not None
-        default = (
-            SaveDestination.NOSTR_DRAFT if is_draft_tab else SaveDestination.LOCAL
-        )
+        in_the_account = (getattr(ed, "_draft_binding", None) is not None
+                          or self._published_article_of(ed) is not None)
         dlg = SaveDestinationDialog(
-            default=default,
-            is_dark=self.is_dark_theme,
-            parent=self,
-        )
+            default=SaveDestination.NOSTR_DRAFT if in_the_account else SaveDestination.LOCAL,
+            is_dark=self.is_dark_theme, parent=self)
         if dlg.exec() != QDialog.Accepted:
             return
-        if dlg.remember:
-            ed._save_destination = dlg.destination
         if dlg.destination is SaveDestination.LOCAL:
             self.save_as()
         else:
-            self._stash_current_tab_as_draft()
+            self._save_in_the_account(ed)
 
-    def _stash_current_tab_as_draft(self) -> None:
-        """Open the kind picker and, on accept, fire a ``DraftPublishJob``.
-
-        Per the product spec we ask for the kind on every Save-As stash
-        - the prior binding (if any) is pre-selected so the common path
-        is two clicks: open dialog → confirm.
-
-        For a silent re-save of an already-bound tab (the ``Ctrl+S``
-        path) see ``_restash_with_binding`` instead.
-        """
-        ed = self.current_editor()
+    def _save_in_the_account(self, ed) -> None:
+        """Save the text as a draft of the account in use: as what it is
+        already, or as what it reads as (_draft_choice). Asked only before
+        it replaces another draft."""
         profile = self._profile_store.default()
         if ed is None or profile is None:
             return
-
-        prior: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
-        published = self._published_article_of(ed)
-        default_kind = (
-            StashKind.ARTICLE
-            if (prior is not None and prior.inner_kind == INNER_KIND_LONG_FORM)
-            or (prior is None and published is not None)
-            or getattr(ed, "_language_link", None) is not None
-            else StashKind.NOTE
-        )
-        title_hint, slug_hint, summary_hint, existing_note_id = (
-            self._stash_defaults_for(ed, prior)
-        )
-
-        dlg = StashKindDialog(
-            default=default_kind,
-            suggested_title=title_hint,
-            suggested_slug=slug_hint,
-            suggested_summary=summary_hint,
-            existing_note_identifier=existing_note_id,
-            kept=self._article_details_of(ed).kept_fields,
-            is_dark=self.is_dark_theme,
-            parent=self,
-        )
-        if dlg.exec() != QDialog.Accepted or dlg.choice is None:
+        if self._is_stash_in_flight_for(ed):
+            self._stash_already_running_message()
             return
-
-        choice: StashChoice = dlg.choice
-        if not self._may_replace_draft(prior, choice.identifier):
+        if not ed.toPlainText().strip():
+            self._say_nothing_to_save()
+            return
+        choice = self._draft_choice(ed, profile)
+        problem = slug_problem(choice.identifier)
+        if problem:
+            inform(self, title=_("This text contains a secret key"), message=problem,
+                   caution=True, nostr=True)
+            return
+        if not self._may_replace_draft(getattr(ed, "_draft_binding", None), choice.identifier):
             return
         self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True)
+
+    def _say_nothing_to_save(self) -> None:
+        inform(self, title=_("There is nothing to save yet"),
+               message=_("Write something first."), nostr=True)
+
+    def _draft_choice(self, ed, profile: Profile) -> StashChoice:
+        """What the text is saved as. An article (its draft, the published
+        article it edits, one with details or in another language) stays
+        one; any other text is one as soon as a short post would lose
+        something of it (draft_choice), also a draft that began as a short
+        post. A new article's address is made of its title, a free one."""
+        prior: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
+        was_article = prior is not None and prior.inner_kind == INNER_KIND_LONG_FORM
+        details = self._article_details_of(ed)
+        if not (was_article or details != ArticleDetails()
+                or getattr(ed, "_language_link", None) is not None
+                or reads_as_article(self._publish_text(ed, "markdown"),
+                                    self._publish_text(ed, "note"))):
+            return StashChoice(StashKind.NOTE,
+                               prior.identifier if prior is not None else new_note_identifier())
+        identifier = prior.identifier if was_article else details.identifier
+        if not identifier:
+            author = profile.user_pubkey
+            title = details.title or default_title(self._publish_text(ed, "markdown"))
+            made = self._link_name_for_file(getattr(ed, "_file_path", None), author)
+            identifier = made if made and self._first_publications.get(author, made) else \
+                free_link_name(slugify(title) or made or slugify(_("Untitled")),
+                               lambda name: name in self._draft_store
+                               or bool(self._first_publications.get(author, name)))
+        return StashChoice(StashKind.ARTICLE, identifier,
+                           details.title or (prior.title if was_article else ""),
+                           details.summary)
 
     def _save_draft(self, ed, profile: Profile, choice: StashChoice) -> None:
         """``ed`` saved as the draft ``choice`` names, its files uploaded
@@ -12997,40 +12971,6 @@ class MainWindow(QMainWindow):
             message=_("Replacing it overwrites its text on all your devices."),
             action=_("Replace"), nostr=True)
 
-    def _restash_with_binding(self, ed, binding: DraftBinding) -> None:
-        """Silent re-save of a draft-bound tab - no dialogs.
-
-        Triggered by ``Ctrl+S`` when the tab has a draft binding but no
-        local file path. The kind, identifier, and metadata are taken
-        from the binding (and from the store for the cached summary),
-        so the user gets the standard "save without asking" experience
-        familiar from every editor.
-
-        If the user wants to change the kind or move the draft to disk,
-        they use ``Ctrl+Shift+S`` (the chooser dialog).
-        """
-        profile = self._profile_store.default()
-        if profile is None:
-            return
-
-        # Every detail the draft holds goes into the new version (review
-        # F4: an imported draft lost its cover, hashtags, first
-        # publication date and source here). The title is the binding's.
-        details = self._article_details_of(ed)
-
-        kind = (
-            StashKind.ARTICLE
-            if binding.inner_kind == INNER_KIND_LONG_FORM
-            else StashKind.NOTE
-        )
-        choice = StashChoice(
-            kind=kind,
-            identifier=binding.identifier,
-            title=details.title or binding.title,
-            summary=details.summary,
-        )
-        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True)
-
     def _fire_draft_publish_job(
         self,
         ed,
@@ -13040,9 +12980,7 @@ class MainWindow(QMainWindow):
     ) -> None:
         """Validate size, fire ``DraftPublishJob``, wire the callbacks.
 
-        Shared by the explicit-kind-picker path and the silent-restash
-        path so both behave identically once the kind + identifier are
-        decided.
+        Shared by every way a draft is saved, a first time and again.
         """
         # Final debounce check - the entry points (Ctrl+S, Ctrl+Shift+S)
         # also guard, but defense-in-depth here protects any future
@@ -13054,8 +12992,7 @@ class MainWindow(QMainWindow):
         # ask the signer to encrypt nothing. Matches the same guard the
         # publish-note and publish-article flows already use.
         if not str(inner.get("content", "")).strip():
-            inform(self, title=_("Nothing to save as a draft"),
-                   message=_("The current document is empty. Add some content first."), nostr=True)
+            self._say_nothing_to_save()
             return
         # Pre-flight the plaintext cap with a friendly message rather
         # than letting the publish job fail mid-pipeline. The job also
@@ -13103,6 +13040,7 @@ class MainWindow(QMainWindow):
         # leave the tab thinking nothing is in flight.
         self._attach_active_stash(ed, job)
         sent = {"signed": signed}
+        was: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
         job.status_changed.connect(lambda s: self.status.showMessage(s, 5000, nostr=True))
         job.signed.connect(lambda event: sent.update(signed=event))
         job.stashed.connect(lambda _ident, eid, ts: sent.update(eid=eid, ts=ts))
@@ -13111,6 +13049,13 @@ class MainWindow(QMainWindow):
             if any(kept_by_relay(ok, message) for _url, ok, message in results):
                 self._on_draft_stashed(ed, choice, sent["eid"], sent["ts"], inner)
                 self.status.showMessage(_("Draft saved."), 5000, nostr=True)
+                if (was is not None and was.inner_kind == INNER_KIND_SHORT_NOTE
+                        and was.identifier != choice.identifier
+                        and was.profile_pubkey == profile.user_pubkey.lower()):
+                    # It began as a short post and is an article now: one
+                    # text, so its first draft goes.
+                    self._run_draft_deletion(profile, [(was.identifier, was.inner_kind)],
+                                             quiet=True)
                 return
             if ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=not_taken_words(results),
                              details=answers_detail(results), nostr=True):
@@ -13225,55 +13170,6 @@ class MainWindow(QMainWindow):
             if getattr(self, "_multilingual", None) is not None:
                 self._multilingual.refresh()
 
-    def _stash_defaults_for(
-        self,
-        ed,
-        prior: Optional[DraftBinding],
-    ) -> tuple[str, str, str, str]:
-        """Compute title / slug / summary defaults for the kind dialog.
-
-        Priority: prior draft binding → store metadata → file basename.
-        Returns ``(title, slug, summary, existing_note_identifier)``.
-        """
-        title = ""
-        slug = ""
-        summary = ""
-        existing_note_id = ""
-
-        if prior is not None and prior.inner_kind == INNER_KIND_SHORT_NOTE:
-            existing_note_id = prior.identifier
-
-        if prior is not None:
-            title = prior.title or ""
-            if prior.inner_kind == INNER_KIND_LONG_FORM:
-                slug = prior.identifier
-            # Pull the cached summary off the store if available.
-            record = self._draft_store.get(prior.identifier)
-            if record is not None:
-                for tag in record.inner_tags:
-                    if len(tag) >= 2 and tag[0] == "summary" and not summary:
-                        summary = tag[1]
-
-        published = self._published_article_of(ed)
-        if prior is None and published is not None:
-            # An article opened from the Published view: the same article.
-            title, slug, summary = published.title, published.identifier, published.summary
-        own = tab_details.details_of(ed)
-        if own is not None:
-            # As set in Article Details (or a file's front matter).
-            title = own.title or title
-            summary = own.summary or summary
-            slug = slug or own.identifier
-
-        if not title:
-            # Fall back to the file basename without extension.
-            path = getattr(ed, "_file_path", None)
-            if path:
-                base = os.path.splitext(os.path.basename(path))[0]
-                # Underscores/hyphens to spaces; title-case for a humane default.
-                title = base.replace("_", " ").replace("-", " ").strip()
-        return title, slug, summary, existing_note_id
-
     def _build_inner_for_choice(
         self,
         profile: Profile,
@@ -13282,7 +13178,7 @@ class MainWindow(QMainWindow):
         *,
         details: Optional[ArticleDetails] = None,
     ) -> Optional[dict]:
-        """Compose the inner unsigned event from the kind-picker choice.
+        """Compose the inner unsigned event from what the text is saved as.
 
         An article draft carries all of the article's details (d, title,
         summary, cover, hashtags, first publication date, source), so
@@ -13331,7 +13227,7 @@ class MainWindow(QMainWindow):
             inner_kind=choice.kind.value,
             event_id=event_id,
             created_at=created_at,
-            title=choice.title or (choice.identifier if choice.kind is StashKind.NOTE else ""),
+            title=choice.title,
             profile_pubkey=active.user_pubkey.lower() if active else "",
         )
         # Store update - by the time the relay echo arrives via
@@ -13492,7 +13388,6 @@ class MainWindow(QMainWindow):
         """Detach a tab from its current draft so the next stash mints
         a fresh identifier under the active profile."""
         ed._draft_binding = None
-        ed._save_destination = None  # ensure the chooser re-appears
         self._update_tab_title()
 
     # ----------------------------------------------------------------------
