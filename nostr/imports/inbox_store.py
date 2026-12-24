@@ -53,10 +53,10 @@ CHECK_INTERVAL = 15 * 60
 MAX_BACKOFF = 24 * 60 * 60
 _log = logging.getLogger(__name__)
 
+# The most posts kept of one website, its newest: enough for all of a
+# blog, and about as many as one answer can carry. The list says so when
+# it holds this many (SourceRow.full).
 MAX_STORED_POSTS = 5000
-# The newest posts of one answer that are kept, as STANDUP reads them: a
-# feed longer than this is not refused, its oldest posts are left out.
-MAX_PER_ANSWER = 500
 MAX_BODY_BYTES = 256 * 1024
 FUTURE_GRACE = 5 * 60
 CHECK_LEASE = 120
@@ -110,6 +110,11 @@ class SourceRow:
     feed_title: str = ""
     new_count: int = 0
     older_count: int = 0
+    kept: int = 0               # posts of it in every state
+
+    @property
+    def full(self) -> bool:
+        return self.kept >= MAX_STORED_POSTS
 
     @property
     def display_title(self) -> str:
@@ -385,11 +390,9 @@ class InboxStore:
         return self._source(row, self._source_counts(key)) if row else None
 
     def _source_counts(self, key: Optional[str] = None) -> Dict[str, Dict[str, int]]:
-        sql = ("SELECT source_key, state, COUNT(*) AS n FROM items "
-               "WHERE state IN ('new', 'older')")
-        args: tuple = ()
+        sql, args = "SELECT source_key, state, COUNT(*) AS n FROM items", ()
         if key is not None:
-            sql += " AND source_key = ?"
+            sql += " WHERE source_key = ?"
             args = (key,)
         found: Dict[str, Dict[str, int]] = {}
         for row in self._db.execute(sql + " GROUP BY source_key, state", args):
@@ -406,7 +409,8 @@ class InboxStore:
             next_check=row["next_check"], failures=row["failures"], error=row["error"],
             paused=bool(row["paused"]), etag=row["etag"], last_modified=row["last_modified"],
             final_url=row["final_url"], site_url=row["site_url"], feed_title=row["feed_title"],
-            new_count=mine.get(NEW, 0), older_count=mine.get(OLDER, 0))
+            new_count=mine.get(NEW, 0), older_count=mine.get(OLDER, 0),
+            kept=sum(mine.values()))
 
     def set_paused(self, key: str, paused: bool) -> None:
         with self._db:
@@ -506,7 +510,7 @@ class InboxStore:
                 unseen[d_tag] = item
         # The newest of the answer, and only as many as the inbox has room
         # for (engine review L7: a long feed was refused whole).
-        room = min(MAX_PER_ANSWER, MAX_STORED_POSTS - len(known))
+        room = MAX_STORED_POSTS - len(known)
         if unseen and room <= 0:
             self.record_failure(key, INBOX_FULL)
             return IngestResult(error=INBOX_FULL)

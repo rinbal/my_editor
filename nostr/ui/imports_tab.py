@@ -680,6 +680,8 @@ class ImportsTab(QWidget):
                 says = _("Checking for new posts…") if source.automatic else _("Reading…")
             elif source.error and not source.paused:
                 says = freshness(source)
+            elif source.full:
+                says = _("Its newest {count} posts are here.").format(count=source.kept)
             else:
                 says = url_safety.host_of(controller.website_of(key) or source.url) or source.url
         elif kind == FILE and (collection := controller.collection(key)) is not None:

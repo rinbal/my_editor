@@ -77,6 +77,7 @@ from .imports.subscriptions import SYNCING
 from .imports.fetch import SourceFetcher
 from .imports.inbox_store import (
     DRAFTED,
+    MAX_STORED_POSTS,
     NEW,
     OLDER,
     ROW_FAILED,
@@ -1168,7 +1169,8 @@ class ImportsController(QObject):
             self._reconcile_tags(self.inbox.d_tags((NEW, SKIPPED))[:500])
 
     def _reconcile_new_posts(self, key: str, state: str = NEW) -> None:
-        tags = [p.d_tag for p in self.inbox.page(View("source", key, state), limit=500)]
+        tags = [p.d_tag for p in self.inbox.page(View("source", key, state),
+                                                 limit=MAX_STORED_POSTS)]
         self._reconcile_tags(tags)
 
     def _reconcile_tags(self, tags: List[str]) -> None:
