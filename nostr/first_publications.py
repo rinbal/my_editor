@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""When the articles published from this computer first went out.
+"""What this computer knows of publications: when each article first went
+out, and which accounts have published anything at all.
 
 NIP-23 makes ``published_at`` the time of an article's first
 publication, and every later version keeps it. The relays that hold the
@@ -8,13 +9,15 @@ article are asked first, but they can be down, or the account's relay
 list can have moved since; then the date this computer remembers keeps
 an edit from being dated today. Kept per author and identifier in
 ``~/.config/my_editor/article_first_published.json``, the earliest date
-known for each.
+known for each. Beside them, in the same file, stand the accounts known
+to have published something, be it a short post: they need no line that
+tells a draft from a published text any more (drafts_panel.py).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Set
 
 import user_dirs
 from atomic_file import read_json, write_json
@@ -27,11 +30,13 @@ def default_path() -> Path:
 
 
 class FirstPublications:
-    """The earliest first publication date known here, per article."""
+    """The earliest first publication date known here, per article, and the
+    accounts that have published something."""
 
     def __init__(self, path: Optional[Path] = None) -> None:
         self._path = Path(path) if path is not None else default_path()
         self._dates: Optional[Dict[str, int]] = None
+        self._authors: Set[str] = set()
 
     @staticmethod
     def _key(author: str, identifier: str) -> str:
@@ -39,7 +44,10 @@ class FirstPublications:
 
     def _loaded(self) -> Dict[str, int]:
         if self._dates is None:
-            articles = read_json(self._path, dict).get("articles")
+            known = read_json(self._path, dict)
+            articles, authors = known.get("articles"), known.get("authors")
+            self._authors = {author for author in (authors if isinstance(authors, list) else ())
+                             if isinstance(author, str)}
             self._dates = {
                 key: value for key, value in (articles.items() if isinstance(articles, dict)
                                               else ())
@@ -69,5 +77,24 @@ class FirstPublications:
         if key in dates and dates[key] <= published_at:
             return
         dates[key] = int(published_at)
+        self._save()
+
+    def has_published(self, author: str) -> bool:
+        """Whether ``author`` has published anything, as far as this
+        computer knows: something it was told of, or an article."""
+        author = (author or "").lower()
+        dates = self._loaded()
+        return bool(author) and (author in self._authors
+                                 or any(key.startswith(f"{author}:") for key in dates))
+
+    def remember_author(self, author: str) -> None:
+        """Note that ``author`` has published something."""
+        author = (author or "").lower()
+        if author and not self.has_published(author):
+            self._authors.add(author)
+            self._save()
+
+    def _save(self) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        write_json(self._path, {"version": 1, "articles": dates})
+        write_json(self._path, {"version": 1, "articles": self._loaded(),
+                                "authors": sorted(self._authors)})

@@ -121,6 +121,10 @@ class ReachHost(QObject):
         shown = (ed is not None and window.nostr_state.active and window._is_a_text(ed)
                  and not window.submission_pill.sid)
         reach = self.reach_of(ed) if shown else None
+        # The empty lists offer to do something with this text, if there is one.
+        text = ed is not None and window._is_a_text(ed)
+        for view in (window._drafts_panel, window._published_view, window._submissions_view):
+            view.set_text_in_front(text)
         self.pill.show_reach(reach)
         self.button.show_reach(reach)
         self.fit()

@@ -9,7 +9,7 @@ and Veröffentlicht (plan 10.1, 10.4; the prototype's screens 14, 31, 32).
     Läuft
     [ ▤ ]   Steuern auf Sats, einfach erklärt         3 Tg.
             Eingereicht · Bitcoin-Wiki
-    › Erledigt (1)
+    › Erledigt                                         1
 
 The rows are :class:`~.standup_following.Following`'s, in three
 sections: Du bist dran, Läuft, and Erledigt, which is closed until it
@@ -38,7 +38,7 @@ import time
 from typing import Callable, Iterable, List, Optional
 
 from PySide6.QtCore import QEvent, QModelIndex, Qt, Signal
-from PySide6.QtGui import QColor, QPixmap
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView, QFrame, QLabel, QListView, QMenu, QPushButton, QStackedLayout,
     QVBoxLayout, QWidget,
@@ -46,22 +46,19 @@ from PySide6.QtWidgets import (
 
 import announce
 from alerts import confirm_destructive
-from i18n import N_, _
+from i18n import _, pgettext
 
 from ..standup import following as rules
 from ..standup import thread as threads
 from . import appearance, post_list
-from .drafts_common import LIST_GUTTER, MIN_CONTROL_PX, THEME_TOKENS, secondary_font
+from .drafts_common import LIST_GUTTER, THEME_TOKENS, secondary_font
+from .empty_view import EmptyView
+from .fold_lines import FoldHandle
 from .submission_detail import BAR_INSET, SubmissionDetail
 from .submission_rows import ITEM_ROLE, Item, RowDelegate, Rows
 from .submission_thread import breakable
 
 PANEL_VIEW = "submissions"
-
-
-EMPTY_BODY = N_("An editorial team can read a text before it is public. Open the text and "
-                "choose “Send to an Editorial Team…” in the Publish menu. You follow here "
-                "what becomes of it.")
 
 
 def add_to_panel(panel, view: "SubmissionsView", *, server: str) -> bool:
@@ -118,6 +115,7 @@ class SubmissionsView(QWidget):
         self._signed_in = False
         self._server = True
         self._done_open = False
+        self._text_in_front = True
         self._search = self._searched = ""
         self._said = ""
         self._unread = False
@@ -155,6 +153,8 @@ class SubmissionsView(QWidget):
         # twice (Erledigt opened and closed at once).
         self.list.clicked.connect(self._on_clicked)
         self.list.installEventFilter(self)
+        self._fold_handle = FoldHandle(self.list)
+        self._fold_handle.toggled.connect(self._on_done_toggled)
         column.addWidget(self.list, 1)
         # One quiet line, in place, when the status could not be loaded.
         # The sentence has the panel's whole width and its action stands
@@ -179,32 +179,9 @@ class SubmissionsView(QWidget):
         self._stack.addWidget(page)
         self._list_page = page
 
-        self._placeholder = QWidget()
-        empty = QVBoxLayout(self._placeholder)
-        empty.setContentsMargins(LIST_GUTTER, 24, LIST_GUTTER, 24)
-        empty.setSpacing(8)
-        empty.addStretch(1)
-        self._empty_symbol = QLabel()
-        self._empty_symbol.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        empty.addWidget(self._empty_symbol)
-        self.empty_title = QLabel()
-        self.empty_title.setObjectName("submissions_empty_title")
-        self.empty_body = QLabel()
-        self.empty_body.setObjectName("submissions_empty_body")
-        self.empty_body.setFont(secondary_font())
-        for label in (self.empty_title, self.empty_body):
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setWordWrap(True)
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            empty.addWidget(label)
-        self.empty_action = QPushButton(_("Try Again"))
-        self.empty_action.setObjectName("submissions_empty_action")
-        self.empty_action.setMinimumHeight(MIN_CONTROL_PX)
-        self.empty_action.clicked.connect(self._on_empty_action)
-        empty.addWidget(self.empty_action, 0, Qt.AlignmentFlag.AlignHCenter)
-        empty.addStretch(2)
-        self._empty_handler: Callable[[], None] = lambda: None
-        self._stack.addWidget(self._placeholder)
+        self.empty = EmptyView(is_dark=self._is_dark)
+        self.empty.chosen.connect(self._on_empty_choice)
+        self._stack.addWidget(self.empty)
 
         self.detail = SubmissionDetail(name_of=self._name_of, avatar_of=avatar_of,
                                        is_dark=self._is_dark, logo_of=self._logo_of)
@@ -249,6 +226,13 @@ class SubmissionsView(QWidget):
         self._searched = text.strip()
         self._search = self._searched.casefold()
         self._reload()
+
+    def set_text_in_front(self, available: bool) -> None:
+        """Whether a text is open that could be sent: the empty view offers
+        to send it only then."""
+        if bool(available) != self._text_in_front:
+            self._text_in_front = bool(available)
+            self._reload()
 
     def refresh(self) -> None:
         if self._following is not None:
@@ -339,8 +323,9 @@ class SubmissionsView(QWidget):
                 items += [self._item(row) for row in mine]
         done = [row for row in rows if row.section is rules.Section.DONE]
         if done:
-            items.append(Item("done", _("Done ({count})").format(count=len(done)),
-                              open=self._done_open))
+            fold = post_list.Fold("done", pgettext("the submissions that ended", "Done"),
+                                  len(done), open=self._done_open)
+            items.append(Item("done", fold.title, fold=fold))
             if self._done_open:
                 items += [self._item(row) for row in done]
         current = self.list.currentIndex()
@@ -363,54 +348,45 @@ class SubmissionsView(QWidget):
         if problem and problem != self._said and self.isVisible():
             announce.announce(self, self.problem.text())
         self._said = problem
+        missing = self._say_what_is_missing(any_rows, problem)
+        self._stack.setCurrentWidget(self.empty if missing else self._list_page)
+
+    def _say_what_is_missing(self, any_rows: bool, problem: str) -> bool:
+        """Say in the list's place why it has nothing to show. Whether
+        there was something to say."""
+        following, say = self._following, self.empty.say
         if not self._signed_in:
-            self._placeholder_of(_("No account in use"),
-                                 _("Set up an account in the Publish menu to see what you "
-                                   "submitted."))
+            say(_("No account in use"),
+                _("Set up an account in the Publish menu to see what you submitted."))
         elif not self._server or following is None:
             # Not in the panel without a server; a moment between accounts.
-            self._placeholder_of(_("Nothing Submitted Yet"), "", symbol="article")
+            say(_("Nothing Submitted Yet"), symbol="team")
         elif following.list_problem:
-            self._placeholder_of(_("Your submissions couldn’t be loaded"),
-                                 following.list_problem, symbol="alert",
-                                 action=(_("Try Again"), following.reload))
+            say(_("Your submissions couldn’t be loaded"), following.list_problem,
+                symbol="alert", button=("reload", _("Try Again")), main=False)
         elif self._search and not any_rows:
-            self._placeholder_of(_("No Results for “{query}”").format(query=self._searched),
-                                 _("Check the spelling or try a new search."), symbol="search")
+            say(breakable(_("No Results for “{query}”").format(query=self._searched)),
+                _("Check the spelling or try a new search."), symbol="search")
         elif not any_rows and problem:
-            self._placeholder_of(_("Your submissions couldn’t be loaded"), problem,
-                                 symbol="alert", action=(_("Try Again"), self.refresh))
+            say(_("Your submissions couldn’t be loaded"), problem, symbol="alert",
+                button=("refresh", _("Try Again")), main=False)
         elif not any_rows and not following.listed:
-            self._placeholder_of(_("Loading…"), "", symbol="article")     # not empty yet
+            say("", _("Loading…"), busy=True)                       # not empty yet
         elif not any_rows:
-            self._placeholder_of(
-                _("Nothing Submitted Yet"), _(EMPTY_BODY), symbol="article",
-                action=(_("Send to an Editorial Team…"), self.submit_requested.emit))
+            say(_("An editorial team can read along"), _("Before a text is public."),
+                symbol="team",
+                button=("submit", _("Send This Text…")) if self._text_in_front else None)
         else:
-            self._stack.setCurrentWidget(self._list_page)
+            return False
+        return True
 
-    def _placeholder_of(self, title: str, body: str, *, symbol: str = "",
-                        action: Optional[tuple] = None) -> None:
-        self._symbol_name = symbol
-        self._paint_symbol()
-        self.empty_title.setText(breakable(title))      # a long search word wraps
-        self.empty_body.setText(body)
-        self.empty_action.setVisible(action is not None)
-        if action is not None:
-            self.empty_action.setText(action[0])
-            self._empty_handler = action[1]
-        self._stack.setCurrentWidget(self._placeholder)
-
-    def _paint_symbol(self) -> None:
-        name = getattr(self, "_symbol_name", "")
-        self._empty_symbol.setVisible(bool(name))
-        if name:
-            self._empty_symbol.setPixmap(post_list.symbol_pixmap(
-                name, post_list.EMPTY_SYMBOL_SIZE, QColor(THEME_TOKENS[self._is_dark]["muted"]),
-                self.devicePixelRatioF() or 2.0))
-
-    def _on_empty_action(self) -> None:
-        self._empty_handler()
+    def _on_empty_choice(self, name: str) -> None:
+        if name == "submit":
+            self.submit_requested.emit()
+        elif name == "refresh":
+            self.refresh()
+        elif name == "reload" and self._following is not None:
+            self._following.reload()
 
     # -- what the person does ------------------------------------------------------
 
@@ -419,11 +395,9 @@ class SubmissionsView(QWidget):
             index = self.list.currentIndex()
             item = index.data(ITEM_ROLE) if index.isValid() else None
             plain = not event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
-            # Return and Enter open the row the keyboard is on; Space opens
-            # and closes Erledigt as well, as it presses a button.
-            if isinstance(item, Item) and plain and (
-                    event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
-                    or event.key() == Qt.Key.Key_Space and item.kind == "done"):
+            # Return and Enter open the row the keyboard is on.
+            if isinstance(item, Item) and plain and event.key() in (Qt.Key.Key_Return,
+                                                                    Qt.Key.Key_Enter):
                 self._choose(index, keyboard=True)
                 return True
         return super().eventFilter(watched, event)
@@ -433,15 +407,12 @@ class SubmissionsView(QWidget):
 
     def _choose(self, index: QModelIndex, *, keyboard: bool) -> None:
         item = index.data(ITEM_ROLE)
-        if not isinstance(item, Item):
-            return
-        if item.kind == "done":
-            self._done_open = not self._done_open
-            self._reload()
-            announce.announce(self.list, _("Done, expanded") if self._done_open
-                              else _("Done, collapsed"))
-        elif item.kind == "row":
+        if isinstance(item, Item) and item.kind == "row":
             self.show_detail(item.sid, keyboard=keyboard)
+
+    def _on_done_toggled(self, _key: str, is_open: bool) -> None:
+        self._done_open = is_open
+        self._reload()
 
     def _on_menu(self, pos) -> None:
         index = self.list.indexAt(pos)
@@ -497,8 +468,6 @@ class SubmissionsView(QWidget):
         self.setStyleSheet(f"""
             QWidget#submissions_view {{ background: {t["panel_bg"]}; }}
             QListView#submissions_list {{ background: {t["panel_bg"]}; border: none; }}
-            QLabel#submissions_empty_title {{ color: {t["chrome_fg"]}; font-weight: 600; }}
-            QLabel#submissions_empty_body {{ color: {t["muted"]}; }}
             QFrame#submissions_problem {{ border-top: 1px solid {t["border"]}; }}
             QFrame#submissions_problem QLabel {{ color: {t["muted"]}; }}
             QPushButton {{ background: transparent; color: {t["row_fg"]};
@@ -508,7 +477,7 @@ class SubmissionsView(QWidget):
         """)
         self._delegate.set_dark(self._is_dark)
         self.detail.apply_theme(self._is_dark)
-        self._paint_symbol()
+        self.empty.apply_theme(self._is_dark)
 
 
 __all__ = ["ITEM_ROLE", "Item", "PANEL_VIEW", "SubmissionsView", "add_to_panel"]

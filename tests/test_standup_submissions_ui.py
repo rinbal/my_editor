@@ -152,7 +152,8 @@ def test_the_list_has_three_sections_one_word_a_row_and_done_closed_with_its_cou
     assert window.rows() == [
         ("header", "Your Turn", ""), ("row", "Ein Jahr", "Changes requested"),
         ("header", "In Progress", ""), ("row", "Steuern", "Submitted"),
-        ("done", "Done (1)", "")]
+        ("done", "Done", "")]
+    assert window.view.items()[4].spoken == "Done, 1, collapsed"
     turn = window.view.items()[1]
     assert turn.unread and turn.turn and turn.rest == "Anna: Bitte kürzen."
     assert turn.spoken.endswith("New")                  # the dot, to a screen reader
@@ -160,9 +161,9 @@ def test_the_list_has_three_sections_one_word_a_row_and_done_closed_with_its_cou
     # never said "activated" for it), and Space closes it again.
     window.view.list.setCurrentIndex(window.view.list.model().index(4))
     QTest.keyClick(window.view.list, Qt.Key.Key_Return)
-    assert window.rows()[-2:] == [("done", "Done (1)", ""), ("row", "Wallets", "Declined")]
+    assert window.rows()[-2:] == [("done", "Done", ""), ("row", "Wallets", "Declined")]
     QTest.keyClick(window.view.list, Qt.Key.Key_Space)
-    assert window.rows()[-1] == ("done", "Done (1)", "")
+    assert window.rows()[-1] == ("done", "Done", "")
 
 
 def test_a_title_that_is_one_long_word_goes_on_in_the_second_line_and_ends_in_an_ellipsis():
@@ -204,16 +205,13 @@ def test_a_cover_is_decoded_once_and_one_too_large_shows_the_symbol(monkeypatch)
 def test_an_empty_list_says_how_to_submit_and_offers_it(window):
     window.host.follow()
     # Not read yet: not said to be empty.
-    assert window.view.empty_title.text() == "Loading…"
-    assert not window.view.empty_action.isVisibleTo(window.view)
+    assert window.view.empty.line.text() == "Loading…"
+    assert not window.view.empty.button.isVisibleTo(window.view)
     window.world.settle()
-    assert window.view.empty_title.text() == "Nothing Submitted Yet"
-    assert window.view.empty_body.text() == (
-        "An editorial team can read a text before it is public. Open the text and choose "
-        "“Send to an Editorial Team…” in the Publish menu. You follow here what becomes of "
-        "it.")
+    assert window.view.empty.title.text() == "An editorial team can read along"
+    assert window.view.empty.line.text() == "Before a text is public."
     window.current = "the article in front"
-    window.view.empty_action.click()
+    window.view.empty.button.click()
     assert window.submits == ["the article in front"]
 
 
@@ -225,7 +223,7 @@ def test_a_search_finds_whatever_the_case_and_says_the_words_back_as_they_were_t
     assert [item.title for item in window.view.items() if item.kind == "row"] == ["Ein Jahr"]
     window.view.set_search_text("Steuern Auf Sats")
     assert window.view.items() == []
-    assert window.view.empty_title.text() == "No Results for “Steuern Auf Sats”"
+    assert window.view.empty.title.text() == "No Results for “Steuern Auf Sats”"
 
 
 def test_with_the_submissions_view_the_panel_opens_wide_enough_for_all_three_names(window):
@@ -1489,6 +1487,6 @@ def test_letting_the_account_go_empties_the_view_the_pill_and_the_notice(window)
     window.writer.stop()                                # sign-out, or another account
     assert window.view.items() == [] and not window.view.showing_detail()
     assert window.pill.isHidden() and tab.notice.isHidden()
-    assert window.view.empty_title.text() == "No account in use"
+    assert window.view.empty.title.text() == "No account in use"
     world.settle()
     assert window.view.items() == []

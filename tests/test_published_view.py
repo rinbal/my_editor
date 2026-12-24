@@ -111,13 +111,17 @@ def make(*stored, refuse_publish=(), down=(), client=None):
     return view, model, relays, said, edited
 
 
+NOTHING_PUBLIC = ("Nothing public yet", "What you publish appears here, with its link.",
+                  False, True)
+
+
 def shown(view):
     """What the view shows now: the list's rows, or the placeholder's words."""
-    if view._stack.currentWidget() is view._list:
+    if view._stack.currentWidget() is view._page:
         return [view._rows.data(view._rows.index(row)) for row in range(view._rows.rowCount())]
-    return (view._empty_title.text() if view._empty_title.isVisibleTo(view) else "",
-            view._empty_body.text(), view._busy.isVisibleTo(view),
-            view._empty_action.isVisibleTo(view))
+    return (view._empty.title.text() if view._empty.title.isVisibleTo(view) else "",
+            view._empty.line.text(), view._empty.busy.isVisibleTo(view),
+            view._empty.button.isVisibleTo(view))
 
 
 def select(view, row):
@@ -133,14 +137,19 @@ def test_no_account():
     assert unnamed_controls(view) == []
 
 
-def test_loading_then_nothing_published_yet():
+def test_loading_then_nothing_public_yet_with_the_way_to_publish():
     view, model, relays, _said, _edited = make()
     view.set_account(Profile())
     assert model.state == LOADING
     assert shown(view) == ("", "Looking for your posts…", True, False)
     relays.run()
-    assert shown(view) == ("Nothing Published Yet",
-                           "What you publish appears here, each with its link.", False, False)
+    assert shown(view) == NOTHING_PUBLIC
+    asked = []
+    view.publish_requested.connect(lambda: asked.append(True))
+    view._empty.button.click()
+    assert view._empty.button.text() == "Publish This Text…" and asked == [True]
+    view.set_text_in_front(False)                       # nothing open to publish
+    assert not view._empty.button.isVisibleTo(view)
     assert unnamed_controls(view) == []
 
 
@@ -152,7 +161,7 @@ def test_could_not_be_read_offers_try_again():
                            "Check your internet connection and try again.", False, True)
     assert unnamed_controls(view) == []
     relays.down = set()
-    view._empty_action.click()
+    view._empty.button.click()
     assert model.state == LOADING
     relays.run()
     assert shown(view) == ["hello"]
@@ -168,8 +177,8 @@ def test_a_row_says_its_title_what_it_is_and_when_it_first_went_out():
     # Line 2: what it is, when it first went out, the words after the title.
     assert (essay.title, essay.kind, essay.detail) == ("Essay", "article", "Body")
     assert essay.when == list_date(NOW - 2000, int(time.time()))
-    assert (hello.kind, hello.detail) == ("note", "No additional text")
-    # Grouped by date: the first row starts its section.
+    assert (hello.kind, hello.detail) == ("note", "")
+    # Grouped by month: the first row starts its section.
     assert hello.section
     spoken = rows.data(rows.index(1), Qt.ItemDataRole.AccessibleTextRole)
     assert spoken.startswith("Essay. Article. First published ")
@@ -208,12 +217,64 @@ def test_load_more_is_the_last_row_and_return_on_it_loads_more():
     view.set_account(Profile())
     relays.run()
     rows = view._rows
-    assert rows.rowCount() == PAGE_SIZE + 1 and shown(view)[-1] == "Load More Posts"
-    select(view, PAGE_SIZE)
+    # Nothing but short posts: their month's line is open by itself, and
+    # says how many are loaded.
+    assert shown(view)[0] == f"Short Posts, {PAGE_SIZE}, expanded"
+    assert rows.rowCount() == PAGE_SIZE + 2 and shown(view)[-1] == "Load More Posts"
+    select(view, PAGE_SIZE + 1)
     QTest.keyClick(view._list, Qt.Key.Key_Return)
     assert model.loading_more and shown(view)[-1] == "Loading…"
     relays.run()
-    assert shown(view) == [f"note {n}" for n in range(PAGE_SIZE + 3)]
+    assert shown(view) == [f"Short Posts, {PAGE_SIZE + 3}, expanded",
+                           *(f"note {n}" for n in range(PAGE_SIZE + 3))]
+
+
+def test_a_months_short_posts_share_a_line_that_stays_as_it_was_left():
+    old = NOW - 45 * 86400
+    view, _model, relays, _said, _edited = make(
+        article("essay", "Essay", at=NOW - 5000), note("one", at=NOW - 100),
+        note("two", at=NOW - 200), note("alone", at=old))
+    view.resize(320, 480)
+    view.set_account(Profile())
+    relays.run()
+    closed = ["Essay", "Short Posts, 2, collapsed", "alone"]
+    assert shown(view) == closed
+    line = view._rows.index(1)
+    assert not line.flags() & Qt.ItemFlag.ItemIsSelectable      # no post: not to be deleted
+    # A click opens it and leaves the selection where it was.
+    select(view, 0)
+    QTest.mouseClick(view._list.viewport(), Qt.MouseButton.LeftButton,
+                     pos=view._list.visualRect(line).center())
+    opened_list = ["Essay", "Short Posts, 2, expanded", "one", "two", "alone"]
+    assert shown(view) == opened_list and view.current_item().title == "Essay"
+    # Left goes from a row to its line, and then closes it; Right opens it.
+    select(view, 3)
+    QTest.keyClick(view._list, Qt.Key.Key_Left)
+    assert view._list.currentIndex().row() == 1
+    QTest.keyClick(view._list, Qt.Key.Key_Left)
+    assert shown(view) == closed
+    # A search looks through closed lines too, and leaves them as they were.
+    view.set_search_text("two")
+    assert shown(view) == ["two"]
+    view.set_search_text("")
+    assert shown(view) == closed
+    view._list.setCurrentIndex(view._rows.index(1))
+    QTest.keyClick(view._list, Qt.Key.Key_Right)
+    view.refresh()
+    relays.run()
+    assert shown(view) == opened_list and view._list.currentIndex().row() == 1
+
+
+def test_one_post_is_said_to_be_public_and_two_are_not():
+    for posts, says in (([note("hello")], True), ([note("hello"), article("a", "A")], False)):
+        view, _model, relays, _said, _edited = make(*posts)
+        published = []
+        view.has_published.connect(published.append)
+        view.set_account(Profile())
+        relays.run()
+        assert view._public_line.isVisibleTo(view) == says
+        assert view._public_line.label.text() == "Public. Everyone can read these."
+        assert published and set(published) == {PK}
 
 
 def test_some_relays_not_answering_is_said_by_nobody():
@@ -246,7 +307,7 @@ def test_load_more_that_failed_says_so_and_stays_the_way_to_try_again():
     view._list.setCurrentIndex(last)
     QTest.keyClick(view._list, Qt.Key.Key_Return)
     relays.run()
-    assert rows.rowCount() == PAGE_SIZE + 1 and not model.has_more
+    assert rows.rowCount() == PAGE_SIZE + 2 and not model.has_more
 
 
 # -- actions --------------------------------------------------------------------------------
@@ -454,8 +515,7 @@ def test_a_deletion_no_relay_took_offers_try_again(answered_alerts):
         ("Cancel", alerts.CANCEL), ("Try Again", alerts.DEFAULT)]
     assert R1 in failure["details"]
     relays.run()
-    assert shown(view) == ("Nothing Published Yet",
-                           "What you publish appears here, each with its link.", False, False)
+    assert shown(view) == NOTHING_PUBLIC
 
 
 def test_relays_that_refused_are_not_blamed_on_the_connection(answered_alerts):

@@ -442,6 +442,34 @@ def _draw_lock(painter: QPainter, ink: QColor) -> None:
     painter.drawRoundedRect(QRectF(3.5, 8, 11, 8), 1.6, 1.6)
 
 
+def _draw_globe(painter: QPainter, ink: QColor) -> None:
+    """The world: everyone can read it."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QPointF(9, 9), 6.7, 6.7)
+    painter.drawLine(QPointF(2.3, 9), QPointF(15.7, 9))
+    meridian = QPainterPath(QPointF(9, 2.3))
+    meridian.cubicTo(QPointF(13.1, 5.6), QPointF(13.1, 12.4), QPointF(9, 15.7))
+    meridian.cubicTo(QPointF(4.9, 12.4), QPointF(4.9, 5.6), QPointF(9, 2.3))
+    painter.drawPath(meridian)
+
+
+def _draw_team(painter: QPainter, ink: QColor) -> None:
+    """Two people, one behind the other: an editorial team."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QPointF(6.6, 6), 2.5, 2.5)
+    front = QPainterPath(QPointF(1.9, 14.6))
+    front.cubicTo(QPointF(2.2, 11.7), QPointF(4.1, 10.2), QPointF(6.6, 10.2))
+    front.cubicTo(QPointF(9.1, 10.2), QPointF(11, 11.7), QPointF(11.3, 14.6))
+    painter.drawPath(front)
+    behind = QPainterPath(QPointF(11.4, 3.8))
+    behind.cubicTo(QPointF(14.1, 4), QPointF(14.1, 8), QPointF(11.4, 8.2))
+    behind.moveTo(QPointF(13.2, 10.5))
+    behind.cubicTo(QPointF(14.9, 11), QPointF(15.9, 12.4), QPointF(16.1, 14.6))
+    painter.drawPath(behind)
+
+
 def _draw_video(painter: QPainter, ink: QColor) -> None:
     """A frame of film with a play triangle."""
     painter.setPen(_pen(ink, 1.4))
@@ -649,16 +677,6 @@ def _draw_at(painter: QPainter, ink: QColor) -> None:
     painter.drawText(QRectF(0, -0.5, SIZE, SIZE), Qt.AlignmentFlag.AlignCenter, "@")
 
 
-def _draw_globe(painter: QPainter, ink: QColor) -> None:
-    """A globe: everyone can read it."""
-    painter.setPen(_pen(ink, 1.4))
-    painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.drawEllipse(QRectF(2, 2, 14, 14))
-    painter.drawEllipse(QRectF(5.8, 2, 6.4, 14))
-    painter.drawLine(QPointF(2.7, 6.6), QPointF(15.3, 6.6))
-    painter.drawLine(QPointF(2.7, 11.4), QPointF(15.3, 11.4))
-
-
 def _draw_computer(painter: QPainter, ink: QColor) -> None:
     """A laptop: this computer."""
     painter.setPen(_pen(ink, 1.4))
@@ -759,14 +777,14 @@ _GLYPHS = {"layout_folders": _draw_layout_folders, "layout_files": _draw_layout_
            "layout_text": _draw_layout_text, "plus": _draw_plus,
            "reveal": _draw_folder_open,
            "search": _draw_search, "pages": _draw_pages, "lock": _draw_lock,
+           "globe": _draw_globe, "team": _draw_team,
            "video": _draw_video, "audio": _draw_audio, "document": _draw_document,
            "alert": _draw_alert, "article": _draw_article, "note": _draw_note,
            "curation": _draw_curation, "clock": _draw_clock, "text": _draw_text,
            "spreadsheet": _draw_spreadsheet, "presentation": _draw_presentation,
            "archive": _draw_archive, "book": _draw_book, "relay": _draw_relay,
            "photo": _draw_photo, "at": _draw_at, "ellipsis": _draw_ellipsis,
-           "info": _draw_info, "globe": _draw_globe,
-           "computer": _draw_computer, "devices": _draw_devices}
+           "info": _draw_info, "computer": _draw_computer, "devices": _draw_devices}
 
 
 def paint(name: str, painter: QPainter, rect: QRectF, color: QColor) -> None:

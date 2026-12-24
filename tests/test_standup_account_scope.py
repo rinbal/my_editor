@@ -187,7 +187,7 @@ def test_signing_out_and_switching_stops_everything_that_was_running(monkeypatch
     assert window.following is not following and window.view.items() == []
     window.view.opened()                                # its list is read once it shows
     world.settle()
-    assert window.view.empty_title.text() == "Nothing Submitted Yet"
+    assert window.view.empty.title.text() == "An editorial team can read along"
     following.refresh()                                 # a late caller of the first
     following.open(entry.sid)
     world.settle()
