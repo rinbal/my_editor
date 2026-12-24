@@ -1272,7 +1272,7 @@ class PublishArticleDialog(QDialog):
             action = _("Replace Article")
             if not self._language_context and not self._slug_edit.isReadOnly():
                 message += "\n\n" + _("To keep both articles, choose a new web address.")
-                buttons.append(Button(_("Choose New Link Name…"), "rename", NORMAL))
+                buttons.append(Button(_("Choose New Web Address…"), "rename", NORMAL))
         buttons.append(Button(action, "replace", DESTRUCTIVE))
         choice = ask(self, title=title, message=message, buttons=buttons,
                      details="\n".join(full_names), caution=True, is_dark=self._is_dark, nostr=True)

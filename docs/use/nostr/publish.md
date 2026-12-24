@@ -26,7 +26,7 @@ A short post can't be changed once it is public. When it went out as you wrote i
 - **Hashtags**: **Return** or a comma makes a tag, **×** or **Backspace** removes one.
 - **Cover image**: **Choose…** from your [Media Library](media.md), drop a picture file on it, or **Remove** it. **Adjust…** frames it; 16:9 at 1600 × 900 pixels suits most readers.
 - **People**: everyone the article tags, by name: people mentioned in the text, authors it quotes, and co-authors.
-- **Show Details**: the article's **Link name**, the last part of its web address. It is made from the title until you type one.
+- **Show Details**: the article's **Web address**, the last part of its link. It is made from the title until you type one.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../images/publish-dark.png">
@@ -39,15 +39,15 @@ The article's text is your document exactly as written: headings, bold, italic, 
 
 **Updating a published article.** When MyEditor recognizes an existing article, it asks before replacing it. **Replace Article** keeps the link and the original publication date. Relays may discard the previous version, so save a copy first if you need it.
 
-**Moving to another device.** After publishing, save the text again, as a file or as a draft. MyEditor keeps with it who published it, its link name, when it first went out and which version is public. When you use the same account and link on another device, you get the replacement warning even if the relays have no copy. Older files and drafts without this record still rely on local records and relay checks.
+**Moving to another device.** After publishing, save the text again, as a file or as a draft. MyEditor keeps with it who published it, its web address, when it first went out and which version is public. When you use the same account and web address on another device, you get the replacement warning even if the relays have no copy. Older files and drafts without this record still rely on local records and relay checks.
 
 Anyone you share the Markdown file with can read this information in its `myeditor_publication` field. The draft keeps it inside the encrypted text. MyEditor leaves the field out of public articles. It contains no copy of the earlier text.
 
-Changing the title of a saved draft or published article keeps its link. To publish a separate article, click **Choose New Link Name…** when offered, enter a different name and publish again. The earlier article stays at its original link. MyEditor checks the new link before publishing. **Cancel** returns to the sheet without publishing. If MyEditor can’t check the link, choose **Try Again** to avoid replacing an article by mistake.
+Changing the title of a saved draft or published article keeps its link. To publish a separate article, click **Choose New Web Address…** when offered, enter a different name and publish again. The earlier article stays at its original link. MyEditor checks the new link before publishing. **Cancel** returns to the sheet without publishing. If MyEditor can’t check the link, choose **Try Again** to avoid replacing an article by mistake.
 
 ## Article Details
 
-**View > Article Details** (**⌥⌘I** / **Ctrl+F5**) opens the same details in a panel beside the document, as Pages has its inspector: first the check before publishing, then title, summary, cover, hashtags, authors, and under **Advanced** the link name and when it first went out. What you type there belongs to the article at once, and the publish sheet shows the same.
+**View > Article Details** (**⌥⌘I** / **Ctrl+F5**) opens the same details in a panel beside the document, as Pages has its inspector: first the check before publishing, then title, summary, cover, hashtags, authors, and under **Advanced** the web address and when it first went out. What you type there belongs to the article at once, and the publish sheet shows the same.
 
 A Markdown file keeps these details in its front matter, the block at its top that Jekyll, Hugo and Obsidian use. MyEditor changes only the lines you changed, in the file's own style, and leaves everything else in that block as written.
 
