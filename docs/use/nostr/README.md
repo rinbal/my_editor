@@ -22,6 +22,7 @@ Afterwards your picture sits at the right end of the tab row. Beside it, every t
 - A lock and **Private**: only you.
 - A globe and **Public**: everyone. **View** beside it opens the text as readers see it.
 - A globe and **Public, changed**: everyone reads the version before your changes, until you publish them.
+- A lock and **Draft**: MyEditor could not check yet whether an earlier version of this text is public, because you are offline or it belongs to another of your accounts.
 
 Click it to see since when, under which name, and where the text is kept, and to copy the link.
 
