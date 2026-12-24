@@ -592,6 +592,29 @@ def _draw_archive(painter: QPainter, ink: QColor) -> None:
         painter.drawLine(QPointF(7.5, y), QPointF(10.5, y))
 
 
+def _draw_tray(painter: QPainter, ink: QColor) -> None:
+    """An arrow into a tray: what is brought in from elsewhere."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    tray = QPainterPath(QPointF(2.6, 9.8))
+    tray.lineTo(2.6, 13.6)
+    tray.quadTo(2.6, 15.4, 4.4, 15.4)
+    tray.lineTo(13.6, 15.4)
+    tray.quadTo(15.4, 15.4, 15.4, 13.6)
+    tray.lineTo(15.4, 9.8)
+    painter.drawPath(tray)
+    painter.drawLine(QPointF(9, 2.4), QPointF(9, 11))
+    arrow = QPainterPath(QPointF(5.8, 8))
+    arrow.lineTo(9, 11.2)
+    arrow.lineTo(12.2, 8)
+    painter.drawPath(arrow)
+
+
+def tray(color: QColor) -> QIcon:
+    """The import: an arrow into a tray."""
+    return _icon(_draw_tray, color)
+
+
 def _draw_book(painter: QPainter, ink: QColor) -> None:
     painter.setPen(_pen(ink, 1.4))
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -740,7 +763,8 @@ _GLYPHS = {"layout_folders": _draw_layout_folders, "layout_files": _draw_layout_
            "alert": _draw_alert, "article": _draw_article, "note": _draw_note,
            "curation": _draw_curation, "clock": _draw_clock, "text": _draw_text,
            "spreadsheet": _draw_spreadsheet, "presentation": _draw_presentation,
-           "archive": _draw_archive, "book": _draw_book, "relay": _draw_relay,
+           "archive": _draw_archive, "tray": _draw_tray, "book": _draw_book,
+           "relay": _draw_relay,
            "photo": _draw_photo, "at": _draw_at, "ellipsis": _draw_ellipsis,
            "info": _draw_info, "globe": _draw_globe}
 

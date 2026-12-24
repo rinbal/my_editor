@@ -88,7 +88,7 @@ def stylesheet(is_dark: bool) -> str:
     accent = r.selection
     ok = r.success
     err = r.error
-    link, ring = r.ink, r.focus
+    ring = r.focus
     # A pull-down keeps room for its arrow after its title: the arrow, and
     # as much space again before it (a pixel less with the focus ring, so
     # it keeps its size). It is as wide as that, not the width a short
@@ -131,19 +131,27 @@ def stylesheet(is_dark: bool) -> str:
         background: {field}; color: {fg}; border: 2px solid {ring};
         padding: 5px {arrow_room - 1}px 5px 13px;
     }}
-    QPushButton#link {{
-        border: {LINK_EDGE}px solid transparent; border-radius: 3px; background: transparent;
-        color: {link}; padding: 0px; min-width: 0;
-    }}
-    QPushButton#link:hover {{ text-decoration: underline; }}
-    QPushButton#link:focus {{ border-color: {appearance.roles(is_dark).focus}; }}
-    QPushButton#link[tone="destructive"] {{ color: {r.error}; }}
-    QPushButton#link:disabled {{ color: {muted}; }}
+    {link_stylesheet(is_dark)}
     QRadioButton {{ font-weight: 600; }}
     QProgressBar {{
         background: {field}; border: 1px solid {border}; border-radius: 3px; max-height: 6px;
     }}
     QProgressBar::chunk {{ background: {accent}; border-radius: 2px; }}
+    """
+
+
+def link_stylesheet(is_dark: bool) -> str:
+    """The look of a :func:`link_button`."""
+    r = appearance.roles(is_dark)
+    return f"""
+    QPushButton#link, QPushButton#link:hover, QPushButton#link:pressed {{
+        border: {LINK_EDGE}px solid transparent; border-radius: 3px; background: transparent;
+        color: {r.ink}; padding: 0px; min-width: 0;
+    }}
+    QPushButton#link:hover {{ text-decoration: underline; }}
+    QPushButton#link:focus {{ border-color: {r.focus}; }}
+    QPushButton#link[tone="destructive"] {{ color: {r.error}; }}
+    QPushButton#link:disabled {{ color: {r.muted}; }}
     """
 
 
