@@ -237,8 +237,9 @@ class SettingsWindow(QDialog):
         upload_column.setSpacing(4)
         upload_column.addWidget(self.upload, 0, Qt.AlignLeft)
         upload_column.addWidget(self._help(
-            _("Pictures, audio and video you add stay on this computer until you publish. "
-              "Right Away puts them on your media servers as soon as you add them.")))
+            _("Pictures, audio and video you add stay private until you publish. Right Away "
+              "puts them on your media servers as soon as you add them, where anyone with "
+              "a link can view them.")))
         self._upload_label = self._label(_("Upload files:"), self.upload, nostr=True)
         form.addRow(self._upload_label, self._upload_box)
 

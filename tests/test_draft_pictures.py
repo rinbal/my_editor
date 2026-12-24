@@ -10,7 +10,7 @@ import time
 import types
 
 import pytest
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QBuffer, QIODevice, QObject, QTimer, Signal
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtNetwork import QNetworkReply
 from PySide6.QtWidgets import QApplication
@@ -39,13 +39,19 @@ def until(done, seconds=8.0):
 
 
 def picture(color: str) -> bytes:
-    from PySide6.QtCore import QBuffer, QIODevice
     image = QImage(40, 30, QImage.Format.Format_RGB32)
     image.fill(QColor(color))
     out = QBuffer()
     out.open(QIODevice.OpenModeFlag.WriteOnly)
     image.save(out, "PNG")
     return bytes(out.data())
+
+
+class Deletion(QObject):
+    """DraftBulkDeleteJob's word that a relay took a deletion."""
+
+    tombstoned = Signal(str, str)
+    finished = Signal(int, list)
 
 
 class Servers:
@@ -182,3 +188,74 @@ def test_a_drafts_files_go_from_one_computer_to_the_next_and_are_public_only_onc
     for sha in (sea.sha256, film.sha256):
         assert f"https://media.example/{sha}" in published[0]
     assert servers.files[f"https://media.example/{film.sha256}"] == VIDEO
+
+
+def test_a_note_opens_with_its_picture_in_place_and_is_saved_again_as_it_was(computer):
+    here = computer("here")
+    ed = here.new_tab()
+    ed.textCursor().insertText("Look: ")
+    sea = here._asset_manager.adopt_bytes(picture("teal"), alt="Sea")
+    here._insert_asset(ed, sea, alt="")
+    ed.textCursor().insertText(" at six")
+    wire = save_draft(here, ed, kind=StashKind.NOTE)
+
+    there = computer("there")
+    record = arrives(there, wire)
+    assert record.snippet == "Look: at six"
+    there._on_panel_open_draft("two-weeks")
+    opened = there.current_editor()
+    assert opened.toPlainText() == ed.toPlainText()
+    assert list(iter_image_names(opened.document())) == [sea.key]
+    assert save_draft(there, opened, kind=StashKind.NOTE) == wire
+
+
+def test_a_file_saved_while_its_pictures_are_on_their_way_is_written_whole(
+        computer, tmp_path, monkeypatch):
+    here, servers = computer("here"), computer.servers
+    ed, sea, film, cover = article(here)
+    wire = save_draft(here, ed)
+    servers.online = False
+    there = computer("there")
+    arrives(there, wire)
+    there._on_panel_open_draft("two-weeks")
+    opened = there.current_editor()
+    there._set_article_details(opened, there._article_details_of(opened).with_changes(
+        summary="What the hand still looked for."))
+    path = tmp_path / "Two Weeks.md"
+    box, shown = fake_alert(click="Cancel")
+    monkeypatch.setattr(alerts, "Alert", box)
+    assert there._save_to(str(path)) is False
+    until(lambda: shown)
+    assert shown[0].title.startswith("Couldn’t load “") and not path.exists()
+    assert shown[0].message.endswith("The document was not saved.")
+
+    servers.online = True
+    there._save_to(str(path))
+    until(path.exists)
+    text = path.read_text(encoding="utf-8")
+    assert "myeditor-asset" not in text and "#enc" not in text and "key=" not in text
+    beside = {f.name.split(".")[0] for f in (tmp_path / "Two Weeks_media").iterdir()}
+    assert beside == {sea.sha256, film.sha256, cover.sha256}
+    assert f"image: Two Weeks_media/{cover.sha256}.png" in text.replace('"', "")
+
+
+def test_a_deleted_draft_takes_its_encrypted_files_along_but_none_another_draft_names(computer):
+    here, servers = computer("here"), computer.servers
+    ed, sea, film, cover = article(here)
+    wire = save_draft(here, ed)
+    arrives(here, wire)
+    other = here.new_tab()
+    here._insert_asset(other, sea, alt="Sea")
+    arrives(here, save_draft(here, other), identifier="other")
+    kept = here._draft_store.get("other").files[sea.sha256].cipher_sha256
+
+    run = Deletion()
+    here._draft_media.follow_deletion(run, ["two-weeks"], ME)
+    here._draft_store.remove("two-weeks")
+    run.tombstoned.emit("two-weeks", "e")
+    run.finished.emit(1, [])
+
+    gone = {sha for sha, _server in servers.deleted}
+    assert len(gone) == 2 and kept not in gone
+    assert here._draft_media.copies.has(sea.sha256)
+    assert not here._draft_media.copies.has(cover.sha256), "saved again, it is sent again"

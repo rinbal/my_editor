@@ -11191,7 +11191,7 @@ class MainWindow(QMainWindow):
         if asset.is_uploaded:
             words = ""
         elif state is AssetState.FAILED:
-            words = _("Couldn’t upload. Publishing or saving as a draft tries again.")
+            words = _("Couldn’t upload. Publishing tries again.")
         elif uploading:
             meter = self._upload_meter(asset)
             words = meter.words() if meter is not None else _("Preparing…")
@@ -11199,7 +11199,7 @@ class MainWindow(QMainWindow):
         elif self._draft_media.copies.has(asset.sha256):
             words = ""                  # its badge says it is private
         else:
-            words = _("Not uploaded yet. Publishing or saving as a draft uploads it.")
+            words = _("Not uploaded yet. Publishing uploads it.")
         self._want_poster(self._media_file_of(asset), asset.mime)
         return media_card.render(title, words, dark=self.is_dark_theme, mime=asset.mime,
                                  poster=self._poster_frames.get(asset.sha256),

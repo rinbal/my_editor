@@ -37,7 +37,7 @@ from ..blossom.errors import ERROR_CODES, friendly_message
 from ..blossom.store import MediaFile
 from ..draft_files import DraftFile, copies_only_of, file_shown, for_showing
 from ..draft_store import DraftState
-from ..media.draft_copies import DraftCopies
+from ..media.draft_copies import ACCOUNT_LEFT, DraftCopies
 
 _NAME = re.compile(rf"{ASSET_KEY.pattern}(?:{WIDE_SUFFIX})?")
 _DESCRIBED = re.compile(r"!\[((?:[^\[\]\\]|\\.)*)\]\(")
@@ -96,7 +96,10 @@ class DraftMedia(QObject):
         def failed(sha: str, code: str) -> None:
             over()
             left = [a for a in assets if not self.copies.has(a.sha256)]
-            if code == ERROR_CODES.UNSUPPORTED_TYPE:
+            if code == ACCOUNT_LEFT:
+                window.status.showMessage(
+                    _("The draft was not saved: another account is in use."), nostr=True)
+            elif code == ERROR_CODES.UNSUPPORTED_TYPE:
                 # Not one of the servers takes a file it can't look into.
                 if self._agree_to_open(left):
                     window._wait_for_uploads(ed, left, going[1], draft=True)
@@ -137,6 +140,9 @@ class DraftMedia(QObject):
         window = self._window
 
         def failed(sha: str, code: str) -> None:
+            if code == ACCOUNT_LEFT:
+                window.status.showMessage(consequence, nostr=True)
+                return
             name = window._file_label(window._asset_manager.get(sha), sha)
             if ask(window, title=_("Couldn’t load “{name}”").format(name=name),
                    message=" ".join(filter(None, (friendly_message(code), consequence))),
@@ -186,12 +192,9 @@ class DraftMedia(QObject):
     def unlearn(self, _identifier: str = "") -> None:
         """A draft is gone, deleted here or on another device, maybe with
         its copies: only what the drafts left name is still counted on. A
-        file on this computer is sent anew when it is saved again; one that
-        is not stays known, it may still be there."""
-        named = {file.cipher_sha256 for record in self._window._draft_store
-                 for file in record.files.values()}
-        self.copies.forget(file.cipher_sha256 for file in self.copies.all_here()
-                           if file.cipher_sha256 not in named)
+        file on this computer is sent anew when it is saved again."""
+        self.copies.forget(self.copies.left_by_drafts(
+            file for record in self._window._draft_store for file in record.files.values()))
         for record in self._window._draft_store:
             self.copies.learn(record.files)
 

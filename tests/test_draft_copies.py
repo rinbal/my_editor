@@ -144,9 +144,14 @@ def test_another_account_knows_nothing_of_the_last_ones_files(tmp_path):
     here.copies.learn({file.sha256: file})
     got = []
     here.copies.fetch(file, lambda *answer: got.append(answer))
+    waiting = here.copies.bring([PNG_SHA])
+    ended = []
+    waiting.failed.connect(lambda _sha, code: ended.append(code))
+    waiting.start()
     here.copies.clear()
     QApplication.processEvents()
     assert not here.copies.has(PNG_SHA) and got == []
+    assert ended == [draft_copies.ACCOUNT_LEFT], "what waited for it is told, once"
 
 
 def test_a_copy_deleted_in_the_media_library_is_not_counted_on_any_more(tmp_path):
@@ -155,3 +160,18 @@ def test_a_copy_deleted_in_the_media_library_is_not_counted_on_any_more(tmp_path
     here.copies.learn({file.sha256: file})
     here.store.file_deleted.emit(file.cipher_sha256)
     assert not here.copies.has(PNG_SHA)
+
+
+def test_a_draft_deleted_with_its_copy_leaves_the_copy_another_draft_names(tmp_path):
+    mine, _cipher = _copy()
+    others, cipher = _copy("https://two.example")
+    there = _Computer(tmp_path)
+    there.answers[others.urls[0]] = cipher
+    there.copies.learn({PNG_SHA: mine})
+    assert there.copies.left_by_drafts([]) == [], "all there is of it: it may still be there"
+    there.copies.forget(there.copies.left_by_drafts([others]))
+    there.copies.learn({PNG_SHA: others})
+    got = []
+    there.copies.fetch(there.copies.of([PNG_SHA])[PNG_SHA], lambda *answer: got.append(answer))
+    until(lambda: got)
+    assert got == [(PNG_BYTES, "")]

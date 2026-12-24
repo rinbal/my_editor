@@ -40,8 +40,8 @@ Spell checking uses your system's own checker. Links you click open in your brow
 
 Nostr is optional, and nothing of it is active until you create or connect an account. Once you do, MyEditor talks to Nostr relays and media servers for the things you use: publishing, drafts, the Media Library and imports.
 
-- Drafts are encrypted to your own key before they leave the computer. Only you can read them.
+- Drafts are encrypted to your own key before they leave the computer, with their pictures, sound and films. Only you can read them. A media server sees that you store encrypted files, their size and when they are fetched, not what is in them.
 - With a signer app, your private key never enters MyEditor. An account kept on this computer stores its key in a file only your user account can read.
-- What you upload to a media server can be opened by anyone who has its link. MyEditor says so wherever you upload.
+- What you publish, or add to the Media Library, can be opened by anyone who has its link. MyEditor says so before it uploads.
 
 [Publishing to Nostr](nostr/README.md) explains each part.

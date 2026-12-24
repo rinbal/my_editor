@@ -11,6 +11,19 @@ A Nostr draft is a private copy of your work, kept on your relays and encrypted 
 
 An article draft keeps the article's details too: its title, summary, cover, hashtags and the date it first went out. Publishing from a draft offers them all.
 
+## Pictures, audio and video in a draft
+
+They are as private as the text. When you save a draft, MyEditor encrypts each new picture, sound or film, the cover included, and puts the encrypted copy on your [media servers](media.md#media-servers). Only you can open it: the key is inside the draft, which is encrypted to you.
+
+- **On another computer** with the same account, open the draft and its pictures appear. Sound and films load when you play them (up to 100 MB each). A small lock marks what only you can see.
+- **When you publish**, MyEditor asks, then uploads the pictures for everyone. The published text holds only their public addresses.
+- **Editing a published article**: its pictures are public already and stay as they are. New ones are private until you publish again.
+- **Older drafts** whose pictures were uploaded for everyone stay as they are. MyEditor does not upload them again.
+- **Without a connection**, nothing is half saved: MyEditor says what is missing, with **Try Again**, and your text stays in its tab. If it is a picture on its way to you, wait or try again before you save the draft as a file.
+- **Your media servers don't take encrypted files?** A few don't. MyEditor then asks before it uploads anything that others could open. To keep it private, click **Cancel** and add another server in **Media Servers…**.
+- **In another app**, or an older MyEditor, the text is all there, but the picture may not show. Publish such a draft from MyEditor: another app would publish an address nobody else can open.
+- **When you delete a draft**, MyEditor also asks your media servers to delete its encrypted copies, unless another draft uses them. Copies of a picture you only took out of a draft, or have published since, stay on the servers, unreadable to anyone else. The Media Library lists them under **Encrypted Files**, where you can delete them.
+
 ## When your signer app is asleep
 
 With a signer app, it is the signer that opens your drafts. While it does not answer (the phone is asleep, or the app is closed), the Drafts panel lists the drafts that are open and says the rest in one line, for example "48 drafts are locked until your signer app answers.", with **Try Again**. MyEditor asks again every minute, and when you come back to it; the drafts open as soon as your signer answers.

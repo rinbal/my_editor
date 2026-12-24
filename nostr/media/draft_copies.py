@@ -61,6 +61,8 @@ _DOWNLOAD_CODES = {
     "missing": ERROR_CODES.FILE_GONE, "wrong_file": ERROR_CODES.HASH_MISMATCH,
     "too_large": ERROR_CODES.HASH_MISMATCH, "unsafe": ERROR_CODES.FILE_GONE,
 }
+# Another account is in use since: said to whoever still waits, no one else.
+ACCOUNT_LEFT = "account_left"
 _LATER = (ERROR_CODES.NETWORK_UNAVAILABLE, ERROR_CODES.RATE_LIMITED)
 
 Fetched = Callable[[Optional[bytes], str], None]          # the file, or why not
@@ -96,6 +98,8 @@ class DraftCopies(QObject):
     picture_ready = Signal(str)
     # Where a file is has changed: sent, or fetching it began or ended.
     moved = Signal()
+    # Another account is in use, or none (clear).
+    cleared = Signal()
 
     def __init__(self, *, assets, store, loader, servers: Callable[[], Iterable[str]],
                  decoder: Callable[[bytes], Optional[object]],
@@ -129,6 +133,7 @@ class DraftCopies(QObject):
         downloads, self._downloads = self._downloads, {}
         for job in downloads.values():
             job.cancel()
+        self.cleared.emit()
 
     def learn(self, files: Mapping[str, DraftFile]) -> None:
         """What a draft just read, or saved, names."""
@@ -155,9 +160,16 @@ class DraftCopies(QObject):
     def of(self, shas: Iterable[str]) -> Dict[str, DraftFile]:
         return {sha: self._files[sha] for sha in shas if sha in self._files}
 
-    def all_here(self) -> List[DraftFile]:
-        """The files known that are on this computer too."""
-        return [file for sha, file in self._files.items() if self._assets.has_bytes(sha)]
+    def left_by_drafts(self, named: Iterable[DraftFile]) -> List[str]:
+        """The copies no draft names any more (``named``: what the drafts
+        do) that nothing here needs: the file is on this computer, or a
+        draft names another copy of it. One that is all there is of a file
+        stays known, it may still be on its server."""
+        copies = {file.cipher_sha256: file.sha256 for file in named}
+        files = set(copies.values())
+        return [file.cipher_sha256 for sha, file in self._files.items()
+                if file.cipher_sha256 not in copies
+                and (sha in files or self._assets.has_bytes(sha))]
 
     def is_coming(self, sha256: str) -> bool:
         """Whether the picture is being fetched for a document."""
@@ -373,6 +385,7 @@ class _OneByOne(QObject):
         self._copies = copies
         self._left = list(dict.fromkeys(shas))
         self._over = False
+        copies.cleared.connect(self._account_left)
 
     def start(self) -> None:
         QTimer.singleShot(0, self, self._next)
@@ -390,6 +403,11 @@ class _OneByOne(QObject):
         else:
             self._over = True
             self.done.emit()
+
+    def _account_left(self) -> None:
+        if not self._over:
+            self._over = True
+            self.failed.emit(self._left[0] if self._left else "", ACCOUNT_LEFT)
 
     def _fail(self, code: str) -> None:
         QTimer.singleShot(0, self, lambda: self._say_failed(code))
