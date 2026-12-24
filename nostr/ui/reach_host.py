@@ -26,7 +26,7 @@ from dataclasses import replace
 from typing import List, NamedTuple, Optional, Tuple
 
 import shiboken6
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, Qt, QTimer
 
 from i18n import _
 
@@ -199,6 +199,12 @@ class ReachHost(QObject):
         """Whether publishing ``ed`` would change nothing for readers."""
         if self._article_named(ed)[1] != article.identifier:
             return False                        # another address: another article
+        if article.author != self._account():
+            # Its details are not at hand under another account, its words are.
+            words = fingerprint(content)
+            if getattr(ed, "_words_published", (None,))[0] != article.event_id:
+                ed._words_published = (article.event_id, words)
+            return ed._words_published[1] == words
         now = self.fingerprint_of(ed, content)
         same = getattr(ed, "_reads_as_published", None)
         if same is None or same[0] != article.event_id:
@@ -207,7 +213,10 @@ class ReachHost(QObject):
             here = self._window._first_publications.version(article.event_id)
             same = ed._reads_as_published = (
                 article.event_id, here.digest if here is not None else article.digest or now)
-        return now in (same[1], article.digest)
+        as_out = now in (same[1], article.digest)
+        if as_out:
+            ed._words_published = (article.event_id, fingerprint(content))
+        return as_out
 
     def reads_as_published(self, ed) -> None:
         """``ed`` shows the article as readers see it, however its Markdown
@@ -220,6 +229,7 @@ class ReachHost(QObject):
             return
         digest = self.fingerprint_of(ed)
         ed._reads_as_published = (article.event_id, digest)
+        self._remember(article, digest)
         own = getattr(ed, "_published_article", None)
         details = self._window._article_details_of(ed)
         if own is not None and own is details:
@@ -228,6 +238,11 @@ class ReachHost(QObject):
         elif details.publication is not None:
             self._window._set_article_details(ed, details.with_changes(
                 publication=replace(details.publication, digest=digest)))
+
+    def _remember(self, out: Published, digest: str) -> None:
+        if out.event_id:
+            self._window._first_publications.went_out(out.event_id, Version(
+                out.author, out.identifier, out.version_at, digest))
 
     def restore(self, ed, short_post: object) -> None:
         """``ed`` came back after a restart: the short post it went out as
@@ -277,7 +292,11 @@ class ReachHost(QObject):
         others = [row.itemAt(i).widget() for i in range(row.count())]
         others = sum(widget.sizeHint().width() + row.spacing() for widget in others
                      if widget not in (None, self.pill, self.button) and not widget.isHidden())
-        room = self._window.tabs.width() - others - TABS_ROOM
+        tabs = self._window.tabs
+        left = tabs.cornerWidget(Qt.Corner.TopLeftCorner)
+        if left is not None and not left.isHidden():
+            others += left.sizeHint().width()
+        room = tabs.width() - others - TABS_ROOM
         self.pill.set_compact(False)
         word = 0 if self.pill.isHidden() else self.pill.sizeHint().width() + row.spacing()
         self.pill.set_compact(room < word)
@@ -399,13 +418,9 @@ class ReachHost(QObject):
             return False
         if short_post is not None:
             ed._short_post = short_post
+            self._remember(short_post, short_post.digest)
         else:
             self.reads_as_published(ed)
-        out = short_post or self._article_out(ed)
-        if out is not None:
-            self._window._first_publications.went_out(out.event_id, Version(
-                out.author, out.identifier, out.version_at,
-                out.digest if short_post is not None else self.fingerprint_of(ed)))
         self.refresh()
         if ed is not self._window.current_editor() or not self.pill.isVisible():
             return False

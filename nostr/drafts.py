@@ -249,13 +249,20 @@ def _copy_private_fields(source: dict, payload: dict) -> None:
 _last_written: Dict[str, int] = {}
 
 
-def wrap_time(pubkey_hex: str, identifier: str, *, after: int = 0) -> int:
-    """When a new version of a draft is dated: now, but always after the
-    last version this app wrote and after ``after`` (the newest version
-    known from the relays), so the newest save is the one relays keep."""
+def note_version(pubkey_hex: str, identifier: str, created_at: int) -> None:
+    """A version known from elsewhere, of the draft or the article it is
+    of: the next one written here comes after it, also where the other
+    computer's clock is ahead."""
     key = f"{pubkey_hex.lower()}:{identifier}"
-    created_at = max(int(time.time()), _last_written.get(key, 0) + 1, int(after) + 1
-                     if after else 0)
+    _last_written[key] = max(_last_written.get(key, 0), int(created_at))
+
+
+def wrap_time(pubkey_hex: str, identifier: str) -> int:
+    """When a new version of a draft is dated: now, but always after the
+    last version this app wrote or knows of (note_version), so the newest
+    save is the one relays keep."""
+    key = f"{pubkey_hex.lower()}:{identifier}"
+    created_at = max(int(time.time()), _last_written.get(key, 0) + 1)
     _last_written[key] = created_at
     return created_at
 

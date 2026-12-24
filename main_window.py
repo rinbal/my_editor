@@ -295,6 +295,7 @@ from nostr.drafts import (
     build_inner_event,
     derive_title_from_markdown,
     new_note_identifier,
+    note_version,
     serialize_inner_event,
 )
 from nostr.known_people import KnownPeople, Person
@@ -3757,6 +3758,7 @@ class MainWindow(QMainWindow):
             row.addWidget(self._layout_holder)
             self._layout_holder.show()
         self._bar_leading.setVisible(host == "bar")
+        self._reach.fit()                       # beside the tabs, or no longer
 
     def _host_alone(self) -> str:
         """Where the layout control stands with nothing beside the
@@ -11658,6 +11660,7 @@ class MainWindow(QMainWindow):
                 if (own and own["groupId"] == link["groupId"] and (own.get("owner") or signer) == signer
                         and self._article_details_of(ed).identifier == d):
                     self._multilingual.published(ed, event, paired_source=True)
+                    self._reach.reads_as_published(ed)
                     return
         else:
             # The active version is the editor that opened this sheet, even
@@ -13228,6 +13231,16 @@ class MainWindow(QMainWindow):
         job = self._draft_job(ed, profile, choice, inner)
         job.start()
 
+    def _note_versions(self, pubkey: str, identifier: str) -> None:
+        """What is saved now comes after the draft and the article as they
+        are known, whatever the clock of the computer they came from."""
+        draft = self._draft_store.get(identifier)
+        known = [draft] if draft is not None else []
+        known += [item for item in self._published.items()
+                  if item.is_article and item.identifier == identifier and item.pubkey == pubkey]
+        for version in known:
+            note_version(pubkey, identifier, version.created_at)
+
     def _draft_job(self, ed, profile: Profile, choice: StashChoice, inner: dict,
                    signed: Optional[dict] = None, *, quiet: bool = False) -> DraftPublishJob:
         """A job that saves ``inner`` as the tab's draft, watched.
@@ -13254,6 +13267,7 @@ class MainWindow(QMainWindow):
         # again; and before starting, so a synchronous failure path can't
         # leave the tab thinking nothing is in flight.
         self._attach_active_stash(ed, job)
+        self._note_versions(profile.user_pubkey.lower(), choice.identifier)
         sent = {"signed": signed}
         was: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
         if not quiet:
