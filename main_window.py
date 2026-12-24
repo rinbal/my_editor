@@ -291,6 +291,7 @@ from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
 from nostr.first_publications import FirstPublications
 from nostr.standup.link_names import LinkNameLock, SubmittedMarks
 from nostr.standup.servers import configured_server
+from nostr.draft_files import DRAFT_FILES, as_in_draft, file_shown, files_named
 from nostr.drafts import (
     INNER_KIND_LONG_FORM,
     INNER_KIND_SHORT_NOTE,
@@ -302,6 +303,7 @@ from nostr.known_people import KnownPeople, Person
 from nostr.media.assets import ASSET_SCHEME, AssetState, asset_key, parse_asset_key
 from nostr.imports.sources.nostr import RelayQueryAdapter
 from nostr.media.manager import MAX_MEDIA_BYTES, AssetManager
+from nostr.media.draft_copies import DraftCopies
 from nostr.media.media_visibility import PRIVATE, MediaVisibility
 from nostr.media.private_library import PrivateLibrary
 from nostr.media.upload_wait import UploadWait
@@ -326,6 +328,7 @@ from nostr.relay import RelayPool
 from nostr.search import Nip50SearchClient
 from nostr.signer_limits import size_detail
 from nostr.ui.connect_dialog import ConnectDialog
+from nostr.ui.draft_media import DraftMedia
 from nostr.ui.profile_chip import ProfileChip
 from nostr.ui.draft_conflict_banner import DraftConflictBanner
 from nostr.ui.drafts_panel import DraftsPanel
@@ -908,6 +911,17 @@ class MainWindow(QMainWindow):
         # What waits for files to be uploaded first, by document and
         # purpose (publishing, or saving a draft): _after_uploads.
         self._upload_waits = {}
+        # Drafts are private, their pictures, audio and video too: the
+        # encrypted copies of the account in use (nostr/ui/draft_media.py).
+        self._draft_media = DraftMedia(self, DraftCopies(
+            assets=self._asset_manager, store=self._media_store,
+            loader=self._media_image_loader, servers=self._server_list.recovery_servers,
+            decoder=image_safety.decode_image_bytes, parent=self))
+        self._draft_store.record_changed.connect(self._draft_media.learn)
+        self._draft_store.record_removed.connect(self._draft_media.unlearn)
+        self._draft_store.cleared.connect(self._draft_media.copies.clear)
+        self._draft_media.copies.moved.connect(self._redraw_badges)
+        self._web_images.ready.connect(self._draft_media.picture_ready)
         # Audio and video uploading from a document show how far they have
         # got on their cards (the upload's own indicator), redrawn while
         # any is on its way so the bar keeps moving.
@@ -3539,7 +3553,8 @@ class MainWindow(QMainWindow):
         # already owns, so there is one cache, one URL policy and one
         # place where an image request can be made.
         self._drafts_panel.set_preview_image_loader(self._media_image_loader)
-        self._drafts_panel.set_preview_pictures(self._text_picture, self._web_images.ready)
+        self._drafts_panel.set_preview_pictures(
+            self._text_picture, self._draft_media.picture_ready, self._play_media_url)
         self._drafts_panel.set_active_profile(self._profile_store.default())
         # The panel's outbound actions all route back through the host.
         self._drafts_panel.open_draft.connect(self._on_panel_open_draft)
@@ -5235,12 +5250,14 @@ class MainWindow(QMainWindow):
     def _after_uploads(self, ed, then, *, draft: bool = False) -> None:
         """Run ``then()`` (publishing ``ed``, or saving it as a ``draft``)
         once everything of it on this computer only is on the media
-        servers: asked once, uploaded, and then on by itself (UploadWait),
-        as Mail sends once its attachments are ready.
+        servers, and then on by itself (UploadWait), as Mail sends once its
+        attachments are ready.
 
-        Publishing is irreversible in a way that inserting is not, so this
-        is where a file leaves the computer, and only once the person said
-        so. Files already on their way (Upload Right Away) need no asking.
+        A draft's files go there encrypted, as its text does, and nothing
+        is asked (DraftMedia.send). Publishing is irreversible in a way
+        that inserting is not, so that is where a file leaves the computer
+        as it is, and only once the person said so. Files already on their
+        way (Upload Right Away) need no asking.
         """
         if ed is None:
             then()
@@ -5248,13 +5265,34 @@ class MainWindow(QMainWindow):
         assets = self._uploads_needed(ed)
         if assets is None:
             return
+        if draft:
+            private = [asset for asset in assets if asset.upload_state not in _UPLOADING
+                       and not self._draft_media.copies.has(asset.sha256)]
+            under_way = [asset for asset in assets if asset.upload_state in _UPLOADING]
+
+            def again() -> None:
+                # Whatever was put into the text meanwhile goes too.
+                self._after_uploads(ed, then, draft=True)
+            if private:
+                self._draft_media.send(ed, private, again)
+            elif under_way:
+                self._wait_for_uploads(ed, under_way, again, draft=True)
+            else:
+                then()
+            return
+
+        def publish() -> None:
+            if any(asset.upload_state not in _UPLOADING for asset in assets) \
+                    and not self._agree_to_upload(assets):
+                return
+            self._wait_for_uploads(ed, assets, then)
         if not assets:
             then()
             return
-        if any(asset.upload_state not in _UPLOADING for asset in assets) \
-                and not self._agree_to_upload(assets, draft=draft):
-            return
-        self._wait_for_uploads(ed, assets, then, draft=draft)
+        # A draft of another computer: its files are fetched and opened
+        # here first, then uploaded for everyone to see.
+        self._draft_media.bring(ed, [asset.sha256 for asset in assets], publish, purpose=False,
+                                consequence=_("Nothing was published."))
 
     def _uploads_needed(self, ed):
         """The files of ``ed`` to upload before it goes out, or None (said
@@ -5272,47 +5310,34 @@ class MainWindow(QMainWindow):
                message=_("“{name}” is not on this computer any more. Insert it again, "
                          "or delete it, to go on.").format(name=missing[0]), nostr=True)
 
-    def _agree_to_upload(self, assets, *, draft: bool) -> bool:
+    def _agree_to_upload(self, assets) -> bool:
         count = len(assets)
-        if draft:
-            title = ngettext("Upload {count} file to save the draft?",
-                             "Upload {count} files to save the draft?", count)
-            message = ngettext(
-                "“{name}” is on this computer only. Your draft is encrypted, the file "
-                "on your media servers is not: anyone with its link can view it.",
-                "{count} files are on this computer only. Your draft is encrypted, the "
-                "files on your media servers are not: anyone with a link can view them.",
-                count)
-            action = _("Upload and Save")
-        else:
-            title = ngettext("Upload {count} file to publish?",
-                             "Upload {count} files to publish?", count)
-            message = ngettext(
-                "“{name}” is on this computer only. Readers see it once it is on your "
-                "media servers, where anyone with its link can view it.",
-                "{count} files are on this computer only. Readers see them once they are "
-                "on your media servers, where anyone with a link can view them.", count)
-            action = _("Upload and Publish")
-        return ask(self, title=title.format(count=count),
-                   message=message.format(count=count, name=self._file_label(assets[0])),
+        return ask(self,
+                   title=ngettext("Upload {count} file to publish?",
+                                  "Upload {count} files to publish?", count).format(count=count),
+                   message=ngettext(
+                       "Until now only you can see “{name}”. Readers see it once it is on your "
+                       "media servers, where anyone with its link can view it.",
+                       "Until now only you can see these {count} files. Readers see them once "
+                       "they are on your media servers, where anyone with a link can view them.",
+                       count).format(count=count, name=self._file_label(assets[0])),
                    buttons=(Button(_("Cancel"), False, CANCEL),
-                            Button(action, True, DEFAULT)), nostr=True) is True
+                            Button(_("Upload and Publish"), True, DEFAULT)), nostr=True) is True
 
     @staticmethod
-    def _file_label(asset) -> str:
-        return asset.alt or asset.sha256[:12]
+    def _file_label(asset, sha: str = "") -> str:
+        return (asset.alt or asset.sha256[:12]) if asset is not None else sha[:12]
 
-    def _wait_for_uploads(self, ed, assets, then, *, draft: bool = False) -> None:
-        """Upload ``assets`` and run ``then()`` once all are there, while
-        ``ed`` is still open. A failure stops it, saying why, with Try
-        Again. One wait per document and purpose: publishing again
-        replaces the earlier wait to publish, and leaves a draft being
-        saved alone."""
-        key = (ed, draft)
+    def _wait_on(self, ed, purpose, wait, said: str, then, failed) -> None:
+        """Say ``said`` while ``wait`` (an UploadWait, or one of its kind)
+        goes on for ``ed``, then ``then()``, or ``failed(sha256, code)``,
+        while ``ed`` (None: no document's) is still open. One wait per document and purpose:
+        publishing again replaces the earlier wait to publish, and leaves a
+        draft being saved alone."""
+        key = (ed, purpose)
         earlier = self._upload_waits.pop(key, None)
         if earlier is not None:
             earlier.cancel()
-        wait = UploadWait(self._asset_manager, [asset.sha256 for asset in assets])
         self._upload_waits[key] = wait
 
         def over() -> bool:
@@ -5321,38 +5346,43 @@ class MainWindow(QMainWindow):
                 return False
             del self._upload_waits[key]
             self.status.clearMessage()
-            return self._editor_widget_index(ed) >= 0
+            return ed is None or self._editor_widget_index(ed) >= 0
 
-        def done() -> None:
-            if over():
-                then()
+        wait.done.connect(lambda: over() and then())
+        wait.failed.connect(lambda sha, code: over() and failed(sha, code))
+        self.status.showMessage(said, nostr=True)
+        wait.start()
 
+    def _ask_upload_again(self, sha: str, code: str, consequence: str) -> bool:
+        """Say why a file did not upload, and what did not happen for it."""
+        name = self._file_label(self._asset_manager.get(sha), sha)
+        return ask(self, title=_("Couldn’t upload “{name}”").format(name=name),
+                   message=friendly_message(code) + " " + consequence,
+                   buttons=(Button(_("Cancel"), False, CANCEL),
+                            Button(_("Try Again"), True, DEFAULT)), nostr=True) is True
+
+    def _wait_for_uploads(self, ed, assets, then, *, draft: bool = False) -> None:
+        """Upload ``assets`` and run ``then()`` once all are there. A failure
+        stops it, saying why, with Try Again."""
         def failed(sha: str, code: str) -> None:
-            if not over():
-                return
-            asset = self._asset_manager.get(sha)
-            name = self._file_label(asset) if asset is not None else sha[:12]
-            again = ask(self, title=_("Couldn’t upload “{name}”").format(name=name),
-                        message=friendly_message(code) + " " + (
-                            _("The draft was not saved.") if draft else _("Nothing was published.")),
-                        buttons=(Button(_("Cancel"), False, CANCEL),
-                                 Button(_("Try Again"), True, DEFAULT)), nostr=True)
-            if again is not True or self._editor_widget_index(ed) < 0:
+            if not self._ask_upload_again(sha, code, _("The draft was not saved.") if draft
+                                          else _("Nothing was published.")) \
+                    or self._editor_widget_index(ed) < 0:
                 return
             left = self._uploads_needed(ed)
             if left is None:
                 return
+            if draft:
+                left = [asset for asset in left if asset in assets]
             if left:
                 self._wait_for_uploads(ed, left, then, draft=draft)
             else:
                 then()
 
-        wait.done.connect(done)
-        wait.failed.connect(failed)
-        self.status.showMessage(ngettext("Uploading {count} file to your media servers…",
-                                         "Uploading {count} files to your media servers…",
-                                         len(assets)).format(count=len(assets)), nostr=True)
-        wait.start()
+        self._wait_on(ed, draft, UploadWait(self._asset_manager, [a.sha256 for a in assets]),
+                      ngettext("Uploading {count} file to your media servers…",
+                               "Uploading {count} files to your media servers…",
+                               len(assets)).format(count=len(assets)), then, failed)
 
     def _cancel_upload_waits(self) -> None:
         """Nothing goes out once its account is no longer in use."""
@@ -5767,6 +5797,11 @@ class MainWindow(QMainWindow):
                                  "plain text to keep it locked, or remove its password "
                                  "first (File > Change Password…)."))
                 return False
+            if ext.endswith(('.md', '.rmd', '.rtf')) and not MainWindow._untouched(ed, path) \
+                    and not self._draft_media.all_here(
+                        ed, lambda: self._save_when_here(ed, path, then, without_colors),
+                        purpose="save", consequence=_("The document was not saved.")):
+                return False
             if ext.endswith('.pdf'):
                 return self._save_as_pdf(ed, path, then=then)
             elif ext.endswith('.rtf'):
@@ -5857,6 +5892,13 @@ class MainWindow(QMainWindow):
             # written here, _on_file_changed knows the change is this save.
             self._saved_stamps[path] = regular_files.file_stamp(path)
 
+    def _save_when_here(self, ed, path: str, then, without_colors: bool) -> None:
+        """A save goes on once the files of a draft it writes are here, in
+        the tab it was asked for."""
+        self.tabs.setCurrentIndex(self._editor_widget_index(ed))
+        if self._save_to(path, asked=True, then=then, without_colors=without_colors) and then:
+            then()
+
     @staticmethod
     def _untouched(ed, path: str) -> bool:
         """``ed`` holds the Markdown file ``path`` as it was read: never
@@ -5904,7 +5946,14 @@ class MainWindow(QMainWindow):
         ``work`` runs once they are in, then ``then()`` when it said True.
         A sheet with Cancel shows only when that takes longer than a second
         (Apple's progress pattern); closing the tab drops the work quietly.
-        One at a time: a request while another waits is refused."""
+        One at a time: a request while another waits is refused. The files
+        of a draft that are not on this computer yet come first."""
+        def again() -> None:
+            if self._with_web_pictures(ed, work, then=then) and then:
+                then()
+        if not self._draft_media.all_here(ed, again, purpose="save",
+                                          consequence=_("The document was not saved.")):
+            return False
         doc = photo_group.copy_of(ed.document())
         # A picture's address standing bare is the picture, as on the page
         # (the editor keeps it as typed).
@@ -8714,7 +8763,7 @@ class MainWindow(QMainWindow):
             address = _published_address(self._asset_named(editor, name))
             # Named apart from a link around the picture (Copy Link).
             menu.addAction(_("Copy Media Link"), lambda: self._copy_link(address))
-        elif badge.place in (media_badge.LOCAL, media_badge.FAILED):
+        elif badge.place in (media_badge.LOCAL, media_badge.PRIVATE, media_badge.FAILED):
             menu.addAction(_("Upload to Media Servers"),
                            lambda: self._upload_object(editor, name))
         else:
@@ -9200,19 +9249,22 @@ class MainWindow(QMainWindow):
         profile = self._profile_store.default()
         author = (profile.display_name or profile.npub_short()) if profile is not None else ""
         checks = []
-        local = self._not_uploaded(ed)
-        if local:
+        beside = self._only_beside(ed)
+        if beside:
             checks.append(ngettext(
                 "A file is not on your media servers yet: it shows here once publishing "
                 "has uploaded it.",
                 "{count} files are not on your media servers yet: they show here once "
-                "publishing has uploaded them.", local).format(count=local))
+                "publishing has uploaded them.", beside).format(count=beside))
         if colors:
             checks.append(_("Colors, highlights and underlines don’t reach readers."))
         if kind == NOTE:
-            text = self._publish_payload(ed, "note")[0]
+            text = self._draft_media.for_showing(
+                self._publish_payload(ed, "note", keep_local=True)[0])
             return PreviewContent(NOTE, text, author=author, names=names, checks=tuple(checks))
-        markdown = self._publish_payload(ed, "markdown")[0]
+        # A file of this app shows before it is uploaded, as readers see it.
+        markdown = self._draft_media.for_showing(
+            self._publish_payload(ed, "markdown", keep_local=True)[0])
         if rich_text.footnote_marks(ed.document()):
             checks.append(_("Some apps (Amethyst, Coracle, Damus) show footnotes as typed: "
                             "the marks in brackets and the notes at the end."))
@@ -9227,7 +9279,8 @@ class MainWindow(QMainWindow):
             # Said only for a title set on purpose: without one, the title
             # is that first heading, and nothing better can be done yet.
             checks.append(_("The first heading repeats the title, so readers see it twice."))
-        article = PreviewArticle(title=title, summary=details.summary, image=details.image,
+        article = PreviewArticle(title=title, summary=details.summary,
+                                 image=self._draft_media.for_showing(details.image),
                                  tags=tuple(details.hashtags), author=author,
                                  published_at=details.published_at or 0)
         return PreviewContent(ARTICLE, markdown, article, author, names, tuple(checks))
@@ -9242,17 +9295,14 @@ class MainWindow(QMainWindow):
         person = self._known_people.get(pubkey)
         return person.display_name if person is not None and person.display_name else None
 
-    def _not_uploaded(self, ed) -> int:
-        """How many pictures, audio and video files of the document are not
-        on the media servers yet: on this computer only, or on their way."""
-        count = 0
-        for name in dict.fromkeys(iter_image_names(ed.document())):
-            if parse_asset_key(name) is None and image_safety.is_portable_image_source(name):
-                continue
-            asset = self._asset_named(ed, name)
-            if asset is None or not asset.is_uploaded:
-                count += 1
-        return count
+    def _only_beside(self, ed) -> int:
+        """How many pictures of the document are files beside it that this
+        app has not taken in yet (publishing does): the preview has no
+        address for them."""
+        return sum(1 for name in dict.fromkeys(iter_image_names(ed.document()))
+                   if parse_asset_key(name) is None
+                   and not image_safety.is_portable_image_source(name)
+                   and self._asset_named(ed, name) is None)
 
     def _preview_image(self, ed, name: str):
         """A picture the preview names: from this app's own media (also by
@@ -9260,6 +9310,8 @@ class MainWindow(QMainWindow):
         web (_resolve_web_image)."""
         if parse_asset_key(name) is not None:
             return self._asset_manager.resolve_image(name)
+        if file_shown(name):
+            return self._draft_media.copies.image(file_shown(name))
         played = preview_module.player_card_address(name)
         if played:
             return self._player_card(played)
@@ -9753,6 +9805,7 @@ class MainWindow(QMainWindow):
         self._redraw_badges()
         if not active:
             self._cancel_upload_waits()
+            self._draft_media.copies.clear()
             self._hide_drafts_panel()
             details = getattr(self, "act_article_details", None)
             if details is not None:
@@ -10944,7 +10997,8 @@ class MainWindow(QMainWindow):
         asset = self._asset_manager.get(sha) if sha else None
         if asset is not None and asset.is_media and asset.alt:
             return asset.alt
-        return (self._media_store.name_of(sha) or None) if sha else None
+        return (self._draft_media.copies.name_of(sha) or self._media_store.name_of(sha)
+                or None) if sha else None
 
     def _outside_of(self, name: str) -> Optional[paste.Outside]:
         """How one of this app's objects (an asset) goes to another app on
@@ -11016,6 +11070,18 @@ class MainWindow(QMainWindow):
         if state in _UPLOADING:
             return media_badge.Badge(media_badge.UPLOADING, _("Uploading…"),
                                      _("On its way to your media servers."))
+        copies = self._draft_media.copies
+        if asset is not None and not asset.is_media and copies.away([asset.sha256]):
+            if copies.is_coming(asset.sha256):
+                return media_badge.Badge(media_badge.LOADING, _("Loading…"),
+                                         _("On its way from your media servers."))
+            return media_badge.Badge(media_badge.FAILED, _("Couldn’t Load"),
+                                     _("It did not come from your media servers. Open the "
+                                       "draft again to try once more."))
+        if asset is not None and copies.has(asset.sha256):
+            return media_badge.Badge(media_badge.PRIVATE, _("Private"),
+                                     _("Only you can see it. Publishing shows it to your "
+                                       "readers."))
         if asset is not None and not self._asset_manager.has_bytes(asset.sha256):
             return None                        # its bytes are gone from here
         if state is AssetState.FAILED:
@@ -11060,6 +11126,8 @@ class MainWindow(QMainWindow):
             meter = self._upload_meter(asset)
             words = meter.words() if meter is not None else _("Preparing…")
             fraction = meter.fraction() if meter is not None else None
+        elif self._draft_media.copies.has(asset.sha256):
+            words = ""                  # its badge says it is private
         else:
             words = _("Not uploaded yet. Publishing or saving as a draft uploads it.")
         self._want_poster(self._media_file_of(asset), asset.mime)
@@ -11225,7 +11293,8 @@ class MainWindow(QMainWindow):
 
     def _want_poster(self, media: MediaFile, mime: str) -> None:
         """Find a file's first frame and length, once."""
-        if media.hash in self._posters_asked or media_files.kind_of(mime) is None:
+        if media.hash in self._posters_asked or media_files.kind_of(mime) is None \
+                or self._draft_media.copies.away([media.hash]):
             return
         self._posters_asked.add(media.hash)
         self._media_posters.request(media, mime)
@@ -11255,7 +11324,7 @@ class MainWindow(QMainWindow):
     def _player_card(self, url: str):
         """The card the preview shows for the audio or video at ``url``,
         as wide as its column."""
-        found = self._media_file_at(url)
+        found = self._draft_media.play_card(url) or self._media_file_at(url)
         mime = (found[1] if found else "") or media_files.type_of(url) or "video/mp4"
         sha = found[0].hash if found else ""
         if found:
@@ -11279,7 +11348,7 @@ class MainWindow(QMainWindow):
     def _play_media_url(self, url: str) -> None:
         """A player card in the preview clicked: it plays here; an address
         that names no file this app can check opens in the browser."""
-        found = self._media_file_at(url)
+        found = self._draft_media.play_card(url) or self._media_file_at(url)
         if found is None:
             if url_safety.is_safe_media_url(url):
                 QDesktopServices.openUrl(QUrl(url))
@@ -11287,6 +11356,13 @@ class MainWindow(QMainWindow):
         self._play_media(*found, nostr=True)
 
     def _play_media(self, media: MediaFile, mime: str, name: str, *, nostr: bool = False) -> None:
+        if self._draft_media.copies.away([media.hash]):
+            # A draft's, still only on the media servers: fetched whole and
+            # opened here first, as no player can read it there.
+            self._draft_media.bring(
+                None, [media.hash], lambda: self._play_media(media, mime, name, nostr=nostr),
+                purpose="play")
+            return
         if self._media_viewer is None:
             self._media_viewer = MediaViewer(loader=self._media_image_loader,
                                              visibility=self._media_visibility,
@@ -11570,6 +11646,10 @@ class MainWindow(QMainWindow):
             inform(self, title=_("Nothing to submit"),
                    message=_("Open the text you want to submit, then choose Submit to a "
                              "Publication again."), nostr=True)
+            return
+        if not self._draft_media.all_here(ed, lambda: self._open_submit_publication(ed),
+                                          purpose=False,
+                                          consequence=_("Nothing was submitted.")):
             return
         made = self._submission_for_sheet(ed, active)
         if made is None:
@@ -12080,9 +12160,13 @@ class MainWindow(QMainWindow):
             if ed is None:
                 continue
             doc = ed.document()
-            if key not in set(iter_image_names(doc)):
+            # By each name it has here: its key, and its key with #wide.
+            names = [name for name in set(iter_image_names(doc))
+                     if photo_group.without_wide(name) == key]
+            if not names:
                 continue
-            ed.add_picture_resource(key, payload)
+            for name in names:
+                ed.add_picture_resource(name, payload)
             doc.markContentsDirty(0, doc.characterCount())
             # Its preview drew a frame where the picture was not here yet.
             pane = getattr(ed, "_preview_pane", None)
@@ -12355,7 +12439,8 @@ class MainWindow(QMainWindow):
                       "shows in the Drafts panel, or open the version that is published now."),
                     buttons=(Button(_("Open Published Version"), "published", NORMAL),
                              Button(_("Cancel"), None, DEFAULT)), nostr=True)
-            elif draft.content == str(item.event.get("content") or ""):
+            elif draft.content == as_in_draft(str(item.event.get("content") or ""),
+                                              files_named([draft.content])):
                 choice = "draft"
             else:
                 choice = ask(
@@ -12469,7 +12554,7 @@ class MainWindow(QMainWindow):
         ed = self.current_editor()
         if ed is None:
             return
-        self._load_draft_content(ed, record)
+        self._show_draft(ed, record)
         ed.document().setModified(False)
         active = self._profile_store.default()
         ed._draft_binding = DraftBinding(
@@ -12689,6 +12774,8 @@ class MainWindow(QMainWindow):
                 progress.setValue(done)
 
         job.progress.connect(on_progress)
+        self._draft_media.follow_deletion(job, [identifier for identifier, _kind in deletable],
+                                          profile)
         job.tombstoned.connect(self._on_draft_tombstoned)
         job.finished.connect(
             lambda deleted, failures: self._on_draft_deletion_finished(
@@ -12936,12 +13023,14 @@ class MainWindow(QMainWindow):
             self.status.showMessage(_("The draft was not saved: another account is in use."), nostr=True)
             return
         flavor = "markdown" if choice.kind is StashKind.ARTICLE else "note"
-        inner = self._build_inner_for_choice(
-            profile, choice, self._publish_text(ed, flavor),
-            details=self._article_details_of(ed),
-        )
+        content = self._publish_payload(ed, flavor, keep_local=True)[0]
+        details = self._article_details_of(ed)
+        inner = self._build_inner_for_choice(profile, choice, content, details=details)
         if inner is None:
             return
+        # What opens its files on the person's other devices: written into
+        # the text as it is encrypted, and nowhere else (nostr/draft_files.py).
+        inner[DRAFT_FILES] = self._draft_media.copies.of(files_named((content, details.image)))
         field = multilingual_authoring.PRIVATE_DRAFT_FIELD
 
         def fits(link) -> bool:
@@ -13499,7 +13588,7 @@ class MainWindow(QMainWindow):
             # If the tab isn't dirty, silently refresh - there's
             # nothing to conflict with.
             if not ed.document().isModified():
-                self._load_draft_content(ed, record)
+                self._show_draft(ed, record)
                 ed.document().setModified(False)
                 binding.event_id = record.event_id
                 binding.created_at = record.created_at
@@ -13538,6 +13627,12 @@ class MainWindow(QMainWindow):
             ed._markdown_source = True
         # Undo starts here: undoing the load would empty the tab.
         ed.document().clearUndoRedoStacks()
+
+    def _show_draft(self, ed, record) -> None:
+        """Put a draft in the editor, with its pictures (DraftMedia)."""
+        self._draft_media.expect(record)
+        self._load_draft_content(ed, record)
+        self._draft_media.show(ed, record)
 
     @classmethod
     def _load_draft_content(cls, ed, record) -> None:
@@ -13599,7 +13694,7 @@ class MainWindow(QMainWindow):
         ed = self.current_editor()
         if ed is None:
             return
-        self._load_draft_content(ed, record)
+        self._show_draft(ed, record)
         ed.document().setModified(False)
         self._update_tab_title()
 
@@ -13616,7 +13711,7 @@ class MainWindow(QMainWindow):
             if banner is not None:
                 banner.show()
             return
-        self._load_draft_content(ed, record)
+        self._show_draft(ed, record)
         ed.document().setModified(False)
         binding = getattr(ed, "_draft_binding", None)
         if binding is not None:

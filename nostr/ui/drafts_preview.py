@@ -1445,7 +1445,7 @@ class PreviewController(QObject):
         self._loader = None
         # The text's pictures (set_pictures): a lookup and the signal that
         # names one that arrived, or nothing, and frames.
-        self._pictures: tuple = (None, None)
+        self._pictures: tuple = (None, None, None)
         self._is_dark = True
 
         self._pending_id = ""
@@ -1507,13 +1507,13 @@ class PreviewController(QObject):
             loader.url_ready.connect(self._on_image_ready)
             loader.url_failed.connect(self._on_image_failed)
 
-    def set_pictures(self, lookup, arrived=None) -> None:
+    def set_pictures(self, lookup, arrived=None, play=None) -> None:
         """Where the full preview finds the pictures in the text
         (PreviewReader.set_pictures), or ``None`` for frames only: the
         default, so a panel built in a test fetches nothing."""
-        self._pictures = (lookup, arrived)
+        self._pictures = (lookup, arrived, play)
         if self._popover is not None:
-            self._popover.reader().set_pictures(lookup, arrived)
+            self._popover.reader().set_pictures(*self._pictures)
 
     def _disconnect_loader(self) -> None:
         if self._loader is None:

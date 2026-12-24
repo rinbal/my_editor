@@ -127,21 +127,28 @@ class FakeUploader(QObject):
     upload_finished = Signal(str, object)  # name, media record
     upload_failed = Signal(str, str)      # name, reason
     upload_failed_code = Signal(str, str)  # name, code
+    file_deleted = Signal(str)            # sha256
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.files: dict = {}
         self.calls: list = []
+        self.cancelled: list = []
         # A code: when set, ``upload_bytes`` fails inside the call, the
         # way the real store does when no profile or no server is
         # available.
         self.fail_synchronously: str | None = None
 
     def upload_bytes(self, body: bytes, *, name: str,
-                     mime_type: str = "application/octet-stream") -> None:
-        self.calls.append(SimpleNamespace(name=name, mime_type=mime_type, body=body))
+                     mime_type: str = "application/octet-stream",
+                     submission: bool = False) -> None:
+        self.calls.append(SimpleNamespace(name=name, mime_type=mime_type, body=body,
+                                          submission=submission))
         if self.fail_synchronously is not None:
             self.fail(name, self.fail_synchronously)
+
+    def cancel_upload(self, name: str) -> None:
+        self.cancelled.append(name)
 
     # -- test drivers ------------------------------------------------------
 
@@ -154,6 +161,19 @@ class FakeUploader(QObject):
     def fail(self, name: str, code: str = "UPLOAD_FAILED") -> None:
         self.upload_failed.emit(name, f"plain sentence for {code}")
         self.upload_failed_code.emit(name, code)
+
+
+class NoDraftMedia:
+    """MainWindow's draft_media where no draft has a file of its own."""
+
+    copies = SimpleNamespace(has=lambda _sha: False, away=lambda _shas: [],
+                             name_of=lambda _sha: "", is_coming=lambda _sha: False,
+                             of=lambda _shas: {})
+    all_here = staticmethod(lambda _ed, _again, **_how: True)
+    bring = staticmethod(lambda _ed, _shas, then, **_how: then())
+    for_showing = staticmethod(lambda text: text)
+    play_card = staticmethod(lambda _address: None)
+    follow_deletion = staticmethod(lambda _job, _identifiers, _profile: None)
 
 
 def fake_alert(click: str | None = None):

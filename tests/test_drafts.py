@@ -139,6 +139,7 @@ def test_parse_round_trips():
         "tags": [["title", "Hello"], ["t", "blog"]],
         "created_at": 100,
         "pubkey": PK,
+        "draft_files": {},
     }
 
 

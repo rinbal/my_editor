@@ -93,6 +93,7 @@ import photo_page
 from formulas import shown as formulas_shown, source as formula_source
 from markdown_writer import READ_FEATURES, read_markdown
 from nostr import refs
+from nostr.draft_files import file_shown, names_shown, without_shown
 from nostr.refs import outside_code
 
 # person's pubkey (hex) -> the name to show, or None
@@ -824,7 +825,7 @@ class NostrPreview(QTextBrowser):
             self._toggle_section(int(url.path()))
         elif self._play is not None and player_label(address, None):
             self._play(address)
-        else:
+        elif not file_shown(address):
             QDesktopServices.openUrl(url)
 
     def _apply_colors(self) -> None:
@@ -900,11 +901,11 @@ class NostrPreview(QTextBrowser):
         its picture stands at."""
         selected = QTextDocument()
         QTextCursor(selected).insertFragment(self.textCursor().selection())
-        if not formulas_shown.words_again(selected):
+        if not formulas_shown.words_again(selected) and not names_shown(selected.toHtml()):
             return super().createMimeDataFromSelection()
         data = QMimeData()
         data.setText(selected.toPlainText())
-        data.setHtml(selected.toHtml())
+        data.setHtml(without_shown(selected.toHtml()))
         return data
 
     def loadResource(self, kind: int, url: QUrl):

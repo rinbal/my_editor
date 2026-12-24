@@ -40,6 +40,7 @@ import workspace  # noqa: E402
 import workspace_restore  # noqa: E402
 from editor import HtmlEditor  # noqa: E402
 from nostr.article_details import ArticleDetails, hashtags_from  # noqa: E402
+from tests.media_fakes import NoDraftMedia  # noqa: E402
 
 PK = "ab" * 32
 DRAFT_TAGS = [["d", "my-post"], ["title", "From the draft"], ["summary", "Drafted"],
@@ -104,7 +105,8 @@ def test_saving_the_draft_again_takes_the_tabs_title_and_details():
         user_pubkey=PK))
     window._after_uploads = lambda _ed, then, draft=False: then()
     window._save_draft = lambda *args: MainWindow._save_draft(window, *args)
-    window._publish_text = lambda _ed, _flavor: "The text."
+    window._publish_payload = lambda _ed, _flavor, keep_local: ("The text.", [])
+    window._draft_media = NoDraftMedia()
     window._build_inner_for_choice = lambda profile, choice, content, details: (
         MainWindow._build_inner_for_choice(window, profile, choice, content, details=details))
     window._fire_draft_publish_job = lambda _ed, _p, choice, inner: sent.append((choice, inner))

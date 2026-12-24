@@ -36,7 +36,9 @@ from nostr.media.assets import AssetIndex, AssetState
 from nostr.media.manager import AssetManager
 from nostr.media.upload_wait import UploadWait
 
-from tests.media_fakes import GIF_BYTES, PNG_BYTES, FakeBlobStore, FakeUploader, sha_of
+from tests.media_fakes import (
+    GIF_BYTES, PNG_BYTES, FakeBlobStore, FakeUploader, NoDraftMedia, sha_of,
+)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -239,6 +241,7 @@ class _Window:
 
     def __init__(self, tmp_path, *, nostr=True):
         self._asset_manager = _manager(tmp_path)
+        self._draft_media = NoDraftMedia()
         self.nostr_state = types.SimpleNamespace(active=nostr)
         self.status = types.SimpleNamespace(showMessage=lambda *a, **context: None)
 

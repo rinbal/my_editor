@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Where a picture, audio or video of the text is: on this computer only,
-on its way to the media servers, failed to get there, or there.
+private (a draft's, encrypted on the media servers), on its way there or
+from there, failed to get there, or there for everyone.
 
 A small badge on the object's top left corner says it, as Photos marks a
 picture still to be uploaded to iCloud: a glyph and a few words on a dark
@@ -30,6 +31,8 @@ import photo_group
 import photo_group_view
 
 LOCAL = "local"
+PRIVATE = "private"
+LOADING = "loading"
 UPLOADING = "uploading"
 FAILED = "failed"
 UPLOADED = "uploaded"
@@ -37,7 +40,7 @@ UPLOADED = "uploaded"
 
 @dataclass(frozen=True)
 class Badge:
-    """``place`` one of the four above; ``words`` on the badge; ``hint``
+    """``place`` one of the six above; ``words`` on the badge; ``hint``
     the object's tooltip, a sentence on what it means."""
 
     place: str
@@ -186,6 +189,29 @@ def _computer(painter: QPainter, r: QRectF) -> None:
     painter.drawLine(QPointF(r.left(), y), QPointF(r.right(), y))
 
 
+def _lock(painter: QPainter, r: QRectF) -> None:
+    """A closed lock: only its author can open it."""
+    painter.setPen(_pen(1.3))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    shackle = QPainterPath(QPointF(r.left() + 3.5, r.top() + 5.5))
+    shackle.lineTo(r.left() + 3.5, r.top() + 3.5)
+    shackle.arcTo(QRectF(r.left() + 3.5, r.top() + 1, 5, 5), 180, -180)
+    shackle.lineTo(r.left() + 8.5, r.top() + 5.5)
+    painter.drawPath(shackle)
+    painter.setBrush(_INK)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawRoundedRect(QRectF(r.left() + 2, r.top() + 5.5, 8, 6), 1.3, 1.3)
+
+
+def _arrow_down(painter: QPainter, r: QRectF) -> None:
+    """An arrow coming down: on its way here."""
+    painter.setPen(_pen(1.6))
+    cx = r.center().x()
+    painter.drawLine(QPointF(cx, r.top() + 1), QPointF(cx, r.bottom() - 1))
+    painter.drawLine(QPointF(cx - 4, r.bottom() - 5), QPointF(cx, r.bottom() - 1))
+    painter.drawLine(QPointF(cx + 4, r.bottom() - 5), QPointF(cx, r.bottom() - 1))
+
+
 def _arrow_up(painter: QPainter, r: QRectF) -> None:
     """An arrow going up: on its way."""
     painter.setPen(_pen(1.6))
@@ -219,4 +245,4 @@ def _cloud(painter: QPainter, r: QRectF) -> None:
     painter.drawPath(cloud.simplified())
 
 
-_GLYPHS = {LOCAL: _computer, UPLOADING: _arrow_up, FAILED: _exclamation, UPLOADED: _cloud}
+_GLYPHS = {LOCAL: _computer, PRIVATE: _lock, LOADING: _arrow_down, UPLOADING: _arrow_up, FAILED: _exclamation, UPLOADED: _cloud}

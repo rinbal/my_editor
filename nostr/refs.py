@@ -32,6 +32,7 @@ from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 from i18n import N_, _
 
 from . import bech32
+from .draft_files import private_names_in
 from .outbox.policy import normalize_relay_url
 
 PERSON = "person"
@@ -337,6 +338,12 @@ def hex_secret_keys_in(text: str) -> List[str]:
 # cannot hold one in plain text, so it never trips this.
 SECRET_KEY_REFUSED = N_("It contains a secret key, and MyEditor never signs anything with a "
                         "secret key in it. Remove the key and try again.")
+# The same for a file only the author can open: a draft's encrypted one, by
+# the address with its key, or one on this computer (nostr/draft_files.py).
+# Publishing puts a public address in its place; if it ever did not, nothing
+# goes out.
+PRIVATE_FILE_REFUSED = N_("It names a file only you can open. Delete the picture or file from "
+                          "the text, insert it again, and try again.")
 UNREADABLE_REFUSED = N_("Its text is too long or too deeply nested to check for a secret key, "
                         "so MyEditor doesn't sign it.")
 
@@ -356,21 +363,29 @@ def secret_keys_in_event(event: dict) -> Optional[List[str]]:
     an escape such as ``\n`` before a key hides nothing) and every value of
     every tag, each once. None when the content is JSON too long or too
     deeply nested to read in full: what can't be read can't be cleared."""
+    public = _public_text(event)
+    return None if public is None else secret_keys_in(public)
+
+
+def _public_text(event: dict) -> Optional[str]:
+    """Everything ``event`` makes public, to look for what must not be."""
     content = event.get("content") or ""
     values = [content] if event.get("kind") in _TEXT_KINDS else _content_strings(content)
     if values is None:
         return None
     values += [value for tag in event.get("tags") or () for value in tag
                if isinstance(value, str)]
-    return secret_keys_in("\n".join(values))
+    return "\n".join(values)
 
 
 def signing_refusal(event: dict) -> Optional[str]:
     """Why a signer must not sign ``event``, in words to show, or None."""
-    keys = secret_keys_in_event(event)
-    if keys is None:
+    public = _public_text(event)
+    if public is None:
         return _(UNREADABLE_REFUSED)
-    return _(SECRET_KEY_REFUSED) if keys else None
+    if secret_keys_in(public):
+        return _(SECRET_KEY_REFUSED)
+    return _(PRIVATE_FILE_REFUSED) if private_names_in(public) else None
 
 
 def _content_strings(content: str) -> Optional[List[str]]:

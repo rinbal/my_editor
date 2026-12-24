@@ -23,6 +23,7 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QObject, Signal
 
 from nostr.publisher import DraftBulkDeleteJob
+from tests.media_fakes import NoDraftMedia
 from tests.outbox_fakes import FakeRelayDirectory, settle
 
 PK = "a" * 64
@@ -450,7 +451,7 @@ def _window(monkeypatch, *, try_again):
     host = types.SimpleNamespace(
         said=[], informed=[], statuses=[], _relay_pool=None, _relay_directory=None,
         _session_pool=None, _entitled_relays=lambda: (), _on_draft_tombstoned=print,
-        _draft_wraps_to_name=lambda deletable: {},
+        _draft_wraps_to_name=lambda deletable: {}, _draft_media=NoDraftMedia(),
         _drafts_not_deleted=MainWindow._drafts_not_deleted)
     host.status = types.SimpleNamespace(
         showMessage=lambda text, _ms, **kw: host.statuses.append(text))

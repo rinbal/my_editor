@@ -60,7 +60,7 @@ from export_html import normalize_after_set_html
 import photo_group
 import photo_group_find
 from markdown_writer import ALT_SPELLING_PROPERTY, holds_faithfully, read_markdown
-from nostr.media.assets import ASSET_SCHEME
+from picture_names import ASSET_KEY
 
 
 # A folder of its own (a test's); None: backups in the person's cache folder,
@@ -100,7 +100,6 @@ _OVERSIZE_RETRY_S = 30.0
 MIN_EXTERNALIZE_BYTES = 64 * 1024
 
 _DATA_URI_SRC_RE = re.compile(r'src="(data:[^"]*;base64,[^"]*)"')
-_ASSET_KEY_RE = re.compile(re.escape(ASSET_SCHEME) + r":[0-9a-f]{64}")
 
 
 def _ensure_backup_dir() -> None:
@@ -602,7 +601,7 @@ class EditorBackup:
             "format": "html",
             "original_path": self._file_path,
             "content": content,
-            "assets": list(dict.fromkeys(_ASSET_KEY_RE.findall(content))),
+            "assets": list(dict.fromkeys(match.group(0) for match in ASSET_KEY.finditer(content))),
             "saved_at": int(time.time()),
             # Changed by another app since it was read, or gone: the backup
             # can't prove it is newer than the file (classify_backup), so a
