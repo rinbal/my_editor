@@ -122,7 +122,8 @@ class LatexWindow(QObject):
     def _stop_alone(self) -> None:
         if self._build is not None:
             main = self._build.main
-            self._made[main] = self._made[main]._replace(stale=True)
+            if main in self._made:          # (not renamed meanwhile)
+                self._made[main] = self._made[main]._replace(stale=True)
             self._build.stop()
 
     def _name_button(self) -> None:

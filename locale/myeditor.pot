@@ -14,7 +14,7 @@ msgid "OK"
 msgstr ""
 
 #: alerts.py:208
-#: latex/window.py:350
+#: latex/window.py:351
 #: nostr/ui/connect_dialog.py:388
 #: nostr/ui/connect_dialog.py:391
 #: nostr/ui/standup_handoff.py:795
@@ -45,11 +45,11 @@ msgid "Cancel"
 msgstr ""
 
 #: alerts.py:375
-#: download_alert.py:137
+#: download_alert.py:138
 #: main_window.py:606
 #: main_window.py:5338
 #: update_dialog.py:283
-#: latex/window.py:375
+#: latex/window.py:376
 #: nostr/ui/account_windows.py:774
 #: nostr/ui/connect_dialog.py:524
 msgid "Try Again"
@@ -169,7 +169,7 @@ msgstr ""
 #: update_flow.py:161
 #: update_flow.py:171
 #: update_flow.py:179
-#: latex/window.py:358
+#: latex/window.py:359
 msgid "Download"
 msgstr ""
 
@@ -177,11 +177,11 @@ msgstr ""
 msgid "Download progress"
 msgstr ""
 
-#: download_alert.py:113
+#: download_alert.py:114
 msgid "Connecting…"
 msgstr ""
 
-#: download_alert.py:127
+#: download_alert.py:128
 msgid "Installing…"
 msgstr ""
 
@@ -189,7 +189,7 @@ msgstr ""
 msgid "The download didn’t finish. Check the internet connection and try again."
 msgstr ""
 
-#: download_alert.py:125
+#: download_alert.py:126
 #, python-brace-format
 msgid "{done} of {total} MB"
 msgstr ""
@@ -2102,7 +2102,7 @@ msgstr ""
 
 #: main_window.py:2264
 #: latex/pages.py:61
-#: latex/window.py:132
+#: latex/window.py:133
 msgid "Make PDF"
 msgstr ""
 
@@ -2940,7 +2940,7 @@ msgid "Deleting drafts…"
 msgstr ""
 
 #: main_window.py:12675
-#: latex/window.py:132
+#: latex/window.py:133
 #: nostr/ui/media_library_dialog.py:316
 #: nostr/ui/media_preview.py:165
 msgid "Stop"
@@ -7460,19 +7460,23 @@ msgstr ""
 msgid "This equation cannot be read: {reason}"
 msgstr ""
 
-#: latex/build.py:351
+#: latex/build.py:364
 msgid "LaTeX made no pages."
 msgstr ""
 
-#: latex/build.py:347
+#: latex/build.py:360
 msgid "LaTeX can’t read a file with this name. Rename it without signs such as ~, % or \", and without two spaces in a row."
 msgstr ""
 
-#: latex/build.py:350
+#: latex/build.py:363
 msgid "LaTeX couldn’t write the PDF. A picture or a font in it may be damaged."
 msgstr ""
 
-#: latex/build.py:344
+#: latex/build.py:343
+msgid "LaTeX reports an error. Its own words are under Details."
+msgstr ""
+
+#: latex/build.py:357
 #, python-brace-format
 msgid "This document is made with {program}, which this computer’s LaTeX does not have."
 msgstr ""
@@ -7482,112 +7486,117 @@ msgstr ""
 msgid "The PDF couldn’t be made: {reason}"
 msgstr ""
 
-#: latex/log.py:283
+#: latex/log.py:298
 msgid "BibTeX can’t read a file whose name has a space in it. Rename the file."
 msgstr ""
 
-#: latex/log.py:361
+#: latex/log.py:381
 msgid "A dollar sign is missing here or above. Mathematics stands between two."
 msgstr ""
 
-#: latex/log.py:363
+#: latex/log.py:383
 msgid "A brace is opened and never closed."
 msgstr ""
 
-#: latex/log.py:365
+#: latex/log.py:385
 msgid "\\left and \\right come in pairs."
 msgstr ""
 
-#: latex/log.py:368
+#: latex/log.py:388
 msgid "A brace is missing, or there is one too many. Braces come in pairs."
 msgstr ""
 
-#: latex/log.py:370
+#: latex/log.py:390
 msgid "This row has more columns (&) than the table or equation."
 msgstr ""
 
-#: latex/log.py:372
+#: latex/log.py:392
 msgid "An & stands outside a table. Write \\& for the character."
 msgstr ""
 
-#: latex/log.py:374
+#: latex/log.py:394
 msgid "Two exponents or two indices follow each other. Put them in braces."
 msgstr ""
 
-#: latex/log.py:376
+#: latex/log.py:396
 msgid "A line break (\\\\) stands where no line has begun."
 msgstr ""
 
-#: latex/log.py:335
+#: latex/log.py:351
 msgid "A command here is unknown."
 msgstr ""
 
-#: latex/log.py:297
+#: latex/log.py:312
 msgid "A comma or a closing brace is missing here or in the line above."
-msgstr ""
-
-#: latex/log.py:338
-#, python-brace-format
-msgid "The environment “{name}” is unknown."
-msgstr ""
-
-#: latex/log.py:341
-#, python-brace-format
-msgid "“{begun}” is begun, but “{ended}” is ended."
-msgstr ""
-
-#: latex/log.py:345
-#, python-brace-format
-msgid "There is no TikZ library “{name}”."
-msgstr ""
-
-#: latex/log.py:347
-#, python-brace-format
-msgid "The fonts of the LaTeX package “{name}” are missing on this computer."
-msgstr ""
-
-#: latex/log.py:351
-#: latex/log.py:290
-#, python-brace-format
-msgid "The file “{name}” was not found."
 msgstr ""
 
 #: latex/log.py:354
 #, python-brace-format
+msgid "The environment “{name}” is unknown."
+msgstr ""
+
+#: latex/log.py:357
+#, python-brace-format
+msgid "“{begun}” is begun, but “{ended}” is ended."
+msgstr ""
+
+#: latex/log.py:361
+#, python-brace-format
+msgid "There is no TikZ library “{name}”."
+msgstr ""
+
+#: latex/log.py:363
+#, python-brace-format
+msgid "The fonts of the LaTeX package “{name}” are missing on this computer."
+msgstr ""
+
+#: latex/log.py:367
+#: latex/log.py:305
+#, python-brace-format
+msgid "The file “{name}” was not found."
+msgstr ""
+
+#: latex/log.py:370
+#, python-brace-format
+msgid "The PDF “{name}” does not have the page that is asked for here."
+msgstr ""
+
+#: latex/log.py:374
+#, python-brace-format
 msgid "The picture “{name}” can’t be read. It may be damaged, or another kind of file than its name says."
 msgstr ""
 
-#: latex/log.py:358
+#: latex/log.py:378
 #, python-brace-format
 msgid "LaTeX can’t show the character “{character}” here. Write its command instead."
 msgstr ""
 
-#: latex/log.py:299
+#: latex/log.py:314
 msgid "This entry is there twice."
 msgstr ""
 
-#: latex/log.py:304
+#: latex/log.py:319
 #, python-brace-format
 msgid "The bibliography “{address}” is on the web, and LaTeX is not let onto the network. Download it and put it beside your file."
 msgstr ""
 
-#: latex/log.py:334
+#: latex/log.py:350
 #, python-brace-format
 msgid "The command {command} is unknown."
 msgstr ""
 
-#: latex/log.py:214
-#: latex/log.py:217
+#: latex/log.py:229
+#: latex/log.py:232
 #, python-brace-format
 msgid "“{name}” is cited but has no entry in the bibliography."
 msgstr ""
 
-#: latex/log.py:220
+#: latex/log.py:235
 #, python-brace-format
 msgid "“{name}” is referred to but no label has this name."
 msgstr ""
 
-#: latex/log.py:223
+#: latex/log.py:238
 #, python-brace-format
 msgid "LaTeX’s rules for dividing words in “{language}” are not installed, so lines may break in the wrong places."
 msgstr ""
@@ -7601,8 +7610,8 @@ msgid "Pages"
 msgstr ""
 
 #: latex/pages.py:88
-#: latex/window.py:249
-#: latex/window.py:261
+#: latex/window.py:250
+#: latex/window.py:262
 msgid "Making the PDF…"
 msgstr ""
 
@@ -7659,127 +7668,127 @@ msgstr ""
 msgid "This LaTeX file is in an older encoding, which has no “{character}”. Write LaTeX’s own command for it, or \\usepackage[utf8]{{inputenc}} at the top of the file."
 msgstr ""
 
-#: latex/window.py:255
+#: latex/window.py:256
 msgid "Stopping once the packages are in place…"
 msgstr ""
 
-#: latex/window.py:133
+#: latex/window.py:134
 msgid "Stop making the PDF"
 msgstr ""
 
-#: latex/window.py:264
+#: latex/window.py:265
 msgid "Adding the LaTeX packages this document needs…"
 msgstr ""
 
-#: latex/window.py:309
+#: latex/window.py:310
 msgid "The PDF beside your file stays as it was until this is mended."
 msgstr ""
 
-#: latex/window.py:311
+#: latex/window.py:312
 msgid "The PDF is put beside your file once this is mended."
 msgstr ""
 
-#: latex/window.py:356
+#: latex/window.py:357
 msgid "This document needs LaTeX packages that are not on this computer. They come from CTAN, LaTeX’s public archive."
 msgstr ""
 
-#: latex/window.py:366
+#: latex/window.py:367
 msgid "This document needs LaTeX packages, and there are none any more for a LaTeX as old as this computer’s. A new one comes out each year."
 msgstr ""
 
-#: latex/window.py:373
+#: latex/window.py:374
 msgid "The LaTeX packages this document needs couldn’t be downloaded. Check the internet connection."
 msgstr ""
 
-#: latex/window.py:420
+#: latex/window.py:421
 msgid "What LaTeX says"
 msgstr ""
 
-#: latex/window.py:425
+#: latex/window.py:426
 #, python-brace-format
 msgid "There is {count} more."
 msgid_plural "There are {count} more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: latex/window.py:435
+#: latex/window.py:436
 #, python-brace-format
 msgid "{name}, line {line}: {problem}"
 msgstr ""
 
-#: latex/window.py:170
+#: latex/window.py:171
 msgid "A locked document can’t be made into a PDF"
 msgstr ""
 
-#: latex/window.py:171
+#: latex/window.py:172
 msgid "LaTeX reads the file itself and can’t open it while it is locked. Remove its password first (File > Change Password…)."
 msgstr ""
 
-#: latex/window.py:180
+#: latex/window.py:181
 #, python-brace-format
 msgid "A document begins with \\documentclass{article}. If this is a part of a larger one, open its main file and make the PDF there, or name that file in the first line here: % !TeX root = main.tex"
 msgstr ""
 
-#: latex/window.py:200
+#: latex/window.py:201
 msgid "LaTeX isn’t installed"
 msgstr ""
 
-#: latex/window.py:201
+#: latex/window.py:202
 msgid "To make a PDF, install TeX Live from tug.org/texlive. MyEditor finds it by itself."
 msgstr ""
 
-#: latex/window.py:292
+#: latex/window.py:293
 msgid "Stopped."
 msgstr ""
 
-#: latex/window.py:313
+#: latex/window.py:314
 #, python-brace-format
 msgid "PDF saved: {path}"
 msgstr ""
 
-#: latex/window.py:384
+#: latex/window.py:385
 msgid "Go to Line"
 msgstr ""
 
-#: latex/window.py:434
+#: latex/window.py:435
 #, python-brace-format
 msgid "Line {line}: {problem}"
 msgstr ""
 
-#: latex/window.py:268
+#: latex/window.py:269
 #, python-brace-format
 msgid "{names} and {count} more"
 msgid_plural "{names} and {count} more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: latex/window.py:315
+#: latex/window.py:316
 #, python-brace-format
 msgid "The PDF couldn’t be put beside the document: {reason}"
 msgstr ""
 
-#: latex/window.py:414
+#: latex/window.py:415
 #, python-brace-format
 msgid "Missing on this computer: {names}"
 msgstr ""
 
-#: latex/window.py:178
+#: latex/window.py:179
 #, python-brace-format
 msgid "“{name}” has no \\documentclass"
 msgstr ""
 
-#: latex/window.py:274
+#: latex/window.py:275
 #, python-brace-format
 msgid "Adding LaTeX packages: {names}…"
 msgstr ""
 
-#: latex/window.py:270
+#: latex/window.py:271
 #: nostr/ui/imports_activity.py:75
 #, python-brace-format
 msgid "{done} of {total}"
 msgstr ""
 
-#: latex/window.py:368
+#: latex/window.py:369
 msgid "Update LaTeX…"
 msgstr ""
 

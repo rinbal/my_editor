@@ -17,6 +17,7 @@ manager (tlmgr), which checks what it downloads.
 
 from __future__ import annotations
 
+import errno
 import glob
 import itertools
 import json
@@ -254,7 +255,9 @@ def _install(progress, cancel) -> None:
         older = ""
         if os.path.lexists(target):
             # One of an earlier year, or a folder with no LaTeX in it any
-            # more. What else is in it is the person's.
+            # more. What else is in it is the person's. (What they added is
+            # copied first: when that fails, nothing has changed.)
+            _bring_along(target, inside[0])
             older = _free_name(target + "-old")
             os.rename(target, older)
         try:
@@ -263,29 +266,50 @@ def _install(progress, cancel) -> None:
             if older:
                 os.rename(older, target)        # better an old LaTeX than none
             raise
-        if older:
-            _bring_along(older, target)
     if not folder():
         raise NoLatex("TinyTeX is there but has no pdflatex that runs")
+    if older:
+        _list_files()
+        _use_fonts(os.path.join(target, _FONTS))
     _manage("postaction", "install", "script", "xetex")      # as its installer does
 
 
-def _bring_along(older: str, target: str) -> None:
-    """The packages and fonts the person added to the LaTeX in ``older`` by
-    hand, for the one in ``target``."""
+# Where a LaTeX keeps the fonts a person named to it (updmap-sys --enable
+# Map=…), and a line of it.
+_FONTS = os.path.join("texmf-config", "web2c", "updmap.cfg")
+_FONT_MAP = re.compile(r"^(?:Mixed|Kanji)?Map[ \t]+(\S+)", re.M)
+
+
+def _bring_along(older: str, newer: str) -> None:
+    """Copy the packages and fonts the person added to the LaTeX in the
+    folder ``older`` by hand to the one in ``newer``."""
     own = os.path.join(older, "texmf-local")
     if os.path.isdir(own):
-        shutil.copytree(own, os.path.join(target, "texmf-local"), symlinks=True,
-                        dirs_exist_ok=True)
-    # The fonts named to it (updmap-sys --enable Map=…).
-    fonts = os.path.join("texmf-config", "web2c", "updmap.cfg")
-    if os.path.isfile(os.path.join(older, fonts)):
-        os.makedirs(os.path.dirname(os.path.join(target, fonts)), exist_ok=True)
-        shutil.copyfile(os.path.join(older, fonts), os.path.join(target, fonts))
-    _list_files()
+        try:
+            shutil.copytree(own, os.path.join(newer, "texmf-local"), symlinks=True,
+                            dirs_exist_ok=True)
+        except shutil.Error as problem:
+            path, _to, why = problem.args[0][0]
+            raise OSError(errno.EIO, re.sub(r"^\[\w+ \d+\] ", "", str(why)), path) from problem
+    if os.path.isfile(os.path.join(older, _FONTS)):
+        os.makedirs(os.path.dirname(os.path.join(newer, _FONTS)), exist_ok=True)
+        shutil.copyfile(os.path.join(older, _FONTS), os.path.join(newer, _FONTS))
+
+
+def _use_fonts(named: str) -> None:
+    """Have LaTeX use the fonts the person named to the older one in the file
+    ``named``. One that came with a package comes with it again: named
+    before that, it would keep every other font from being used."""
+    if os.path.isfile(named):
+        with open(named, encoding="utf-8", errors="surrogateescape") as file:
+            text = file.read()
+        gone = set(not_there(_FONT_MAP.findall(text)))
+        with open(named, "w", encoding="utf-8", errors="surrogateescape") as file:
+            # ("#! " is how updmap itself puts one out of use.)
+            file.write(_FONT_MAP.sub(lambda line: ("#! " if line[1] in gone else "") + line[0],
+                                     text))
     mapper = program("updmap-sys")
-    if mapper is not None and any(os.path.isfile(os.path.join(target, place, "web2c", "updmap.cfg"))
-                                  for place in ("texmf-config", "texmf-local")):
+    if mapper is not None:
         _run([mapper])
 
 

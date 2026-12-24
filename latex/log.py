@@ -37,10 +37,17 @@ class Problem(NamedTuple):
 
 
 # As much of a log as is read: its beginning, where the first errors are,
-# and its end; of a line, more than any message has. A document in a loop
-# writes gigabytes, and may write what it likes.
+# and its end; of what is between (a long table fills a megabyte with lines
+# that are too wide) the errors, each with where TeX was; of a line, more
+# than any message has. A document in a loop writes gigabytes, and may write
+# what it likes.
 _MOST_READ = 1_000_000
+_MOST_SEARCHED = 30_000_000
+_BETWEEN = re.compile(rb"^(?:\./[^:\n]{1,300}:\d{1,9}: |! )(?:.*\n){1,4}", re.M)
 _LONG_LINE = re.compile(r"^(.{1000}).+", re.M)
+# So many errors of one document are looked at; the first ones are what
+# there is to mend.
+_MOST_ERRORS = 200
 
 
 def read(path: str) -> str:
@@ -50,20 +57,22 @@ def read(path: str) -> str:
             said = file.read(_MOST_READ)
             rest = os.fstat(file.fileno()).st_size - len(said)
             if rest > 0:
-                file.seek(max(len(said), len(said) + rest - _MOST_READ))
-                said += b"\n" + file.read(_MOST_READ)
+                between = file.read(max(0, min(rest - _MOST_READ, _MOST_SEARCHED)))
+                said = b"\n".join((said, *(error.group() for error in islice(
+                    _BETWEEN.finditer(between), _MOST_ERRORS)), b""))
+                file.seek(-min(rest, _MOST_READ), os.SEEK_END)
+                said += file.read(_MOST_READ)
     except OSError:
         return ""
     return _LONG_LINE.sub(r"\1", said.decode("utf-8", errors="replace").replace("\r\n", "\n"))
 
 
-# An error with its place, or one LaTeX stops at before it says the place.
-_ERROR = re.compile(r"^(?:(?P<path>(?:[A-Za-z]:)?[^:\n]*\.\w+):(?P<line>\d{1,9}): (?P<words>.+)"
-                    r"|!(?: |(?=pdfTeX error: ))(?P<bare>.+))$", re.M)
+# An error with its place (a file read by \\input may have no extension), or
+# one LaTeX stops at before it says the place, as Lua does.
+_ERROR = re.compile(r"^(?:(?P<path>\./[^:\n]+|(?:[A-Za-z]:)?[^:\n]*\.\w+):(?P<line>\d{1,9}): "
+                    r"(?P<words>.+)"
+                    r"|(?:!(?: |(?=pdfTeX error: ))|\[\\\w+\]:\d{1,9}: )(?P<bare>.+))$", re.M)
 _AT = re.compile(r"^l\.(\d{1,9}) ", re.M)
-# So many errors of one document are looked at; the first ones are what
-# there is to mend.
-_MOST_ERRORS = 200
 _COMMAND = re.compile(r"\\(?:[A-Za-z@]+|.)$")
 # How far above that line it is looked for: a long table's length.
 _MOST_LINES_ABOVE = 200
@@ -78,6 +87,7 @@ _NOT_WRITTEN = re.compile(r"^Error \d+ \(driver return code\) generating output"
 # A picture that is none, as pdfTeX, LuaTeX and XeTeX say it.
 _NO_PICTURE = re.compile(r"\(file ([^()\n]{1,300}\.(?:png|jpe?g|pdf))\)"
                          r"|^Unable to load picture or PDF file '([^'\n]{1,300})'", re.I)
+_NO_PAGE = re.compile(r"\(file ([^()\n]{1,300})\).{0,60} required page .{0,20}does not exist")
 _OF_A_FILE = re.compile(r"^(?:pdfTeX )?error: [^()\n]*\(file [^()\n]*\):? ")
 _UNICODE = re.compile(r"Unicode character (\S+) \(U")
 _CONTINUED = re.compile(r"\n\([\w.-]+\)\s+")
@@ -94,7 +104,7 @@ _NO_DATABASE = re.compile(r"I couldn't open database file (\S+)|Cannot find '([^
 _BIBER_FETCH = re.compile(r"ERROR - Could not fetch '([^'\n]{1,200})")
 _BIBER = re.compile(r"ERROR - BibTeX subsystem: (.+)")
 # (An older Biber names a copy of the file it made: "/tmp/x/1a2b_refs.bib_77.utf8".)
-_BIBER_LINE = re.compile(r"(?:.*[/\\][^/\\_]*_)?(.+?\.bib)(?:_\S*)?, line (\d{1,9}), (.+)")
+_BIBER_LINE = re.compile(r"(.+?\.bib)(_\d{1,9}\.utf8)?, line (\d{1,9}), (.+)")
 
 # What LaTeX could not find, by its messages as the tinytex package of R
 # knows them (its regex_errors).
@@ -170,6 +180,11 @@ def missing(log: str) -> List[str]:
 def was_written(log: str) -> bool:
     """Whether the PDF there is, is a whole one."""
     return _NOT_WRITTEN.search(log) is None
+
+
+def lacks_a_database(bibliography: str) -> bool:
+    """Whether BibTeX or Biber did not find a .bib file it was to read."""
+    return _NO_DATABASE.search(bibliography) is not None
 
 
 def folders_to_make(log: str) -> List[str]:
@@ -308,7 +323,8 @@ def _bibliography(log: str, beside: Iterable[str]) -> List[Problem]:
     for error in islice(_BIBER.finditer(log), _MOST_ERRORS):
         at = _BIBER_LINE.fullmatch(error.group(1))
         if at:
-            found.append(Problem(_ended(at[3].strip()), at[1], int(at[2]), error=False))
+            path = re.split(r"[/\\]", at[1])[-1].partition("_")[2] if at[2] else at[1]
+            found.append(Problem(_ended(at[4].strip()), path, int(at[3]), error=False))
     return found
 
 
@@ -349,6 +365,10 @@ def in_words(words: str, command: str = "") -> Optional[str]:
     match = _NOT_FOUND.match(words)
     if match:
         return _("The file “{name}” was not found.").format(name=match.group(1))
+    match = _NO_PAGE.search(words)
+    if match:
+        return _("The PDF “{name}” does not have the page that is asked for here.").format(
+            name=os.path.basename(match.group(1)))
     match = _NO_PICTURE.search(words)
     if match:
         return _("The picture “{name}” can’t be read. It may be damaged, or another kind of file "

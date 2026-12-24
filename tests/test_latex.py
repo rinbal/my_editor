@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import pathlib
 import subprocess
 import sys
 import tarfile
@@ -158,6 +159,28 @@ def test_a_damaged_picture_is_named_where_it_stands(said):
     assert "“setup.png”" in problem.words and problem[1:3] == ("paper.tex", 3)
 
 
+def test_an_error_in_a_file_with_no_extension_and_one_of_luas_have_their_line():
+    said = log.problems("./parts/table:4: Undefined control sequence.\nl.4 \\foo\n"
+                        "[\\directlua]:1: unexpected symbol near <eof>.\nl.7 \\directlua{f(}\n")
+    assert [(one.path, one.line, one.error) for one in said] == [
+        ("./parts/table", 4, True), ("", 7, True)]
+
+
+def test_an_error_in_the_middle_of_a_long_log_is_found(tmp_path):
+    wide = "Overfull \\hbox (3.4pt too wide) in paragraph at lines 5--6\n" * 25_000
+    kept = tmp_path / "paper.log"
+    kept.write_text(wide + "./paper.tex:9: Undefined control sequence.\nl.9 \\foo\n" + wide,
+                    encoding="utf-8")
+    found = log.problems(log.read(str(kept)))
+    assert [(one.line, one.sought) for one in found] == [(9, "\\foo")]
+
+
+def test_a_page_the_pdf_does_not_have_is_said():
+    said = log.problems("./a.tex:5: error:  (file fig.pdf) (pdf inclusion): required page '5' "
+                        "does not exist\n")
+    assert "“fig.pdf” does not have the page" in said[0].words
+
+
 def test_a_brace_never_closed_is_found_where_it_opens():
     found = log.problems("Runaway argument?\n{bold that never ends. \\par text. \\end {document} \n"
                          "! File ended while scanning use of \\textbf .\n")
@@ -224,10 +247,12 @@ def test_the_bibliographys_errors_name_its_file():
     # LaTeX makes all the pages without it: the PDF is kept.
     assert not any(one.error for one in found)
     # Biber's: a newer one names the file, an older one its copy of it.
-    for named in ("my_lit/refs.bib", "/tmp/biber_Ab1/1f2e_refs.bib_77.utf8"):
+    for named, path in (("my_lit/refs.bib", "my_lit/refs.bib"),
+                        ("bib/my_refs.bib", "bib/my_refs.bib"),
+                        ("/tmp/biber_Ab1/1f2e_my_refs.bib_77.utf8", "my_refs.bib")):
         said = log.problems("", f"ERROR - BibTeX subsystem: {named}, line 3, syntax error: "
                                 "found \"title\", expected end of entry\n")
-        assert (os.path.basename(said[0].path), said[0].line) == ("refs.bib", 3)
+        assert (said[0].path, said[0].line) == (path, 3)
     twice = log.problems("", "Repeated entry---line 7 of file refs.bib\n")
     assert twice[0].words == "This entry is there twice."
     spaced = log.problems("", "I couldn't open database file myrefs.bib\n", ["my refs.bib"])
@@ -242,6 +267,10 @@ here = pathlib.Path(__file__).parent
 name = pathlib.Path(sys.argv[0]).stem
 with open(here / "calls.txt", "a", encoding="utf-8") as calls:
     calls.write(name + "\n")
+if name == "bibtex":                    # which finds no .bib
+    pathlib.Path(sys.argv[-1] + ".bbl").write_text("", encoding="utf-8")
+    pathlib.Path(sys.argv[-1] + ".blg").write_text(
+        "I couldn't open database file refs.bib\n", encoding="utf-8")
 if name != "pdflatex":
     sys.exit(0)
 out = next(a for a in sys.argv if a.startswith("-output-directory="))[18:]
@@ -266,8 +295,10 @@ if "\\needs" in text and not (here / "added").exists():
     said.append("! LaTeX Error: File `siunitx.sty' not found.")
 else:
     shutil.copy(here / "page.pdf", pathlib.Path(out, job + ".pdf"))
-aux.write_text("\\newlabel{model}{{1}{1}}", encoding="utf-8")
+aux.write_text("\\newlabel{model}{{1}{1}}" + (
+    "\n\\citation{a}\n\\bibdata{refs}" if "\\cite" in text else ""), encoding="utf-8")
 pathlib.Path(out, job + ".log").write_text("\n".join(said), encoding="utf-8")
+sys.exit("\\oops" in text or "\\silent" in text)
 """
 
 
@@ -380,6 +411,40 @@ def test_a_pdf_that_was_not_written_whole_is_none(programs, paper):
     result = made(paper)
     assert not result.pages and not result.clean
     assert "couldn’t write the PDF" in result.problems[0].words
+
+
+def test_an_error_the_log_does_not_show_keeps_the_last_good_pdf(programs, paper):
+    paper.write_text(PAPER + "\\silent", encoding="utf-8")
+    result = made(paper)
+    assert result.pages and not result.clean
+    assert "reports an error" in result.problems[0].words
+
+
+def test_nothing_of_a_bibliography_or_index_that_is_gone_stays(programs, paper):
+    folder = pathlib.Path(build._folder_for(str(paper)))
+    folder.mkdir(parents=True)
+    for ending in (".bbl", ".ind"):
+        (folder / f"{paper.stem}{ending}").write_text("old", encoding="utf-8")
+    (folder / f"{paper.stem}.blg").write_text("Repeated entry---line 2 of file refs.bib\n",
+                                              encoding="utf-8")
+    result = made(paper)
+    assert result.clean and not result.problems
+    assert not {".bbl", ".ind", ".blg"} & {path.suffix for path in folder.iterdir()}
+
+
+def test_a_bibliography_that_comes_made_is_used_when_there_is_no_bib(programs, paper):
+    """As a paper's source from arXiv."""
+    paper.write_text(PAPER + "\\cite{a}", encoding="utf-8")
+    ours = pathlib.Path(build._folder_for(str(paper)), f"{paper.stem}.bbl")
+    assert "refs.bib" in made(paper).problems[0].words and ours.is_file()
+    paper.with_suffix(".bbl").write_text("made", encoding="utf-8")
+    assert not made(paper).problems and not ours.exists()
+
+
+def test_a_document_may_be_called_as_the_pages_are(programs, paper):
+    other = paper.with_name("pages-1.tex")
+    other.write_text(PAPER, encoding="utf-8")
+    assert made(other).clean and made(other).clean
 
 
 def test_missing_packages_are_added_only_when_the_person_said_so(programs, paper, monkeypatch):
@@ -541,6 +606,14 @@ def test_tinytex_is_installed_whole_or_not_at_all(tmp_path, monkeypatch):
         tools.install()
     assert (target / "mine").is_file()      # the older one is back in its place
     monkeypatch.setattr(os, "rename", rename)
+    # Nor does one of the person's files that can't be copied leave it half done.
+    with monkeypatch.context() as unreadable:
+        def copytree(*_args, **_kwargs):
+            raise tools.shutil.Error([("own.pfb", "", "[Errno 13] Permission denied: 'own.pfb'")])
+        unreadable.setattr(tools.shutil, "copytree", copytree)
+        with pytest.raises(OSError, match="Permission denied"):
+            tools.install()
+    assert (target / "mine").is_file() and os.listdir(target.parent) == ["TinyTeX"]
     tools.install()
     assert (target.parent / "TinyTeX-old" / "mine").is_file() and tools.folder()
     assert (target / "texmf-local" / "tex" / "own.sty").is_file() and tools.is_tinytex()
@@ -549,6 +622,15 @@ def test_tinytex_is_installed_whole_or_not_at_all(tmp_path, monkeypatch):
     del asset["digest"]
     with pytest.raises(tools.NoLatex):
         tools.install()
+
+
+def test_a_font_that_is_not_there_yet_does_not_keep_the_others_from_use(tmp_path, monkeypatch):
+    named = tmp_path / "updmap.cfg"
+    named.write_text("# mine\nMap own.map\nMixedMap gone.map\n", encoding="utf-8")
+    monkeypatch.setattr(tools, "not_there", lambda names: [n for n in names if n == "gone.map"])
+    monkeypatch.setattr(tools, "program", lambda name: None)
+    tools._use_fonts(str(named))
+    assert named.read_text(encoding="utf-8") == "# mine\nMap own.map\n#! MixedMap gone.map\n"
 
 
 def test_the_packages_that_hold_a_file_come_from_tlmgrs_list(monkeypatch):

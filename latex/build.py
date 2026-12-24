@@ -46,7 +46,7 @@ _MOST_ADDITIONS = 100
 _KEPT_DAYS = 30
 # What a run writes and no run reads.
 _OUTPUT = (".pdf", ".log", ".blg", ".ilg", ".gz")
-_PAGES = re.compile(r"pages-(\d+)\.pdf")
+_PAGES = re.compile(r"pages-(\d+)\.pdf", re.I)
 
 # Biber's way to the web leads through a proxy that is not there (port 9 is
 # "discard"). Looking for addresses in what it is given would not do: they
@@ -268,9 +268,9 @@ class Build(QObject):
         output = self._file(".pdf")
         asked: set = set()              # files packages were looked for already
         additions, cited, indexed, before = 0, b"", b"", self._kept()
-        for left in (".bcf", ".idx"):
-            # What the document has Biber and makeindex do, now: it may have
-            # changed to BibTeX since.
+        for left in (".bcf", ".idx", ".blg"):
+            # What the document has Biber and makeindex do, and what they
+            # say, now: it may have changed to BibTeX since.
             _remove(self._file(left))
         for name in source.files(self.main):
             # A chapter's own file goes where the chapter is ("one/text.aux").
@@ -280,7 +280,7 @@ class Build(QObject):
             runs += 1
             for old in (output, self._file(".log")):
                 _remove(old)
-            yield self._run(
+            well = yield self._run(
                 engine, "-interaction=nonstopmode", "-file-line-error", "-shell-restricted",
                 # (Lua's own way to the network, open in an older one.)
                 *(["-nosocket"] if engine == "lualatex" else []), *tools.long_lines(engine),
@@ -309,15 +309,25 @@ class Build(QObject):
             if not os.path.exists(output):
                 break
             now = self._citations()
-            if now and now != cited:
-                cited = now
-                yield from self._complete(self._make_bibliography(around), asked)
-            now = _bytes(self._file(".idx"))
-            if now and now != indexed:
-                indexed = now
+            if not now:
+                _remove(self._file(".bbl"))     # (of a bibliography there was)
+                self._bibliography = ""
+            elif now != cited:
+                yield from self._complete(self._make_bibliography(around), asked, ".blg")
+                if latex_log.lacks_a_database(self._bibliography) \
+                        and os.path.isfile(os.path.join(around, self._job + ".bbl")):
+                    # A paper that comes with its bibliography made, and
+                    # without the .bib (as from arXiv): that one is used.
+                    _remove(self._file(".bbl"))
+                    self._bibliography = ""
+            cited, now = now, _bytes(self._file(".idx"))
+            if not now:
+                _remove(self._file(".ind"))
+            elif now != indexed:
                 yield from self._complete(self._run(
                     "makeindex", "-o", self._job + ".ind", self._job + ".idx",
                     within=self.folder), asked)
+            indexed = now
             after = self._kept()
             if after == before:
                 break
@@ -327,9 +337,12 @@ class Build(QObject):
                                        *latex_log.missing(self._bibliography))))
         problems = latex_log.problems(log, self._bibliography, _names_in(around))
         pages = self._keep_pages(output) if latex_log.was_written(log) else ""
-        if not pages and not any(problem.error for problem in problems):
-            problems = [latex_log.Problem(self._why_nothing(engine, log),
-                                          package=engine in self._programs), *problems]
+        if not (pages and well) and not any(problem.error for problem in problems):
+            # (LaTeX's exit code knows of an error the log is too long to
+            # show, or says in words of its own.)
+            why = _("LaTeX reports an error. Its own words are under Details.") if pages \
+                else self._why_nothing(engine, log)
+            problems = [latex_log.Problem(why, package=engine in self._programs), *problems]
         texts = source.files(self.main) if problems else {}
         for path in {os.path.normpath(problem.path) for problem in problems if problem.path}:
             texts.setdefault(path, source.read(os.path.join(around, path)))
@@ -380,11 +393,13 @@ class Build(QObject):
         kinds = {line[:line.index(b"{")] for line in lines}
         return b"\n".join(lines) if {b"\\citation", b"\\bibdata"} <= kinds else b""
 
-    def _complete(self, step: Callable, asked: set) -> Generator:
+    def _complete(self, step: Callable, asked: set, report: str = "") -> Generator:
         """Run ``step``, a program for the bibliography or the index, and
-        again once what it lacked was added."""
+        again once what it lacked was added. ``report``: the ending of the
+        file the bibliography's says how it went in."""
         yield step
-        self._bibliography = latex_log.read(self._file(".blg"))
+        if report:
+            self._bibliography = latex_log.read(self._file(report))
         wanted = [name for name in (*self._programs, *latex_log.missing(self._bibliography))
                   if name not in asked]
         if wanted and self._adds:
@@ -392,7 +407,8 @@ class Build(QObject):
             if (yield self._add(wanted)):
                 self._programs.clear()
                 yield step
-                self._bibliography = latex_log.read(self._file(".blg"))
+                if report:
+                    self._bibliography = latex_log.read(self._file(report))
 
     def _make_bibliography(self, around: str) -> Callable:
         if _bytes(self._file(".bcf")):
@@ -418,7 +434,8 @@ class Build(QObject):
             older = _PAGES.fullmatch(name)
             if older:
                 number = max(number, int(older.group(1)))
-                _remove(os.path.join(self.folder, name))    # (not while it is shown on Windows)
+                if name.lower() != os.path.basename(output).lower():
+                    _remove(os.path.join(self.folder, name))    # (not while shown on Windows)
         pages = os.path.join(self.folder, f"pages-{number + 1}.pdf")
         shutil.copyfile(output, pages)
         return pages
@@ -432,10 +449,12 @@ def place_for(main: str) -> str:
 def place(pages: str, main: str) -> str:
     """Put the PDF made beside the document; its path. Raises OSError."""
     path = place_for(main)
+    with open(pages, "rb") as file:
+        made = file.read()
     if os.path.islink(path):
         # Not through it: the file it leads to is another one.
         os.unlink(path)
-    atomic_file.save_document(path, _bytes(pages))
+    atomic_file.save_document(path, made)
     return path
 
 
