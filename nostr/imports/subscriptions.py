@@ -95,22 +95,22 @@ _CACHE_VERSION = 2
 # shows it (CP2 review N3: nothing heard these since the Feeds page went).
 # Each one sentence, its cause and what to do or what MyEditor does
 # (lessons 36): the window's one quiet line.
-SYNCING = _("Reading your list of sources\u2026")      # under way: not shown
-NOT_READ = _("Your list of sources couldn't be read online, so MyEditor shows the copy kept "
-             "on this computer and tries again on its own.")
-NOT_SHARED = _("Your latest changes to your sources are kept on this computer until the list "
-               "can be saved online: MyEditor tries again on its own.")
+SYNCING = _("Reading your list of websites…")      # under way: not shown
+NOT_READ = _("Your list of websites couldn't be read online, so MyEditor shows the copy "
+             "kept on this computer and tries again on its own.")
+NOT_SHARED = _("Your latest changes to your websites are kept on this computer until the "
+               "list can be saved online: MyEditor tries again on its own.")
 # Why a list could not be read goes to the log, never into these words:
 # it is English, and seldom something a person can act on (CP3 review L5).
-UNREADABLE = _("Your list of sources couldn't be read: MyEditor shows the copy kept on this "
-               "computer and tries again on its own.")
-SIGNER_SILENT = _("Your key app didn't answer, so your list of sources couldn't be read: "
+UNREADABLE = _("Your list of websites couldn't be read: MyEditor shows the copy kept on "
+               "this computer and tries again on its own.")
+SIGNER_SILENT = _("Your key app didn't answer, so your list of websites couldn't be read: "
                   "open it, and MyEditor tries again on its own.")
 # A list written here that could not go out, by its cause (PublishResult):
 # what was changed stays here and goes out with the next change.
-TOO_LONG_TO_SAVE = _("Your list of sources is too long to be saved online: your changes stay "
-                     "on this computer until you remove some sources.")
-SIGNER_DID_NOT_SAVE = _("Your key app didn't sign your list of sources: your changes stay "
+TOO_LONG_TO_SAVE = _("Your list of websites is too long to be saved online: your changes "
+                     "stay on this computer until you remove some websites.")
+SIGNER_DID_NOT_SAVE = _("Your key app didn't sign your list of websites: your changes stay "
                         "on this computer and go out with your next change.")
 # Pauses before an unshared change is sent again, or a list that could
 # not be read is read again, then every half hour.
@@ -118,13 +118,13 @@ RETRY_DELAYS_MS = (2 * 60_000, 5 * 60_000, 15 * 60_000, 30 * 60_000)
 
 
 _OLD_ENCRYPTION = _(
-    "Your list of sources was saved with an older kind of encryption: open it once in the app "
-    "that saved it, then choose Try Again.")
+    "Your list of websites was saved with an older kind of encryption: open it once in the "
+    "app that saved it, then choose Try Again.")
 # Longer than the connection to the signer app carries (contract 12.5's
 # caps; this list is one event): a connection made with the code goes over
 # relays that carry it.
 _TOO_LONG_FOR_CONNECTION = _(
-    "Your list of sources is longer than the connection to your key app carries: connect "
+    "Your list of websites is longer than the connection to your key app carries: connect "
     "your key app again, then choose Try Again.")
 
 
@@ -187,6 +187,7 @@ class FeedSubscriptionStore(QObject):
         # leaves the current state alone.
         self._generation = 0
         self._local = FeedList()
+        self._known = False
         # The version last known to be on the relays (None: never seen),
         # and which event it came from (its time and id).
         self._base: Optional[FeedList] = None
@@ -236,6 +237,12 @@ class FeedSubscriptionStore(QObject):
         self._load_cache()
         self.feeds_changed.emit()
         self.refresh()
+
+    def forget(self) -> None:
+        """Let go of a list no account has."""
+        if self._profile is None:
+            self._local = FeedList()
+            self.feeds_changed.emit()
 
     def reload(self) -> None:
         """Read the list again, this computer's copy first, then the relays:
@@ -555,9 +562,10 @@ class FeedSubscriptionStore(QObject):
             cancel()
 
     def _after_mutation(self) -> None:
-        if self._read_only:
+        if self._read_only or self._profile is None:
             # The other MyEditor merges and shares the list (an older list
-            # of this app's included); here it is only shown.
+            # of this app's included); here it is only shown. A list with no
+            # account is held in memory (a look before there is one).
             self.feeds_changed.emit()
             return
         self._dirty = True

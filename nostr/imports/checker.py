@@ -160,6 +160,11 @@ class FeedChecker(QObject):
                        lambda: generation == self._generation and self.tick())
         self._timer.start()
 
+    def start_when_asked(self) -> None:
+        """Check only what the person asks for (``check_now``), nothing on
+        its own: a look before there is an account."""
+        self._running = True
+
     def stop(self) -> None:
         """Stop checking; checks under way end without a result."""
         self._running = False

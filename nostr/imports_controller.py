@@ -4,8 +4,9 @@
 
 One object owns everything the app does about imports for the active
 account. The main window constructs it, tells it when the account
-changes and asks it to flush on quit; the Imports window and the drafts
-panel only show what it holds and forward what the person does:
+changes and asks it to flush on quit; the Import tab and the sidebar's
+websites only show what it holds and forward what the person does
+(nostr/ui/imports_host.py):
 
 - the list of sources shared with EINUNDZWANZIG STANDUP
   (imports/subscriptions.py);
@@ -16,15 +17,17 @@ panel only show what it holds and forward what the person does:
   exists (imports/catalogue.py);
 - posts held only while they are shown: a source that is read when it is
   opened (imports/workspace.py, ``Collection``);
-- the images the window shows (imports/remote_images.py), fetched
-  through the same guard as everything else an import reads;
-- the Imports window (nostr/ui/imports_window.py), made when first
-  opened.
+- the images the tab shows (imports/remote_images.py), fetched
+  through the same guard as everything else an import reads.
 
-Nostr stays opt-in: until an account is in use, nothing is bound,
-nothing is checked and nothing reaches the network. Leaving the account
-(switching, signing out) stops the checker, pauses a running import and
-closes the window; answers that arrive for the account left are dropped.
+Nostr stays opt-in: until an account is in use, nothing is checked and
+nothing is kept. Who wants to see their blog before they have one looks
+as a guest (``begin_guest``): the posts are held in memory, only the
+address the person typed is read, no relay is asked for the guest, and
+nothing is made of them. The account that comes then takes over what was
+looked at, without reading it again. Leaving the account (switching,
+signing out) stops the checker and pauses a running import; answers that
+arrive for the account left are dropped.
 
 A second MyEditor process on the same account finds the inbox locked (a
 lock file next to it). It shows the inbox but checks nothing and starts
@@ -68,7 +71,7 @@ from .imports.page_meta import fill_from_page, read_page_meta
 from .imports.page_text import page_wanted, what_the_page_adds
 from .imports.sources.ghost import needs_site_address
 from .rss.parser import FeedItem
-from .imports.intake import FEED, is_whole_source, kind_of, post_at, same_page
+from .imports.intake import post_at
 from .imports.sources.opml import OpmlFeed, write_opml
 from .imports.subscriptions import SYNCING
 from .imports.fetch import SourceFetcher
@@ -106,7 +109,7 @@ _log = logging.getLogger(__name__)
 ACCOUNT_CHANGED = _("The account changed: resume when you're signed in to that account "
                     "again.")
 QUIT_PAUSED = _("MyEditor was closed during the import: resume it to go on.")
-ELSEWHERE = _("Imports are checked in another MyEditor window. This one only shows them.")
+ELSEWHERE = _("Another MyEditor window looks for new posts. This one only shows them.")
 ARTICLE_FAILED = _("Couldn't show this post.")
 # Why imports cannot be kept here, in plain words, each with what to do
 # (CP2 review N1: a damaged inbox was told to check that the user folder
@@ -114,9 +117,10 @@ ARTICLE_FAILED = _("Couldn't show this post.")
 # sources is not in the inbox, so it is kept whatever happens to it.
 CANNOT_WRITE = _("MyEditor can't write to the folder where it keeps imports ({folder}). "
                  "Check that you can write to it, then choose Publish > Import Posts "
-                 "again. Your sources are kept.")
+                 "again. Your websites are kept.")
 DISK_FULL = _("The disk is full, so MyEditor can't keep imports on this computer. Free "
-              "some space, then choose Publish > Import Posts again. Your sources are kept.")
+              "some space, then choose Publish > Import Posts again. Your websites are "
+              "kept.")
 IN_USE = _("Another program is using the imports kept on this computer. Choose Publish > "
            "Import Posts again in a moment.")
 DAMAGED_ELSEWHERE = _("The file that keeps imports on this computer is damaged, and "
@@ -127,21 +131,20 @@ DAMAGED_HELD = _("The file that keeps imports on this computer is damaged, and a
                  "might use it, such as a backup or sync app, then choose Publish > Import "
                  "Posts again.")
 CANNOT_OPEN = _("MyEditor can't open the imports kept on this computer. Choose Publish > "
-                "Import Posts again to try once more. Your sources are kept.")
-SET_ASIDE = _("The file that keeps imports on this computer was damaged, so MyEditor set it "
-              "aside and started a new one. Your sources are kept; posts you had skipped show "
-              "again.")
-NO_SOURCES_IN_LIST = _("No sources were found in that list. Is it a subscription export "
-                       "from a feed reader?")
+                "Import Posts again to try once more. Your websites are kept.")
+SET_ASIDE = _("The file that keeps imports on this computer was damaged, so MyEditor set "
+              "it aside and started a new one. Your websites are kept; posts you had "
+              "skipped show again.")
+NO_SOURCES_IN_LIST = _("No websites were found in that list. Is it an export from a feed reader?")
 NOTHING_FOUND = _("Nothing to import was found at that address.")
-PARTIAL_POST = _("This post is longer than MyEditor keeps here. Open Original reads all of "
+PARTIAL_POST = _("This post is longer than MyEditor keeps here. View Original reads all of "
                  "it, and a draft made of it gets the whole post from its page.")
 READING_PAGE = _("Reading the whole post from its page…")
-PAGE_UNREAD = _("Couldn't read the whole post from its page. Creating a draft tries again; "
-                "if that fails too, the draft gets the text shown here.")
+PAGE_UNREAD = _("Couldn't read the whole post from its page. Adding it as a draft tries "
+                "again; if that fails too, the draft gets the text shown here.")
 # Pages read for the article view, kept for posts opened again.
 _PAGES_KEPT = 40
-TRIMMED_POST = _("MyEditor no longer keeps the text of this post here. Open Original reads "
+TRIMMED_POST = _("MyEditor no longer keeps the text of this post here. View Original reads "
                  "it, and a draft made of it gets the post from its page.")
 IMAGES_UNREADABLE = _("Couldn't read the images of these posts.")
 
@@ -179,7 +182,7 @@ class ImportsController(QObject):
                  fetcher=None, images: Optional[RemoteImages] = None, icons=None,
                  item_job_factory=None, resend_factory=None,
                  checker_factory=None, catalogue_factory=None,
-                 run_blocking=None, window_factory=None,
+                 run_blocking=None,
                  parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._relay_pool = relay_pool
@@ -204,7 +207,6 @@ class ImportsController(QObject):
                 relay_pool=relay_pool, relay_directory=relay_directory,
                 draft_store=draft_store, ledger=inbox.ledger_states,
                 entitled_relays=entitled_relays, parent=self))
-        self._window_factory = window_factory
         self._nostr_query = (RelayQueryAdapter(relay_pool, parent=self)
                              if relay_pool is not None else None)
 
@@ -251,7 +253,9 @@ class ImportsController(QObject):
         self.notice = ""
         self._collections: Dict[str, Collection] = {}
         self._opened = 0                    # files and links opened, for their ids
-        self._window = None
+        # A look without an account, and what its lookups gave, by source.
+        self.guest = False
+        self._results: Dict[str, object] = {}
         self._reconcile_pending = False
         # Bumped whenever the account changes: an answer for the account
         # left behind is dropped.
@@ -276,8 +280,52 @@ class ImportsController(QObject):
     def bound(self) -> bool:
         return self.inbox is not None
 
+    def begin_guest(self) -> None:
+        """Look at posts before there is an account (see the module)."""
+        if self.inbox is not None or self._profile is not None:
+            return
+        self.guest = True
+        self._bind_inbox(":memory:")
+        self.bound_changed.emit(True)
+        self._announce()
+
+    def end_guest(self) -> None:
+        """The look is over and nothing came of it: all of it goes."""
+        if self._leave_guest() is not None:
+            self._generation += 1
+            self.bound_changed.emit(False)
+            self._announce()
+
+    def _leave_guest(self) -> Optional["_Look"]:
+        """Close the guest's inbox and give what was looked at (None: there
+        was no guest)."""
+        if not self.guest:
+            return None
+        self.blockSignals(True)
+        look = _Look(
+            sources=[(feed.url, feed.title, self._results.get(source_key(feed.url)))
+                     for feed in self.subscriptions.feeds],
+            opened=self.collections("file", "link"))
+        self._drop_inbox()
+        self.guest = False
+        self._results.clear()
+        self._collections.clear()
+        self.subscriptions.forget()
+        self.blockSignals(False)
+        return look
+
+    def _take_over_look(self, look: "_Look") -> None:
+        """The account that came after a look has what was looked at."""
+        for collection in look.opened:
+            self._collections[collection.id] = collection
+            self._look_up_states(collection)
+        for url, title, result in look.sources:
+            self.follow(url, title, result=result)
+
     def account_changed(self, profile) -> None:
         """The account in use changed; None when Nostr is not in use."""
+        if profile is None and self.guest:
+            return
         if (profile is not None and self._profile is not None
                 and profile.user_pubkey.lower() == self._profile.user_pubkey.lower()):
             # The same account, signing another way now (a signer app
@@ -289,15 +337,28 @@ class ImportsController(QObject):
             if self.runner is not None:
                 self.runner.set_profile(profile)
             return
-        self._unbind(ACCOUNT_CHANGED)
-        self._generation += 1
-        self._profile = profile
-        if self.sync_message:
-            self.sync_message = ""      # the previous account's
+        look = self._leave_guest()
+        # Who shows the look hears of the account once all of it is there:
+        # on the way the list shown and its ticks would be gone.
+        self.blockSignals(look is not None)
+        try:
+            self._unbind(ACCOUNT_CHANGED)
+            self._generation += 1
+            self._profile = profile
+            if self.sync_message:
+                self.sync_message = ""      # the previous account's
+                self.sync_changed.emit()
+            self.subscriptions.bind_profile(profile)
+            if profile is not None:
+                self._bind()
+            if look is not None and self.inbox is not None:
+                self._take_over_look(look)
+        finally:
+            self.blockSignals(False)
+        if look is not None:
+            self.bound_changed.emit(self.bound)
             self.sync_changed.emit()
-        self.subscriptions.bind_profile(profile)
-        if profile is not None:
-            self._bind()
+            self._announce()
 
     @property
     def can_read_sources_again(self) -> bool:
@@ -317,14 +378,12 @@ class ImportsController(QObject):
 
     def flush(self) -> None:
         """Quitting: send pending changes to the list of sources, pause a
-        running import (it resumes where it was), stop checking, close
-        the window."""
+        running import (it resumes where it was), stop checking."""
         self.subscriptions.flush()
         if self.runner is not None and self.runner.busy():
             self.runner.halt(QUIT_PAUSED)
         if self.checker is not None:
             self.checker.stop()
-        self.close_window()
 
     def shutdown(self) -> None:
         """Quitting, after :meth:`flush` and the wait for the list of
@@ -454,7 +513,7 @@ class ImportsController(QObject):
 
     def _take_over(self) -> None:
         """The other MyEditor quit: this one checks and imports now, with
-        the lock it just took. The window stays open."""
+        the lock it just took. The tab stays open."""
         _log.info("the other MyEditor quit; this one keeps the imports inbox now")
         self._watch.stop()
         path = database_path(self._config_dir, self._profile.user_pubkey)
@@ -492,7 +551,9 @@ class ImportsController(QObject):
         self._sync_sources(announce=False)
         self._reconcile_from_drafts()
         self.counts()       # the lists' numbers read once, here, where it is guarded
-        if not self.read_only:
+        if self.guest:
+            self.checker.start_when_asked()
+        elif not self.read_only:
             self.checker.start()
 
     def _drop_inbox(self) -> None:
@@ -563,7 +624,6 @@ class ImportsController(QObject):
         if self.inbox is None:
             self._release_lock()    # one kept after the inbox could not be opened
             return
-        self.close_window()
         if self.runner is not None and self.runner.busy():
             self.runner.halt(reason)
         self.checker.stop()
@@ -602,7 +662,7 @@ class ImportsController(QObject):
         self.inbox.sync_sources(
             ((source_key(feed.url), feed.url, feed.title, checks_automatically(feed.url))
              for feed in self.subscriptions.feeds),
-            remove_missing=self.subscriptions.known)
+            remove_missing=self.subscriptions.known or self.guest)
         for collection_id in [cid for cid, c in self._collections.items()
                               if c.kind == "manual"
                               and not self.subscriptions.has_feed(c.source_url)]:
@@ -651,7 +711,7 @@ class ImportsController(QObject):
             feeds.append(OpmlFeed(
                 xml_url=source.url, title=source.display_title,
                 html_url=site if url_safety.is_safe_external_url(site) else None))
-        return write_opml(feeds, title=_("MyEditor Sources"))
+        return write_opml(feeds, title=_("MyEditor Websites"))
 
     def settings_of(self, key: str) -> Optional["SourceSettings"]:
         """What Source Settings shows for ``key``."""
@@ -798,7 +858,7 @@ class ImportsController(QObject):
             if local:
                 collection.states[d_tag] = local
         self.posts_changed.emit()
-        if not tags or self.catalogue is None:
+        if not tags or self.catalogue is None or self.guest:
             return
         generation = self._generation
 
@@ -884,6 +944,8 @@ class ImportsController(QObject):
         key = source_key(url)
         if not added.get("added") and not added.get("duplicate"):
             return ""
+        if self.guest and result is not None:
+            self._results[key] = result
         if added.get("added") and result is not None and self.inbox is not None:
             source = self.inbox.source(key)
             if source is not None and source.automatic and not self.read_only:
@@ -928,36 +990,24 @@ class ImportsController(QObject):
                 refused += 1
         return followed, known, refused
 
-    def open_link(self, address: str, *,
+    def open_whole(self, address: str, result) -> Collection:
+        """All posts a lookup found, held to import once."""
+        return self.open_posts(kind="link", label=result.feed.title or address,
+                               items=list(result.feed.items),
+                               source_url=result.url or address)
+
+    def open_page(self, address: str, result=None, *,
                   on_done: Callable[[Optional[Collection], str], None]) -> None:
-        """Import a Link: the posts at ``address``, held to import once.
-        An article's page is one post (CP2 review N5: the site's whole
-        feed opened, every post checked): the post of the site's feed
-        whose page it is, else the page itself, read as one post. A feed,
-        a site's start page or a thread opens whole."""
-        generation = self._generation
-
-        def found(result, error: str) -> None:
-            if generation != self._generation:
-                return
-            if result is None or not result.feed.items:
-                on_done(None, error or NOTHING_FOUND)
-                return
-            items = list(result.feed.items)
-            article = (kind_of(address) == FEED and not is_whole_source(address)
-                       and not same_page(result.url or "", address))
-            if not article:
-                on_done(self.open_posts(kind="link", label=result.feed.title or address,
-                                        items=items, source_url=result.url or address), "")
-                return
-            post = post_at(items, address)
-            if post is not None:
-                on_done(self.open_posts(kind="link", label=post.title or address,
-                                        items=[post], source_url=address), "")
-                return
-            self._read_page(address, generation, on_done)
-
-        self.look_up(address, on_done=found)
+        """The one post at ``address``, held to import once: the post whose
+        page it is among those its lookup found (``result``), else the page
+        itself, read as one post (CP2 review N5: the site's whole feed
+        opened, every post checked)."""
+        post = post_at(result.feed.items, address) if result is not None else None
+        if post is None:
+            self._read_page(address, self._generation, on_done)
+            return
+        on_done(self.open_posts(kind="link", label=post.title or address, items=[post],
+                                source_url=address), "")
 
     def _read_page(self, address: str, generation: int,
                    on_done: Callable[[Optional[Collection], str], None]) -> None:
@@ -1094,7 +1144,7 @@ class ImportsController(QObject):
         self._reconcile_tags(tags)
 
     def _reconcile_tags(self, tags: List[str]) -> None:
-        if not tags or self.catalogue is None or self.read_only:
+        if not tags or self.catalogue is None or self.read_only or self.guest:
             return
         inbox, generation = self.inbox, self._generation
 
@@ -1258,8 +1308,10 @@ class ImportsController(QObject):
         return 2 * len(posts) + (images if copy_images else 0)
 
     def can_create(self) -> bool:
-        """Whether drafts can be created now (one import at a time)."""
-        return self.runner is not None and not self.read_only and not self.runner.busy()
+        """Whether drafts can be created now (one import at a time). A
+        guest's need an account first."""
+        return (self.runner is not None and not self.read_only and not self.guest
+                and not self.runner.busy())
 
     def create_drafts(self, posts: Sequence[Post], *, label: str,
                       choices: Optional[dict] = None, skip_image_urls=()) -> str:
@@ -1459,32 +1511,14 @@ class ImportsController(QObject):
             identifier=identifier, entitled_relays=relays_from(self._entitled_relays),
             parent=parent)
 
-    # ------------------------------------------------------------------ #
-    # The window                                                           #
-    # ------------------------------------------------------------------ #
 
-    def window(self):
-        window = self._window
-        return window if window is not None and shiboken6.isValid(window) else None
+@dataclass
+class _Look:
+    """What a guest looked at: the sources followed (address, name, what
+    its lookup gave) and the files and links opened."""
 
-    def open_window(self) -> None:
-        """Publish > Import Posts: show the window (made on first use)."""
-        if self.inbox is None or self._window_factory is None:
-            return
-        window = self.window()
-        if window is None:
-            window = self._window = self._window_factory(self)
-            self.reconcile_inbox()
-        window.show()
-        window.raise_()
-        window.activateWindow()
-
-    def close_window(self) -> None:
-        window = self.window()
-        self._window = None
-        if window is not None:
-            window.close()
-            window.deleteLater()
+    sources: List[Tuple[str, str, object]]
+    opened: List[Collection]
 
 
 @dataclass(frozen=True)

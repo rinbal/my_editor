@@ -3,7 +3,7 @@
 """New posts on the app icon (C13, the owner's decision Q-7).
 
 Off until the person turns it on. One setting, New posts in the Settings
-window, offered once in the Imports window when new posts first arrive
+window, offered once in the Import tab when new posts first arrive
 there. When it is on, the app icon carries the number of posts in
 the Inbox: the Dock icon on macOS, the taskbar button on Windows, the
 launcher where a Linux desktop has one (QGuiApplication.setBadgeNumber).
@@ -64,7 +64,7 @@ class AppIconBadge(QObject):
         return bool(self._data.get("on"))
 
     def should_offer(self) -> bool:
-        """Whether the Imports window still offers it (once, ever)."""
+        """Whether the Import tab still offers it (once, ever)."""
         return not self.on and not self._data.get("offered")
 
     def mark_offered(self) -> None:

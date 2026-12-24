@@ -481,7 +481,8 @@ class LibraryWindow(QObject):
         panels = window._side_panels
         window.act_file_list.setText(_("Hide File List") if panels.is_open(FILE_LIST_PANEL)
                                      else _("Show File List"))
-        window._update_window_commands()
+        window.act_window_sidebar.setText(_("Hide Sidebar") if panels.is_open(SIDEBAR_PANEL)
+                                          else _("Show Sidebar"))
         self.files.set_places_shown(not panels.is_open(SIDEBAR_PANEL))
         window._place_layout_control(self.layout())
 

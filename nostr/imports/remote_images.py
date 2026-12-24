@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Images of posts that are not imported yet: covers, thumbnails, icons.
 
-The Imports window shows each post's cover in the list, its images in
+The Import tab shows each post's cover in the list, its images in
 the article, and each source's site icon. All of them are addresses a
 feed named, so they are fetched like everything else the importer
 fetches: through the network guard (netguard.py: nothing on the local
@@ -84,7 +84,7 @@ def _decode(data: bytes, size: QSize) -> Tuple[Optional[QImage], QSize]:
 
 
 class RemoteImages(QObject):
-    """Guarded, bounded image cache for the Imports window.
+    """Guarded, bounded image cache for the Import tab.
 
     Signals:
       ready(str)     an image arrived, or a sharper one (the address as

@@ -101,7 +101,7 @@ _FRIENDLY = {
         "That address doesn't give a feed: paste the address of its RSS, Atom or JSON feed."
     ),
     ERROR_CODES.UNSUPPORTED_SOURCE: _(
-        "This kind of source can't be imported yet: try the address of its feed."
+        "This can't be imported yet: try the address of its feed."
     ),
     ERROR_CODES.EMPTY_RESPONSE: _(
         "The site sent nothing back: try again in a moment."

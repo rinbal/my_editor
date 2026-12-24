@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What a post's own page adds (``nostr.imports.page_text``): the one rule
-the import and the Imports window's article view share."""
+the import and the Import tab's article view share."""
 
 from __future__ import annotations
 

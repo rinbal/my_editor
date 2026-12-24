@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""How an import is going, in one place: the Imports window's toolbar.
+"""How an import is going, in one place: the head of the Import tab.
 
 While an import has posts to do, the toolbar shows a button with a ring
 that fills as drafts are made, and how far it is ("31 of 48"); two bars
@@ -17,7 +17,7 @@ Pause and Resume take effect between two posts; Stop asks first (drafts
 already made stay). An import with failed posts offers Try Again, and
 the card names what failed and why. Everything a person sees about an
 import is in words (Creating drafts, Paused, Failed), never only in a
-colour. The Drafts panel shows the same line (activity_line).
+colour.
 """
 
 from __future__ import annotations
@@ -143,16 +143,6 @@ def finished_text(job: Job) -> str:
         parts.append(ngettext("{count} was already there.", "{count} were already there.",
                               existing).format(count=existing))
     return " ".join(parts)
-
-
-def activity_line(job: Optional[Job]) -> str:
-    """One line for the Drafts panel: "Creating drafts, 31 of 48"."""
-    if job is None:
-        return ""
-    if job.status in RUNNING or job.status == "paused":
-        return _("{status}, {progress}").format(status=status_text(job),
-                                                progress=progress_text(job))
-    return status_text(job)
 
 
 def ring_icon(job: Optional[Job], palette: QPalette, size: int = 18,

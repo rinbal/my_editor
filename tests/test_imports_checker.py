@@ -138,7 +138,7 @@ def test_new_posts_arrive_in_the_inbox_and_the_next_check_is_conditional():
 
 
 def test_a_relative_post_link_is_made_whole_and_keeps_its_identifier():
-    """CP3 review L8: the inbox kept a relative post link, so Open Original
+    """CP3 review L8: the inbox kept a relative post link, so View Original
     and the draft's footer pointed nowhere; the identifier stays the one
     the link as written gives (earlier imports, nostr/rss/dtag.py)."""
     from nostr.imports.snapshots import identifier_of

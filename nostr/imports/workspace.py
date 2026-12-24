@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Imports window shows, as plain data.
+"""What the Import tab shows, as plain data.
 
-The window lists posts from two places, and this module gives them one
+The Import tab lists posts from two places, and this module gives them one
 shape, :class:`Post` (EINUNDZWANZIG STANDUP's imports-workspace store
 does the same):
 
@@ -13,7 +13,7 @@ does the same):
   that is read when it is opened, such as a Nostr author or a sitemap,
   or a file or a link opened to import once.
 
-It also holds the rules the window's parts share: which list is shown
+It also holds the rules the tab's parts share: which list is shown
 (:class:`Scope`), which posts an action applies to (Mail's rule: the
 checked posts, else the open one), which posts can be chosen at all, the
 one word that says what became of a post, and how a post's date reads.
@@ -54,7 +54,7 @@ STATE_FAILED = N_("Failed")
 class Post:
     """One post in a list."""
 
-    key: str                    # unique in the window
+    key: str                    # unique in the tab
     origin: str                 # INBOX_ORIGIN | MEMORY_ORIGIN
     source_key: str
     source_title: str
@@ -166,7 +166,7 @@ class Collection:
 
 @dataclass(frozen=True)
 class Scope:
-    """Which list the window shows: a stored list (``view``), or the posts
+    """Which list the tab shows: a stored list (``view``), or the posts
     of a source read now (``collection``)."""
 
     view: Optional[View] = None
@@ -251,7 +251,7 @@ def freshness(source: SourceRow, *, now: Optional[float] = None) -> str:
     next try is: the words its tooltip and its list header use."""
     now = time.time() if now is None else now
     if not source.automatic:
-        return _("MyEditor reads this source when you open it.")
+        return _("MyEditor reads this website when you open it.")
     if source.paused:
         # Turned off in Source Settings: when it was last read still helps.
         if not source.last_checked:

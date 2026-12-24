@@ -242,7 +242,7 @@ class TestTheCache:
 class TestShown:
     def test_the_controller_asks_with_the_sources_website(self, tmp_path):
         from nostr.imports.feed_list import source_key
-        from tests.test_imports_window import controller_for
+        from tests.test_imports_tab import controller_for
         controller = controller_for(tmp_path)
         assert controller.site_icon(url=HOME) is None            # no cache: nothing asked
         web = Web({"https://site.example/": (200, PAGE),
@@ -260,23 +260,6 @@ class TestShown:
         assert ready == ["https://site.example"]
         assert controller.site_icon(source_key(feed), feed) is not None
         controller.account_changed(None)
-
-    def test_the_article_shows_the_icon(self, tmp_path):
-        from nostr.imports.workspace import INBOX_ORIGIN, Post
-        from nostr.ui.imports_article import ArticlePane
-        pane = ArticlePane(prepare=lambda post, on_ready, on_failed: None, images=None)
-        red = QImage(32, 32, QImage.Format.Format_ARGB32)
-        red.fill(QColor("#ff0000"))
-        pane.icon_for = lambda key, url: red
-        pane.show_post(Post(key="c:k:d", origin=INBOX_ORIGIN, source_key="k",
-                            source_title="Blog", source_url="https://blog.example/feed",
-                            d_tag="d", title="A post", excerpt="", image="",
-                            link="https://blog.example/a", author="", published_at=0,
-                            found_at=0, read_minutes=0, image_count=0))
-        shown = pane._avatar.pixmap().toImage()
-        middle = shown.pixelColor(shown.width() // 2, shown.height() // 2)
-        assert (middle.red(), middle.green(), middle.blue()) == (255, 0, 0)
-        pane.deleteLater()
 
 
 def test_a_lookup_under_way_does_not_keep_the_cache(tmp_path):
