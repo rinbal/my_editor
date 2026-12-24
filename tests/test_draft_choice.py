@@ -39,7 +39,7 @@ from tests.app_process import run_window_script  # noqa: E402
     ("Quite **important**.", "Quite important.", True),
     ("- eggs\n- milk", "eggs\nmilk", True),
     ("[here](https://e.example)", "here", True),
-    ("word " * 200, "word " * 200, LONG_POST_CHARS <= 1_000),
+    pytest.param("word " * 200, "word " * 200, LONG_POST_CHARS <= 1_000, id="a long one"),
 ])
 def test_an_article_is_what_a_short_post_would_not_hold(markdown, plain, article):
     assert reads_as_article(markdown, plain) is article

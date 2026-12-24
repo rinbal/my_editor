@@ -3,13 +3,7 @@
 """The import in the real window: the question first, then one tab, the
 websites in the sidebar, and an account only for the drafts."""
 
-import json
-import os
-import subprocess
-import sys
-from pathlib import Path
-
-REPO = Path(__file__).resolve().parent.parent
+from tests.app_process import run_window_script
 
 SCRIPT = r"""
 import json, os, sys, tempfile
@@ -85,20 +79,13 @@ r["mark_gone"] = host._sidebar.shown_website()
 # Another account's tab goes; closing it is asked nothing.
 imports.account_changed(None); spin()
 r["account_gone"] = [host.tab is None, w.tabs.count() == count - 1]
-print(json.dumps(r))
-sys.stdout.flush()
-os._exit(0)
+w.close()
+print("RESULT " + json.dumps(r))
 """
 
 
 def test_the_import_in_the_window(tmp_path):
-    env = dict(os.environ, HOME=str(tmp_path), XDG_CONFIG_HOME=str(tmp_path / "config"),
-               XDG_DATA_HOME=str(tmp_path / "data"), APPDATA=str(tmp_path / "appdata"),
-               LOCALAPPDATA=str(tmp_path / "local"), QT_QPA_PLATFORM="offscreen")
-    done = subprocess.run([sys.executable, "-c", SCRIPT, str(REPO)], capture_output=True,
-                          text=True, env=env, timeout=120, cwd=str(REPO))
-    assert done.returncode == 0, done.stderr[-3000:]
-    r = json.loads(done.stdout.strip().splitlines()[-1])
+    r = run_window_script(SCRIPT, tmp_path)
     assert r["asked"] == [True, True, True]
     assert r["left"] == [True, True, False]
     assert r["tab"][:4] == ["Import", True, "blog.xml", 2]

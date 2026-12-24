@@ -94,8 +94,10 @@ def release_clipboard() -> None:
 
 
 def child_env(home) -> dict:
-    """The environment of a child whose home folder is ``home``."""
-    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), QT_QPA_PLATFORM="offscreen")
+    """The environment of a child whose home folder is ``home``. One that
+    crashes says where."""
+    env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), QT_QPA_PLATFORM="offscreen",
+               PYTHONFAULTHANDLER="1")
     offscreen_fonts(env)
     return env
 
@@ -108,5 +110,7 @@ def run_window_script(script: str, home, *args: str, timeout: float = 120) -> di
                           env=child_env(home), capture_output=True, text=True,
                           timeout=timeout)
     result = next((out for out in proc.stdout.splitlines() if out.startswith("RESULT ")), None)
-    assert result, f"child failed:\n{proc.stdout}\n{proc.stderr}"
+    assert result, f"child failed ({proc.returncode}):\n{proc.stdout}\n{proc.stderr}"
+    # Qt goes on after an error in a slot and only prints it.
+    assert "Traceback (most recent call last)" not in proc.stderr, proc.stderr
     return json.loads(result[len("RESULT "):])
