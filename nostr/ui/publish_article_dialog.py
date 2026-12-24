@@ -600,7 +600,7 @@ class PublishArticleDialog(QDialog):
         # Show Details: the link name, the cover's address, the first date.
         self._slug_edit = QLineEdit()
         self._slug_edit.setPlaceholderText(_("my-article"))
-        self._slug_edit.setAccessibleName(_("Link name"))
+        self._slug_edit.setAccessibleName(_("Web address"))
         self._slug_edit.setText(default_slug or (slugify(default_title) if default_title
                                                  else ""))
         self._slug_edit.textEdited.connect(self._on_slug_edited)
@@ -619,14 +619,14 @@ class PublishArticleDialog(QDialog):
         self._slug_problem = self._problem_label()
         link_column.addWidget(self._slug_problem)
         self._add_kept_note(link_column, "identifier")
-        kept = QLabel(_("A saved or published article keeps its link name; publishing it "
+        kept = QLabel(_("A saved or published article keeps its web address; publishing it "
                         "under another one makes another article."))
         kept.setObjectName("help")
         kept.setWordWrap(True)
         kept.setVisible(bool(self._details.identifier))
         link_column.addWidget(kept)
         self._link_row = form.rowCount()
-        self._add_row(_("Link name:"), self._slug_edit, link)
+        self._add_row(_("Web address:"), self._slug_edit, link)
 
         self._image_edit.setAccessibleName(_("Cover image address"))
         self._image_edit.show()
@@ -1208,7 +1208,7 @@ class PublishArticleDialog(QDialog):
         would be written in one form, another name for a Mac's file), and
         the made one."""
         if file_names:
-            message = _("To avoid replacing an article under the old link name “{name}” "
+            message = _("To avoid replacing an article under the old web address “{name}” "
                         "or the new one, try again.").format(name=file_names[0])
             choices = (Button(_("Publish as “{name}”").format(name=file_names[0]), "file", NORMAL),
                        Button(_("Publish as “{name}”").format(name=slug), "new", NORMAL))
@@ -1257,7 +1257,7 @@ class PublishArticleDialog(QDialog):
                         "You may lose access to the previous version.").format(name=display_name(slug))
             action = _("Replace Article")
             if not self._language_context and not self._slug_edit.isReadOnly():
-                message += "\n\n" + _("To keep both articles, choose a new link name.")
+                message += "\n\n" + _("To keep both articles, choose a new web address.")
                 buttons.append(Button(_("Choose New Link Name…"), "rename", NORMAL))
         buttons.append(Button(action, "replace", DESTRUCTIVE))
         choice = ask(self, title=title, message=message, buttons=buttons,

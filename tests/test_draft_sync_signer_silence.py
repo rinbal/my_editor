@@ -454,7 +454,7 @@ def test_the_publish_error_says_where_the_problem_is():
     assert is_signer_silent(SILENT) and is_signer_silent(UNDELIVERED)
     for reason in (SILENT, UNDELIVERED):
         message = signer_failure_words(reason)
-        assert "signer" in message.lower()
+        assert "key app" in message.lower()
         assert "try again" in message.lower()
 
 
@@ -462,5 +462,5 @@ def test_a_failure_we_have_no_better_words_for_is_said_plainly_never_passed_thro
     # Lessons 26 and 36: the reason is for Details and the log, never the
     # sentence shown.
     message = signer_failure_words("signer returned malformed user pubkey")
-    assert message == "Your signer app ran into a problem: open it and try again."
+    assert message == "Your key app ran into a problem: open it and try again."
     assert not is_signer_silent("user rejected the request")

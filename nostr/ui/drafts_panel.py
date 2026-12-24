@@ -34,7 +34,7 @@ Apple's guidelines ask for tight spaces.
 
 The action menu (⋯) holds what concerns the panel as a whole, where
 panel-wide actions go: Refresh (the view shown reads again), Draft
-Relays… (where the account keeps its drafts, also in the Nostr menu),
+Relays… (where the account keeps its drafts, also in the Publish menu),
 and in the Drafts view Select All and Delete for the drafts selected.
 
 Words are never cut to fit: the band first changes control, then moves
@@ -1071,7 +1071,7 @@ class DraftsPanel(QFrame):
                                    of its own reads again itself)
       draft_relays_requested()   , Draft Relays… in the action menu
       hide_requested()           , Hide Drafts in the action menu (the
-                                   toolbar's toggle and the Nostr menu
+                                   toolbar's toggle and the Publish menu
                                    show and hide it too)
       view_changed(str)          , another view was chosen (its key)
       open_imports()             , the Imports row: open the Imports window
@@ -1286,7 +1286,7 @@ class DraftsPanel(QFrame):
         Space, Return or Enter.
 
         Refresh (the view shown reads again), Draft Relays… (also in the
-        Nostr menu), in the Drafts view Select All and Delete for the
+        Publish menu), in the Drafts view Select All and Delete for the
         drafts selected, and Hide Drafts. ``pull-down-buttons.md``: "listing a minimum
         of three items can help the interaction feel worthwhile".
         """
@@ -1298,7 +1298,7 @@ class DraftsPanel(QFrame):
         menu.aboutToShow.connect(self._update_actions_menu)
         self._refresh_action = menu.addAction(self._refresh_names[self.DRAFTS_VIEW])
         self._refresh_action.triggered.connect(self.refresh_shown_view)
-        self._draft_relays_action = menu.addAction(_("Draft Relays…"))
+        self._draft_relays_action = menu.addAction(_("Where Drafts Are Kept…"))
         self._draft_relays_action.setEnabled(False)       # until there is an account
         self._draft_relays_action.triggered.connect(self._ask_for_draft_relays)
         self._bulk_separator = menu.addSeparator()
@@ -1976,7 +1976,7 @@ class DraftsPanel(QFrame):
         actually reading the list.
         """
         if self._signer_unsupported:
-            return _("Your signer app can’t decrypt drafts"), True
+            return _("Your key app can’t decrypt drafts"), True
         # Outranks both the failure count and the decrypting count: it is
         # the one thing standing between the person and those drafts, and
         # its remedy is somewhere other than this app. Said as a state, not
@@ -1984,8 +1984,8 @@ class DraftsPanel(QFrame):
         locked = self._locked_drafts()
         if locked:
             text = ngettext(
-                "{n} draft is locked until your signer app answers.",
-                "{n} drafts are locked until your signer app answers.",
+                "{n} draft is locked until your key app answers.",
+                "{n} drafts are locked until your key app answers.",
                 locked,
             )
             return text.format(n=locked), False
@@ -2036,16 +2036,16 @@ class DraftsPanel(QFrame):
             # The host closes the panel when no account is in use; should it
             # show anyway, it says where an account comes from.
             self._show_placeholder(
-                _("No Nostr account in use"),
-                _("Create an account, connect your signer app or restore an "
-                  "account from its backup, all in the Nostr menu."),
+                _("No account in use"),
+                _("Set up an account in the Publish menu to keep your drafts on all your "
+                  "devices."),
             )
             return
         if self._signer_unsupported:
             self._show_placeholder(
-                _("Your signer app can’t decrypt drafts"),
-                _("Drafts are encrypted in a way this signer app can’t open. To use "
-                  "drafts, connect a signer app that can, such as Amber or nsec.app."),
+                _("Your key app can’t decrypt drafts"),
+                _("Drafts are encrypted in a way this key app can’t open. To use drafts, "
+                  "connect a key app that can, such as Amber or nsec.app."),
                 symbol="alert",
             )
             return

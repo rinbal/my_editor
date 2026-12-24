@@ -104,13 +104,13 @@ NOT_SHARED = _("Your latest changes to your sources are kept on this computer un
 # it is English, and seldom something a person can act on (CP3 review L5).
 UNREADABLE = _("Your list of sources couldn't be read: MyEditor shows the copy kept on this "
                "computer and tries again on its own.")
-SIGNER_SILENT = _("Your signer app didn't answer, so your list of sources couldn't be read: "
+SIGNER_SILENT = _("Your key app didn't answer, so your list of sources couldn't be read: "
                   "open it, and MyEditor tries again on its own.")
 # A list written here that could not go out, by its cause (PublishResult):
 # what was changed stays here and goes out with the next change.
 TOO_LONG_TO_SAVE = _("Your list of sources is too long to be saved online: your changes stay "
                      "on this computer until you remove some sources.")
-SIGNER_DID_NOT_SAVE = _("Your signer app didn't sign your list of sources: your changes stay "
+SIGNER_DID_NOT_SAVE = _("Your key app didn't sign your list of sources: your changes stay "
                         "on this computer and go out with your next change.")
 # Pauses before an unshared change is sent again, or a list that could
 # not be read is read again, then every half hour.
@@ -124,8 +124,8 @@ _OLD_ENCRYPTION = _(
 # caps; this list is one event): a connection made with the code goes over
 # relays that carry it.
 _TOO_LONG_FOR_CONNECTION = _(
-    "Your list of sources is longer than the connection to your signer app carries: connect "
-    "your signer app again, then choose Try Again.")
+    "Your list of sources is longer than the connection to your key app carries: connect "
+    "your key app again, then choose Try Again.")
 
 
 class FeedSubscriptionStore(QObject):

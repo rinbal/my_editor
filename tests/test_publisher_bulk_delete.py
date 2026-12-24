@@ -243,7 +243,7 @@ def test_the_failures_name_the_drafts_that_did_not_go():
     assert [ident for ident, _reason in failures] == ["d0", "d2"]
     assert all("denied" in reason for _ident, reason in failures)
     # Lessons 36: the run's one sentence, the signer's, never a count.
-    assert job.words == "Your signer app declined the request: allow it there and try again."
+    assert job.words == "Your key app declined the request: allow it there and try again."
 
 
 def test_the_run_keeps_the_first_failure_s_words_for_its_one_sentence():
@@ -253,7 +253,7 @@ def test_the_run_keeps_the_first_failure_s_words_for_its_one_sentence():
     job.start()
     settle(500)
     assert [ident for ident, _reason in seen["finished"][0][1]] == ["d0", "d2"]
-    assert job.words == "Your signer app declined the request: allow it there and try again."
+    assert job.words == "Your key app declined the request: allow it there and try again."
 
 
 def test_a_deletion_no_relay_accepted_is_not_counted_as_deleted():
@@ -467,7 +467,7 @@ def test_drafts_that_did_not_go_are_said_once_and_try_again_asks_for_those(monke
     host = _window(monkeypatch, try_again=True)
     host._run_draft_deletion(profile(), [("d0", 1), ("d1", 30023), ("d2", 1)])
     run = _Run.made[-1]
-    run.words = "Your signer app declined the request: allow it there and try again."
+    run.words = "Your key app declined the request: allow it there and try again."
     run.finished.emit(1, [("d0", "denied by user"), ("d2", "denied by user")])
     asked, = host.said
     # What did not happen, never how many; the one sentence; each draft's

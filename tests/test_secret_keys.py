@@ -318,8 +318,8 @@ def test_a_draft_whose_slug_holds_a_key_is_deleted_by_its_wrap_id_alone():
     # Said in this app's own sentence, not as the signer's (lessons 36);
     # the reason is for Details.
     assert _delete_draft.words == (
-        "This draft’s link name holds a secret key, and its latest version isn’t known here "
-        "yet: refresh your drafts and try again.")
+        "This draft’s web address holds a secret key, and its latest version isn’t known "
+        "here yet: refresh your drafts and try again.")
     sent, failed = _delete_draft("backup", "")                   # an ordinary draft: tombstone
     assert failed == [] and [event["kind"] for event in sent] == [31234]
 
@@ -502,7 +502,7 @@ def test_a_key_in_the_slug_never_leaves_the_computer(tmp_path, monkeypatch):
     assert dialog._slug_edit.text() == "backup"                 # never with a key
     dialog._slug_edit.setText(f"backup-{NSEC}")
     dialog._on_slug_edited(dialog._slug_edit.text())
-    assert not dialog._slug_problem.isHidden() and "link name" in dialog._slug_problem.text()
+    assert not dialog._slug_problem.isHidden() and "web address" in dialog._slug_problem.text()
     assert dialog._details_toggle.isChecked() and dialog._slug_edit.isVisibleTo(dialog)
     assert not dialog._publish_btn.isEnabled()
     dialog._on_publish()
@@ -530,7 +530,7 @@ def test_save_as_draft_refuses_a_key_in_the_slug(monkeypatch):
     dialog = StashKindDialog(default=StashKind.ARTICLE, suggested_slug=f"backup-{NSEC}")
     assert not dialog._save_btn.isEnabled()
     assert not dialog._slug_problem.isHidden()
-    assert "link name" in dialog._slug_problem.text()
+    assert "web address" in dialog._slug_problem.text()
     assert dialog._slug_edit.accessibleDescription() == dialog._slug_problem.text()
     assert heard == []                         # not shown yet: no one to hear it
     dialog.show()                              # opened with it: said once, now

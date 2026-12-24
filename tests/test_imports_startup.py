@@ -4,7 +4,7 @@
 
 The inbox is a convenience kept on this computer. A damaged file is set
 aside (renamed, never deleted) and a new inbox started; a folder that
-cannot be written to leaves imports unbound, and Nostr > Imports says
+cannot be written to leaves imports unbound, and Publish > Import Posts says
 why instead of doing nothing. Without an account it says what to do.
 """
 
@@ -191,7 +191,7 @@ class TestThePlainWords:
     def test_none_says_the_error_or_sign_in(self):
         for text in (CANNOT_WRITE, DISK_FULL, IN_USE, DAMAGED_ELSEWHERE, DAMAGED_HELD,
                      CANNOT_OPEN):
-            assert "Nostr > Imports" in text
+            assert "Publish > Import Posts" in text
             assert "sign in" not in text and "{reason}" not in text
             # CP3 review L6: one word per concept, and no promise about
             # relays a change still waiting here would break.
@@ -199,54 +199,37 @@ class TestThePlainWords:
 
 
 class TestTheCommand:
-    """Nostr > Imports... says something in every state (M6)."""
+    """Publish > Import Posts... does something in every state (M6)."""
 
-    def run(self, imports, monkeypatch, *, answer=None):
+    def run(self, imports, monkeypatch):
         import main_window
-        told, asked, ran = [], [], []
+        told, asked = [], []
         monkeypatch.setattr(main_window, "inform",
                             lambda parent, **kw: told.append(kw))
-
-        def ask(parent, **kw):
-            asked.append(kw)
-            return answer
-        monkeypatch.setattr(main_window, "ask", ask)
         host = SimpleNamespace(_imports=imports, is_dark_theme=False,
-                               _on_create_account=lambda: ran.append("create"),
-                               _on_nostr_connect=lambda: ran.append("connect"))
-        host._offer_account = lambda **kw: MainWindow._offer_account(host, **kw)
+                               _with_account=lambda then, **_kw: asked.append(then),
+                               _open_imports_window=lambda: None)
         MainWindow._open_imports_window(host)
-        return told, asked, ran
+        return told, asked
 
     def test_bound_opens_the_window(self, monkeypatch):
         opened = []
         imports = SimpleNamespace(bound=True, problem="", open_window=lambda: opened.append(1))
-        assert self.run(imports, monkeypatch) == ([], [], [])
+        assert self.run(imports, monkeypatch) == ([], [])
         assert opened == [1]
 
-    @pytest.mark.parametrize("answer", ["create", "connect", None])
-    def test_without_an_account_it_offers_the_ways_in(self, monkeypatch, answer):
-        """CP2 live run: it said only "Connect a signer first", though an
-        account can also be made, or its key kept, on this computer."""
-        import alerts
+    def test_without_an_account_it_asks_for_one_and_goes_on(self, monkeypatch):
         imports = SimpleNamespace(bound=False, problem="", open_window=None)
-        told, (asked,), ran = self.run(imports, monkeypatch, answer=answer)
-        assert told == []
-        assert asked["title"] == "Imports need a Nostr account"
-        assert asked["message"] == "Imported posts become drafts in your Nostr account."
-        buttons = [(b.label, b.value, b.role) for b in asked["buttons"]]
-        assert buttons == [("Create Account\u2026", "create", alerts.DEFAULT),
-                           ("Connect Signer App\u2026", "connect", alerts.NORMAL),
-                           ("Cancel", None, alerts.CANCEL)]
-        assert ran == ([answer] if answer else [])
+        told, asked = self.run(imports, monkeypatch)
+        assert told == [] and len(asked) == 1
 
     def test_a_problem_is_said(self, monkeypatch):
         tried = []
         imports = SimpleNamespace(bound=False, problem="It cannot be kept.", open_window=None,
                                   retry=lambda: tried.append(1) or False)
-        (told,), asked, _ran = self.run(imports, monkeypatch)
+        (told,), asked = self.run(imports, monkeypatch)
         assert asked == [] and tried == [1]
-        assert (told["title"], told["message"]) == ("Imports aren't available",
+        assert (told["title"], told["message"]) == ("Import isn’t available right now",
                                                     "It cannot be kept.")
 
     def test_after_a_problem_it_tries_again_first(self, monkeypatch):
@@ -258,24 +241,8 @@ class TestTheCommand:
             imports.bound, imports.problem = True, ""
             return True
         imports.retry = retry
-        assert self.run(imports, monkeypatch) == ([], [], [])
+        assert self.run(imports, monkeypatch) == ([], [])
         assert opened == [1]
-
-
-def test_the_other_nostr_commands_offer_an_account_the_same_way(monkeypatch):
-    """Publishing, the media library and the profile ask the same way."""
-    offered = []
-    host = SimpleNamespace(_profile_store=SimpleNamespace(default=lambda: None),
-                           is_dark_theme=False)
-    host._offer_account = lambda **kw: offered.append(kw["title"])
-    host._offer_publishing_account = lambda: MainWindow._offer_publishing_account(host)
-    host._offer_media_account = lambda: MainWindow._offer_media_account(host)
-    for command in (MainWindow._on_nostr_publish_note, MainWindow._on_nostr_publish_article,
-                    MainWindow._on_nostr_media_library, MainWindow._on_edit_profile):
-        command(host)
-    assert offered == ["Publishing needs a Nostr account", "Publishing needs a Nostr account",
-                       "The media library needs a Nostr account",
-                       "Your profile needs a Nostr account"]
 
 
 class TestTheLock:

@@ -63,7 +63,7 @@ MESSAGE_TOO_LARGE_DETAIL = N_("It takes {size} bytes, and a message can take {li
 # The writer's signer app is asked to sign the message, sealed, over a
 # connection whose relays carry less than STANDUP takes (contract 12.5).
 MESSAGE_TOO_LONG_FOR_CONNECTION = N_("Your message is too long for the connection to your "
-                                     "signer app. Shorten it to submit.")
+                                     "key app. Shorten it to submit.")
 MESSAGE_TOO_LONG_FOR_CONNECTION_DETAIL = N_("Sealed, it takes {size} bytes. The relays of "
                                             "this connection carry less.")
 REQUIRED_MISSING = N_("{publication} asks for {items}. Add them in Article Details to submit.")

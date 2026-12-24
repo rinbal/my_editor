@@ -59,8 +59,9 @@ from .submission_thread import breakable
 PANEL_VIEW = "submissions"
 
 
-EMPTY_BODY = N_("Follow here what you submit to publications. Open a text and choose "
-                "“Submit to a Publication…” in the Nostr menu.")
+EMPTY_BODY = N_("An editorial team can read a text before it is public. Open the text and "
+                "choose “Send to an Editorial Team…” in the Publish menu. You follow here "
+                "what becomes of it.")
 
 
 def add_to_panel(panel, view: "SubmissionsView", *, server: str) -> bool:
@@ -69,7 +70,7 @@ def add_to_panel(panel, view: "SubmissionsView", *, server: str) -> bool:
     a view that could only say so is left out. Whether it was added."""
     if not server:
         return False
-    panel.add_view(PANEL_VIEW, _("Submissions"), _("What you submitted to publications"), view,
+    panel.add_view(PANEL_VIEW, _("Submitted"), _("What you submitted to publications"), view,
                    refresh=view.refresh, refresh_name=_("Refresh Submissions"),
                    search=view.set_search_text, search_name=_("Search Submissions"))
     # The detail's ‹ Einreichungen line stands where the search field was.
@@ -137,7 +138,7 @@ class SubmissionsView(QWidget):
         column.setSpacing(0)
         self.list = QListView()
         self.list.setObjectName("submissions_list")
-        self.list.setAccessibleName(_("Submissions"))
+        self.list.setAccessibleName(_("Submitted"))
         self.list.setModel(self._rows)
         self._delegate = RowDelegate(self.list, is_dark=self._is_dark)
         self.list.setItemDelegate(self._delegate)
@@ -364,11 +365,11 @@ class SubmissionsView(QWidget):
         self._said = problem
         if not self._signed_in:
             self._placeholder_of(_("No account in use"),
-                                 _("Choose an account in the Nostr menu to see what you "
+                                 _("Set up an account in the Publish menu to see what you "
                                    "submitted."))
         elif not self._server or following is None:
             # Not in the panel without a server; a moment between accounts.
-            self._placeholder_of(_("No Submissions Yet"), "", symbol="article")
+            self._placeholder_of(_("Nothing Submitted Yet"), "", symbol="article")
         elif following.list_problem:
             self._placeholder_of(_("Your submissions couldn’t be loaded"),
                                  following.list_problem, symbol="alert",
@@ -383,8 +384,8 @@ class SubmissionsView(QWidget):
             self._placeholder_of(_("Loading…"), "", symbol="article")     # not empty yet
         elif not any_rows:
             self._placeholder_of(
-                _("No Submissions Yet"), _(EMPTY_BODY), symbol="article",
-                action=(_("Submit to a Publication…"), self.submit_requested.emit))
+                _("Nothing Submitted Yet"), _(EMPTY_BODY), symbol="article",
+                action=(_("Send to an Editorial Team…"), self.submit_requested.emit))
         else:
             self._stack.setCurrentWidget(self._list_page)
 

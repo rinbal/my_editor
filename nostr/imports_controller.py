@@ -112,21 +112,22 @@ ARTICLE_FAILED = _("Couldn't show this post.")
 # (CP2 review N1: a damaged inbox was told to check that the user folder
 # can be written to). The error itself goes to the log. The list of
 # sources is not in the inbox, so it is kept whatever happens to it.
-CANNOT_WRITE = _("MyEditor can't write to the folder where it keeps imports ({folder}). Check "
-                 "that you can write to it, then choose Nostr > Imports again. Your sources are "
-                 "kept.")
-DISK_FULL = _("The disk is full, so MyEditor can't keep imports on this computer. Free some "
-              "space, then choose Nostr > Imports again. Your sources are kept.")
-IN_USE = _("Another program is using the imports kept on this computer. Choose Nostr > Imports "
-           "again in a moment.")
-DAMAGED_ELSEWHERE = _("The file that keeps imports on this computer is damaged, and MyEditor is "
-                      "open a second time. Quit the other MyEditor, then choose Nostr > Imports "
-                      "again.")
-DAMAGED_HELD = _("The file that keeps imports on this computer is damaged, and another program "
-                 "is using it, so MyEditor can't set it aside. Quit programs that might use "
-                 "it, such as a backup or sync app, then choose Nostr > Imports again.")
-CANNOT_OPEN = _("MyEditor can't open the imports kept on this computer. Choose Nostr > Imports "
-                "again to try once more. Your sources are kept.")
+CANNOT_WRITE = _("MyEditor can't write to the folder where it keeps imports ({folder}). "
+                 "Check that you can write to it, then choose Publish > Import Posts "
+                 "again. Your sources are kept.")
+DISK_FULL = _("The disk is full, so MyEditor can't keep imports on this computer. Free "
+              "some space, then choose Publish > Import Posts again. Your sources are kept.")
+IN_USE = _("Another program is using the imports kept on this computer. Choose Publish > "
+           "Import Posts again in a moment.")
+DAMAGED_ELSEWHERE = _("The file that keeps imports on this computer is damaged, and "
+                      "MyEditor is open a second time. Quit the other MyEditor, then "
+                      "choose Publish > Import Posts again.")
+DAMAGED_HELD = _("The file that keeps imports on this computer is damaged, and another "
+                 "program is using it, so MyEditor can't set it aside. Quit programs that "
+                 "might use it, such as a backup or sync app, then choose Publish > Import "
+                 "Posts again.")
+CANNOT_OPEN = _("MyEditor can't open the imports kept on this computer. Choose Publish > "
+                "Import Posts again to try once more. Your sources are kept.")
 SET_ASIDE = _("The file that keeps imports on this computer was damaged, so MyEditor set it "
               "aside and started a new one. Your sources are kept; posts you had skipped show "
               "again.")
@@ -540,7 +541,7 @@ class ImportsController(QObject):
 
     def retry(self) -> bool:
         """Try once more to open the inbox after it could not be opened
-        (Nostr > Imports, once the folder can be written to again or the
+        (Publish > Import Posts, once the folder can be written to again or the
         program holding the file has quit). True when it is open now."""
         if self._profile is not None and self.inbox is None and self.problem:
             self._bind()
@@ -1467,7 +1468,7 @@ class ImportsController(QObject):
         return window if window is not None and shiboken6.isValid(window) else None
 
     def open_window(self) -> None:
-        """Nostr > Imports: show the window (made on first use)."""
+        """Publish > Import Posts: show the window (made on first use)."""
         if self.inbox is None or self._window_factory is None:
             return
         window = self.window()

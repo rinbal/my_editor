@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Published view and Draft Relays in the document window.
 
-What must hold: the Drafts panel has Drafts and Published; Nostr > Draft
+What must hold: the Drafts panel has Drafts and Published; Publish > Account >
 Relays… is in the menu bar, enabled while an account is in use, and Nostr >
 Refresh Drafts while the panel is shown, named for its view; the Published
 view reads the relays only once it is shown, for the account in use;
@@ -80,7 +80,7 @@ r = {"views": panel.views()}
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QMenu
 r["menu_bar_has_draft_relays"] = [m.title() for m in w.menuBar().findChildren(QMenu)
-                                  if w.act_draft_relays in m.actions()] == ["&Nostr"]
+                                  if w.act_draft_relays in m.actions()] == ["Account"]
 r["draft_relays_without_account"] = w.act_draft_relays.isEnabled()
 read_for = []
 view.model.set_account = lambda profile: read_for.append(
@@ -206,12 +206,13 @@ def test_the_published_view_and_draft_relays_in_the_window(tmp_path):
     # Entwürfe and Veröffentlicht; Einreichungen is the third only once a
     # server is set, which this window has not (plan 10.4, RG-M3-b 4).
     assert r["views"] == ["drafts", "published"]
-    # Nostr > Refresh Drafts: offered while the panel is shown, named for its
+    # View > Refresh Drafts: offered while the panel is shown, named for its
     # view, with the platform's own key, and it reads that view again (L8).
     assert not r["refresh_while_hidden"]
-    assert r["refresh_menu"] == ["Refresh Drafts", True, True, ["&Nostr"]]
-    assert r["refresh_published"] == ["Refresh Published Notes and Articles", [True]]
-    # Nostr > Draft Relays…, enabled while an account is in use (review N9).
+    assert r["refresh_menu"] == ["Refresh Drafts", True, True, ["&View"]]
+    assert r["refresh_published"] == ["Refresh Published", [True]]
+    # Publish > Account > Where Drafts Are Kept…, enabled while an account
+    # is in use (review N9).
     assert r["menu_bar_has_draft_relays"]
     assert not r["draft_relays_without_account"] and r["draft_relays_with_account"]
     # The Published view reads the relays once it is shown, not before.
@@ -247,4 +248,4 @@ def test_the_guides_name_how_to_refresh_the_drafts_panel():
     shortcuts = (docs / "use" / "shortcuts.md").read_text(encoding="utf-8")
     drafts = (docs / "use" / "nostr" / "drafts.md").read_text(encoding="utf-8")
     assert "| Refresh the Drafts panel | **⌘R** | **F5** |" in shortcuts
-    assert "⟲" not in drafts and "Nostr > Refresh Drafts" in drafts
+    assert "⟲" not in drafts and "View > Refresh Drafts" in drafts

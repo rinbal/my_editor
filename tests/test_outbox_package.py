@@ -632,7 +632,7 @@ def test_a_profile_the_signer_did_not_sign_is_said_by_the_signer_sentence():
     setup.step.connect(lambda k, s, d: steps.append((k, s, d)))
     setup.start()
     settle(20)
-    assert results == [(False, "Your signer app ran into a problem: open it and try again.")]
+    assert results == [(False, "Your key app ran into a problem: open it and try again.")]
     assert ("profile", "error", "") in steps
 
 
@@ -646,10 +646,10 @@ def test_a_profile_the_signer_did_not_sign_is_said_by_the_signer_sentence():
                          refused=(("wss://a.com", "no answer"), ("wss://b.com", "blocked: no"))),
      "The servers your posts go to turned it down: try again later."),
     (writer.WriteOutcome(writer.FAILED, cause=writer.CAUSE_SIGNER, reason="user rejected"),
-     "Your signer app declined the request: allow it there and try again."),
+     "Your key app declined the request: allow it there and try again."),
     (writer.WriteOutcome(writer.FAILED, cause=writer.CAUSE_SIGNER,
                          reason="timed out waiting for signer"),
-     "Your signer app didn’t answer: open it and try again."),
+     "Your key app didn’t answer: open it and try again."),
     (writer.WriteOutcome(writer.FAILED, cause=writer.CAUSE_CLOCK),
      "The version on the network is dated ahead of this computer’s clock: let this computer "
      "set its date and time automatically, then try again."),

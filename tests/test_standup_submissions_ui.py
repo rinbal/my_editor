@@ -207,10 +207,11 @@ def test_an_empty_list_says_how_to_submit_and_offers_it(window):
     assert window.view.empty_title.text() == "Loading…"
     assert not window.view.empty_action.isVisibleTo(window.view)
     window.world.settle()
-    assert window.view.empty_title.text() == "No Submissions Yet"
+    assert window.view.empty_title.text() == "Nothing Submitted Yet"
     assert window.view.empty_body.text() == (
-        "Follow here what you submit to publications. Open a text and choose "
-        "“Submit to a Publication…” in the Nostr menu.")
+        "An editorial team can read a text before it is public. Open the text and choose "
+        "“Send to an Editorial Team…” in the Publish menu. You follow here what becomes of "
+        "it.")
     window.current = "the article in front"
     window.view.empty_action.click()
     assert window.submits == ["the article in front"]
@@ -294,15 +295,15 @@ def test_a_dot_at_the_views_name_says_that_something_in_it_is_unread_until_it_is
     window.follow()
     switch = panel._view_switch
     [segment] = [s for s in switch.segments if s.key == PANEL_VIEW]
-    assert not segment.is_marked() and segment.accessibleName() == "Submissions"
+    assert not segment.is_marked() and segment.accessibleName() == "Submitted"
     world.message(prepared["text"], "Noch da?")
     window.following.refresh()
     world.settle()
-    assert segment.is_marked() and segment.accessibleName() == "Submissions, New"
+    assert segment.is_marked() and segment.accessibleName() == "Submitted, New"
     # Where the names are a pop-up, its menu marks the view too.
-    assert [a.text() for a in switch.popup.menu().actions()] == ["Drafts", "Submissions  •"]
+    assert [a.text() for a in switch.popup.menu().actions()] == ["Drafts", "Submitted  •"]
     opened(window, entries["text"])                     # read
-    assert not segment.is_marked() and segment.accessibleName() == "Submissions"
+    assert not segment.is_marked() and segment.accessibleName() == "Submitted"
     window.writer.stop()                                # the account goes: no dot stays
     world.message(prepared["text"], "Und jetzt?")
     world.settle()
@@ -827,7 +828,7 @@ def test_an_action_that_waits_in_the_signer_app_says_so_in_place_until_it_is_ans
     world.confirm(seed, prepared)
     window.follow()
     detail = opened(window, entry)
-    waiting = "Waiting for your signer app. Confirm the request there."
+    waiting = "Waiting for your key app. Confirm the request there."
     profile = window.accounts[ME].profile
     profile.signer = "remote"
     detail.reminder_buttons()[0].click()
@@ -1269,7 +1270,7 @@ def test_a_withdrawal_names_its_real_cause_or_shows_what_was_decided_meanwhile(
     monkeypatch.setattr(window.following.api_for(entries["text"].sid), "withdraw",
                         lambda sid, ok, failed: failed(StandupError(Code.SIGNER_DECLINED)))
     detail.withdraw_action.trigger()
-    assert asked == ["Your signer app declined the request: allow it there and try again."]
+    assert asked == ["Your key app declined the request: allow it there and try again."]
     monkeypatch.undo()
     monkeypatch.setattr(submission_detail, "confirm_destructive", lambda *a, **k: True)
     monkeypatch.setattr(submission_detail, "ask_try_again", lambda *a, **k: asked.append(k))

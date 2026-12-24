@@ -145,7 +145,7 @@ class UploadProgress:
         the upload has got."""
         fraction = self.fraction()
         if fraction is None:
-            return _("Waiting for your signer app…") if self._signer else _("Preparing…")
+            return _("Waiting for your key app…") if self._signer else _("Preparing…")
         if self.stalled():
             return _("Taking longer than usual…")
         percent = min(99, int(fraction * 100)) if self._phase != DONE else 100

@@ -60,7 +60,7 @@ BY_YOU_WITH = N_("By you with {names}")
 ASK_PREFIX = N_("A short question about publishing: ")
 # Offered under TOO_LONG_HERE, which says how: with the key kept on this
 # computer. The button says what the person gets, in plain words.
-SIGN_HERE = N_("Publish Without the Signer App")
+SIGN_HERE = N_("Publish Without the Key App")
 
 
 class PublishSheet(QDialog):

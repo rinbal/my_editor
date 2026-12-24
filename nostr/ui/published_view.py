@@ -204,7 +204,7 @@ def accessible_text(item: PublishedItem, deletion: str = "") -> str:
 def more_label(model: PublishedList) -> str:
     """The Load More row's words, which stay its action after a failure:
     pressing it again is trying again."""
-    return _("Loading…") if model.loading_more else _("Load More Notes")
+    return _("Loading…") if model.loading_more else _("Load More Posts")
 
 
 def more_problem(model: PublishedList) -> str:
@@ -215,10 +215,10 @@ def more_problem(model: PublishedList) -> str:
 
 def more_accessible(model: PublishedList) -> str:
     if model.loading_more:
-        return _("Loading more notes")
+        return _("Loading more posts")
     if model.more_failed:
-        return _("Load More Notes. Couldn’t load more notes. Press Return to try again.")
-    return _("Load More Notes")
+        return _("Load More Posts. Couldn’t load more posts. Press Return to try again.")
+    return _("Load More Posts")
 
 
 # --------------------------------------------------------------------------- #
@@ -439,9 +439,9 @@ def add_to_panel(panel, view: "PublishedView") -> None:
     """Make ``view`` the Drafts panel's second view, Published: the
     switch names it beside Drafts, and the refresh button reads it again
     while it is shown."""
-    panel.add_view(PANEL_VIEW, _("Published"), _("Your published notes and articles"), view,
+    panel.add_view(PANEL_VIEW, _("Published"), _("What you published"), view,
                    refresh=view.refresh,
-                   refresh_name=_("Refresh Published Notes and Articles"),
+                   refresh_name=_("Refresh Published"),
                    search=view.set_search_text, search_name=_("Search Published"))
 
 
@@ -600,17 +600,17 @@ class PublishedView(QWidget):
         state = self._model.state
         if state == SIGNED_OUT:
             self._show_placeholder(_("No account in use"),
-                                   _("Choose an account in the Nostr menu to see what you "
-                                     "published."))
+                                   _("Set up an account in the Publish menu to see what "
+                                     "you published."))
         elif state == LOADING:
-            self._show_placeholder("", _("Looking for your notes and articles…"), busy=True)
+            self._show_placeholder("", _("Looking for your posts…"), busy=True)
         elif state == UNREACHABLE:
             self._show_placeholder(_("Couldn’t load what you published"),
                                    _(failures.CHECK_CONNECTION), action=True, symbol="alert")
         elif not self._model.items() and self._model.loading_more:
             # Reading on past pages that showed nothing (all deleted):
             # still the first read, as far as the person can tell.
-            self._show_placeholder("", _("Looking for your notes and articles…"), busy=True)
+            self._show_placeholder("", _("Looking for your posts…"), busy=True)
         elif self._search_text and not self._rows.rowCount():
             self._show_placeholder(
                 _("No Results for “{query}”").format(query=self._search_text),
@@ -618,7 +618,7 @@ class PublishedView(QWidget):
         elif not self._model.items() and not (self._model.has_more
                                               or self._model.more_failed):
             self._show_placeholder(_("Nothing Published Yet"),
-                                   _("Notes and articles you publish appear here."),
+                                   _("What you publish appears here, each with its link."),
                                    symbol="note")
         else:
             self._stack.setCurrentWidget(self._list)
@@ -752,7 +752,7 @@ class PublishedView(QWidget):
         if self._model.deletion_state(item.id) == DELETING:
             return
         if alerts.confirm_destructive(
-                self, title=_("Delete “{title}” from Nostr?").format(title=short_title(item)),
+                self, title=_("Delete “{title}”?").format(title=short_title(item)),
                 message=_("Relays that keep it are asked to remove it. People and apps that "
                           "already saved a copy may still have it. Your draft stays."),
                 action=_("Delete"), caution=True, is_dark=self._is_dark, nostr=True):
@@ -838,7 +838,7 @@ class PublishedView(QWidget):
             actions.append(PreviewAction("copy", _("Copy Link"), more=True))
         if editable:
             actions.append(PreviewAction("edit", _("Edit Article"), primary=True))
-        actions.append(PreviewAction("delete", _("Delete from Nostr…"), more=True,
+        actions.append(PreviewAction("delete", _("Delete…"), more=True,
                                      destructive=True))
         return actions
 
@@ -928,7 +928,7 @@ class PublishedView(QWidget):
         copy.triggered.connect(lambda: self._copy_link(item))
         menu.setDefaultAction(default or browse)
         menu.addSeparator()
-        delete = menu.addAction(_("Delete from Nostr…"))
+        delete = menu.addAction(_("Delete…"))
         # The key that does it here, in the platform's own notation.
         delete.setShortcut(QKeySequence(Qt.Key.Key_Backspace if sys.platform == "darwin"
                                         else Qt.Key.Key_Delete))

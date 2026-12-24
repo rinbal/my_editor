@@ -223,7 +223,7 @@ def said(sheet) -> str:
 def test_a_list_the_signer_could_not_decrypt_says_so():
     sheet, _saved = open_sheet(Lists([], readable=False, failure=UNDECRYPTED))
     assert sheet.state == READ_FAILED and sheet._error.text() == (
-        "<b>Where your drafts are kept couldn’t be read</b><br>Your signer app didn’t decrypt "
+        "<b>Where your drafts are kept couldn’t be read</b><br>Your key app didn’t decrypt "
         "it: open it and try again.")
 
 
@@ -320,15 +320,15 @@ def test_a_save_that_failed_says_why_and_keeps_the_sheet():
              "The version on the network is dated ahead of this computer’s clock: let this "
              "computer set its date and time automatically, then try again.", ""),
             (list_failed(FAILED, CAUSE_SIGNER),
-             "Your signer app ran into a problem: open it and try again.", ""),
+             "Your key app ran into a problem: open it and try again.", ""),
             (SaveOutcome(MoveOutcome(total=2, moved=1, not_moved=("x",))),
              "Some drafts couldn’t be moved: check your internet connection and try again.", ""),
             (SaveOutcome(MoveOutcome(total=2, moved=1, not_moved=("x",), refused=True)),
              "The relays your drafts would move to turned some of them down: choose other "
              "relays and try again.", ""),
             (SaveOutcome(MoveOutcome(total=1, moved=1, unreadable=("wss://mine.example",))),
-             "Some relays being left didn’t give your drafts back: approve signing in to them "
-             "if your signer app asks, then try again, or choose other relays.",
+             "Some relays being left didn’t give your drafts back: approve signing in to "
+             "them if your key app asks, then try again, or choose other relays.",
              "wss://mine.example")):
         sheet, saved = open_sheet(Lists([], answer=answer))
         add(sheet, "wss://mine.example")

@@ -118,7 +118,7 @@ def populated_store() -> DraftStore:
         store.upsert_skeleton(wrap_meta(f"d{i}", created_at=1700000000 + i))
     store.set_decrypted("d2", inner={"kind": 1, "content": "Pineapple notes", "tags": []})
     store.set_decrypted("d3", inner={"kind": 1, "content": "Second body", "tags": []})
-    store.set_failed("d1", "Your signer app couldn’t open it")
+    store.set_failed("d1", "Your key app couldn’t open it")
     return store
 
 
@@ -171,8 +171,8 @@ def test_panel_builds_with_no_profile_and_no_store():
     panel = DraftsPanel(is_dark=True)
     panel.set_active_profile(None)
     assert panel._body_stack.currentIndex() == 1
-    assert panel._empty_title.text() == "No Nostr account in use"
-    assert "connect your signer app" in panel._empty_body.text()
+    assert panel._empty_title.text() == "No account in use"
+    assert "Set up an account" in panel._empty_body.text()
     assert panel._status_label.full_text() == ""
     # An empty line collapses instead of leaving a blank strip of chrome.
     assert not panel._status_label.isVisibleTo(panel)
@@ -616,9 +616,9 @@ def test_an_unsupported_signer_outranks_everything_else():
     store = populated_store()
     panel = bound_panel(store)
     panel.set_signer_unsupported(True)
-    assert panel._status_label.full_text() == "Your signer app can’t decrypt drafts"
+    assert panel._status_label.full_text() == "Your key app can’t decrypt drafts"
     assert panel._status_label.property("error") == "true"
-    assert panel._empty_title.text() == "Your signer app can’t decrypt drafts"
+    assert panel._empty_title.text() == "Your key app can’t decrypt drafts"
     assert "NIP" not in panel._empty_body.text()          # no protocol terms
 
 
@@ -630,7 +630,7 @@ def test_failed_drafts_are_one_quiet_line_never_a_count():
     line = "Some drafts can’t be shown: each says why in the list."
     assert panel._status_label.full_text() == line
     assert panel._status_label.property("error") == "false"
-    store.set_failed("d0", "Your signer app couldn’t open it")
+    store.set_failed("d0", "Your key app couldn’t open it")
     assert panel._status_label.full_text() == line
 
 
@@ -738,7 +738,7 @@ def test_a_screen_reader_hears_the_row_and_not_a_blank():
 
     failed = panel._items["d1"]
     spoken = failed.data(Qt.AccessibleTextRole)
-    assert "Your signer app couldn’t open it" in spoken
+    assert "Your key app couldn’t open it" in spoken
     assert "Press Return to retry" in spoken
 
 
@@ -946,7 +946,7 @@ def with_views(labels, width: int) -> DraftsPanel:
     panel = DraftsPanel(is_dark=True)
     panel._views[0] = (panel.DRAFTS_VIEW, labels[0], "")
     panel._title.set_full_text(labels[0])
-    panel.add_view("published", labels[1], "Your published notes and articles", QWidget())
+    panel.add_view("published", labels[1], "What you published", QWidget())
     panel.resize(width, 600)
     panel.show()
     panel.layout().activate()

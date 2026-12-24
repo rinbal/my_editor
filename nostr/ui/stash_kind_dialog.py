@@ -324,7 +324,7 @@ class StashKindDialog(QDialog):
         seed_slug = suggested_slug or (slugify(suggested_title) if suggested_title else "")
         self._slug_edit.setText(seed_slug)
         self._slug_edit.textEdited.connect(self._on_slug_edited)
-        slug_field = _field(_("Link name"), self._slug_edit)
+        slug_field = _field(_("Web address"), self._slug_edit)
         # Why the slug can't be saved, under it (the draft's slug is not
         # encrypted: relays and readers see it).
         self._slug_problem = QLabel()

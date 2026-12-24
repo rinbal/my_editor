@@ -10,7 +10,6 @@ takes it away.
 from __future__ import annotations
 
 import pytest
-from PySide6.QtGui import QAction
 
 from nostr.imports.feed_list import source_key
 from nostr.ui.imports_badge import OFFER, AppIconBadge
@@ -151,19 +150,6 @@ class TestTheOffer:
         assert badge.should_offer()                # still to be offered
         window.close()
         controller.account_changed(None)
-
-
-def test_the_menu_item_follows_the_setting_without_choosing():
-    from types import SimpleNamespace
-
-    from main_window import MainWindow
-    action = QAction()
-    action.setCheckable(True)
-    chosen = []
-    action.toggled.connect(chosen.append)
-    host = SimpleNamespace(act_imports_badge=action)
-    MainWindow._on_imports_badge_changed(host, True)
-    assert action.isChecked() and chosen == []
 
 
 def test_the_system_badge_is_set_on_the_application():

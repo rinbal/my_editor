@@ -15,7 +15,7 @@ import threading
 import time
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from send2trash import send2trash
 import shiboken6
@@ -147,6 +147,7 @@ from update_dialog import UpdateDialog, WhatsNewDialog
 from settings_window import SettingsWindow
 from update_flow import AUTOMATIC, guide_url, plan_for
 import theme
+from nostr.ui.account_windows import PUBLISH
 from nostr.ui.context_widgets import ContextStatusBar, ContextTabBar
 from export_html import (
     MEDIA_EMBED_LIMIT, document_to_html, image_data_uri, open_page,
@@ -276,7 +277,6 @@ from nostr.draft_sync import DraftSync
 from nostr.imports.favicons import FaviconCache
 from nostr.imports.fetch import BlobFetcher
 from nostr.imports.remote_images import RemoteImages
-from nostr.ui.imports_badge import COMMAND_TITLE as IMPORTS_BADGE_TITLE
 from nostr.ui.imports_badge import SETTINGS_KEY as IMPORTS_BADGE_KEY
 from nostr.ui.imports_badge import AppIconBadge
 from nostr.imports_controller import ImportsController
@@ -703,6 +703,10 @@ class MainWindow(QMainWindow):
         self._relay_pool.sign_in_failed.connect(self._on_relay_sign_in_failed)
         # Creating, restoring, backing up and signing out of accounts, and
         # telling the network about a new one (nostr/account_controller.py).
+        # What an account was asked for, and the next window on the way to
+        # one (_ask_for_account).
+        self._after_account: Optional[Callable[[], None]] = None
+        self._next_account_window: Optional[Callable[[], None]] = None
         self._accounts = AccountController(
             relay_pool=self._relay_pool, directory=self._relay_directory,
             vault=self._key_vault, session_pool=self._session_pool,
@@ -991,10 +995,6 @@ class MainWindow(QMainWindow):
 
         self._build_actions()
         self._build_menu()
-        # The app icon setting as kept (not a choice made now), and as
-        # changed where Imports offers it.
-        self._on_imports_badge_changed(self._imports_badge.on)
-        self._imports_badge.changed.connect(self._on_imports_badge_changed)
         self._build_findbar()
         self.nostr_state.changed.connect(self._on_nostr_in_use_changed)
 
@@ -1104,7 +1104,7 @@ class MainWindow(QMainWindow):
         border = DARK_BORDER if self.is_dark_theme else LIGHT_BORDER
         muted = DARK_MUTED_FG if self.is_dark_theme else LIGHT_MUTED_FG
         # A dimmed menu item is still read (it says what a command needs, as
-        # the Nostr menu's do without an account): dimmer than the rest, as
+        # the Publish menu's do without an account): dimmer than the rest, as
         # in the editor's context menu, not the border color it vanished in.
         dimmed = "#6A6A6A" if self.is_dark_theme else "#999999"
 
@@ -2885,26 +2885,28 @@ class MainWindow(QMainWindow):
                                           keywords=(_("library"), _("location"))),
                                   triggered=lambda: self._library_window.add_folder())
 
-        # Nostr. Only the ones that need an account are marked: Create
-        # Account, Connect Signer, Restore and the membership window are
-        # how a person starts using Nostr. MyEditor 3.3's Ctrl+Shift family
+        # Publishing. Only the ones that need an account are marked. Those
+        # that begin with one (_BEGIN_AN_ACCOUNT) are offered without it too
+        # and ask for the name on the way. MyEditor 3.3's Ctrl+Shift family
         # (P, A, M, I, D); on a Mac Publish as Note is Option-Command-P, as
         # Shift-Command-P is Page Setup there.
         self.act_nostr_publish_note = add(
-            Command("nostr.publish_note", _("Publish as Note…"), NOSTR,
+            Command("nostr.publish_note", _("Publish as Short Post…"), NOSTR,
                     platform_keys("Ctrl+Alt+P", "Ctrl+Shift+P"),
-                    nostr=True, listed_as=_("Publish as note"), keywords=("post", "kind 1")),
+                    nostr=True, listed_as=_("Publish as short post"),
+                    keywords=("note", "nostr", "kind 1")),
             triggered=self._on_nostr_publish_note)
         self.act_nostr_publish_article = add(
             Command("nostr.publish_article", _("Publish as Article…"), NOSTR,
-                    "Ctrl+Shift+A", nostr=True, listed_as=_("Publish as article"), keywords=("long", "blog")),
+                    "Ctrl+Shift+A", nostr=True, listed_as=_("Publish as article"),
+                    keywords=("long", "blog", "nostr")),
             triggered=self._on_nostr_publish_article)
         # The article, end to end encrypted, to a STANDUP publication's
         # editorial team: enabled for a written text (see _update_submit_command).
         self.act_nostr_submit = add(
-            Command("nostr.submit_publication", _("Submit to a Publication…"), NOSTR,
-                    nostr=True, listed_as=_("Submit to a publication"),
-                    keywords=("standup", "editorial", "redaktion")),
+            Command("nostr.submit_publication", _("Send to an Editorial Team…"), NOSTR,
+                    nostr=True, listed_as=_("Send to an editorial team"),
+                    keywords=("standup", "submit", "publication", "redaktion")),
             triggered=self._on_nostr_submit_publication)
         # Media (Blossom) - browse the user's uploaded blobs, upload new
         # ones, or insert one into the current document at the cursor.
@@ -2969,7 +2971,7 @@ class MainWindow(QMainWindow):
                                           _("film")), slash_section=slash_menu.INSERT,
                     insert_title=_("Audio or Video…")),
             triggered=self._ask_audio_or_video)
-        # Drafts surface - the side-docked panel, toggled from the Nostr
+        # Drafts surface - the side-docked panel, toggled from the Publish
         # menu or with MyEditor 3.3's Ctrl+Shift+D.
         self.act_nostr_drafts = add(
             Command("nostr.drafts", _("Drafts"), NOSTR, "Ctrl+Shift+D", checkable=True,
@@ -2986,58 +2988,49 @@ class MainWindow(QMainWindow):
         # is set, _offer_submitting). Y: no other letter of its name is
         # free with Shift-Command on a Mac and Ctrl+Shift elsewhere.
         self.act_nostr_submissions = add(
-            Command("nostr.submissions", _("Submissions"), NOSTR, "Ctrl+Shift+Y", nostr=True,
+            Command("nostr.submissions", _("Submitted"), NOSTR, "Ctrl+Shift+Y", nostr=True,
                     listed_as=_("Show what you submitted"),
-                    keywords=("standup", "editorial", "redaktion")),
+                    keywords=("standup", "submissions", "editorial", "redaktion")),
             triggered=self._on_show_submissions)
         # The Drafts panel's view reads again (its title follows the view
-        # shown). In the menu bar, where every command of the app is listed,
-        # and in the panel's action menu; each platform's own key for it.
+        # shown). In the View menu and in the panel's action menu; each
+        # platform's own key for it.
         self.act_refresh_drafts = add(
             Command("nostr.refresh_drafts", _("Refresh Drafts"), NOSTR,
                     QKeySequence.StandardKey.Refresh, nostr=True,
                     listed_as=_("Refresh the Drafts panel"), keywords=("reload", "sync")),
             triggered=self._refresh_drafts_panel, enabled=False)
-        # Where the account keeps its drafts: a sheet on this window. In the
-        # menu bar, where every command of the app is listed, and in the
-        # Drafts panel's action menu.
+        # Where the account keeps its drafts: a sheet on this window. Under
+        # Account, and in the Drafts panel's action menu.
         self.act_draft_relays = add(
-            Command("nostr.draft_relays", _("Draft Relays…"), NOSTR, nostr=True,
-                    keywords=("drafts", "private", "relays")),
+            Command("nostr.draft_relays", _("Where Drafts Are Kept…"), NOSTR, nostr=True,
+                    keywords=("drafts", "private", "relays", "server")),
             triggered=self._open_draft_relays)
         # Imports: the window of sources, their posts and the open one.
         # Ctrl+Shift+N, for the new posts it gathers.
         self.act_nostr_imports = add(
-            Command("nostr.imports", _("Imports\u2026"), NOSTR, "Ctrl+Shift+N", nostr=True,
-                    keywords=("rss", "feed", "import", "sources")),
+            Command("nostr.imports", _("Import Posts\u2026"), NOSTR, "Ctrl+Shift+N", nostr=True,
+                    listed_as=_("Import posts"),
+                    keywords=("rss", "feed", "blog", "website", "wordpress", "medium",
+                              "substack", "ghost")),
             triggered=self._open_imports_window)
-        # Q-7: off until turned on here, or where Imports offers it once.
-        self.act_imports_badge = add(
-            Command("nostr.imports_badge", IMPORTS_BADGE_TITLE, NOSTR, checkable=True,
-                    nostr=True, keywords=("dock", "badge", "taskbar", "new posts")),
-            toggled=self._on_imports_badge_toggled)
         self.act_membership = add(
             Command("nostr.membership", _("EINUNDZWANZIG Membership\u2026"), NOSTR,
                     keywords=("einundzwanzig", "21", "join")),
             triggered=self._open_membership_window)
+        # The one way to an account: it asks for a name, and whoever has an
+        # account already says so there. Its title follows the state: Set Up
+        # Account…, or Add Account… beside the one in use.
         self.act_create_account = add(
-            Command("nostr.create_account", _("Create Account\u2026"), NOSTR,
-                    keywords=("new", "key", "sign up")),
+            Command("nostr.create_account", _("Set Up Account\u2026"), NOSTR,
+                    keywords=("new", "sign in", "log in", "nostr", "signer", "restore", "key")),
             triggered=self._on_create_account)
-        self.act_nostr_connect = add(
-            Command("nostr.connect", _("Connect Signer App\u2026"), NOSTR,
-                    keywords=("login", "bunker", "signer")),
-            triggered=self._on_nostr_connect)
-        self.act_restore_account = add(
-            Command("nostr.restore_account", _("Restore Account\u2026"), NOSTR,
-                    keywords=("backup", "import")),
-            triggered=self._on_restore_account)
         self._act_backup_account = add(
             Command("nostr.backup_account", _("Back Up Account\u2026"), NOSTR, nostr=True,
                     keywords=("export", "key")),
             triggered=self._on_backup_account)
         self.act_move_to_signer = add(
-            Command("nostr.move_to_signer", _("Move Key to Signer App\u2026"), NOSTR,
+            Command("nostr.move_to_signer", _("Move Key to an App\u2026"), NOSTR,
                     nostr=True, keywords=("amber", "phone", "key")),
             triggered=self._on_move_to_signer)
         self.act_edit_profile = add(
@@ -3238,8 +3231,8 @@ class MainWindow(QMainWindow):
         self.m_insert.addAction(self.act_code_block)
         self.m_insert.addAction(self.act_equation)
         self.m_insert.addAction(self.act_footnote)
-        # Nostr's own insertions, in the Insert menu only while a Nostr
-        # account is in use (decision D-1); always in the Nostr menu.
+        # Nostr's own insertions, only while an account is in use (decision
+        # D-1).
         self._insert_nostr_separator = self.m_insert.addSeparator()
         self._insert_nostr_actions = [self.act_insert_mention, self.act_insert_reference,
                                       self.act_nostr_insert_image, self.act_insert_audio_video]
@@ -3346,47 +3339,44 @@ class MainWindow(QMainWindow):
         m_language = m_view.addMenu(_("Language"))
         for action in self.act_languages:
             m_language.addAction(action)
-        # Article Details, while a Nostr account is in use (D-1).
+        # What stands beside the text, while an account is in use (D-1).
         self._view_nostr_separator = m_view.addSeparator()
         m_view.addAction(self.act_article_details)
+        m_view.addAction(self.act_language_reference)
+        m_view.addAction(self.act_refresh_drafts)
         m_view.aboutToShow.connect(self._fill_view_menu)
         m_view.addAction(self.act_fullscreen)
         self._m_background = m_background
 
-        m_nostr = self.menuBar().addMenu("&Nostr")
-        m_nostr.addAction(self.act_nostr_publish_note)
-        m_nostr.addAction(self.act_nostr_publish_article)
-        m_nostr.addAction(self.act_nostr_submit)
-        m_nostr.aboutToShow.connect(self._update_submit_command)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_nostr_media)
-        m_nostr.addAction(self.act_nostr_insert_image)
-        m_nostr.addAction(self.act_insert_mention)
-        m_nostr.addAction(self.act_insert_reference)
-        m_nostr.addAction(self.act_insert_audio_video)
-        m_nostr.addAction(self.act_article_details)
-        m_nostr.addAction(self.act_write_language)
-        m_nostr.addAction(self.act_language_reference)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_nostr_drafts)
-        m_nostr.addAction(self.act_nostr_published)
-        m_nostr.addAction(self.act_nostr_submissions)
-        m_nostr.addAction(self.act_refresh_drafts)
-        m_nostr.addAction(self.act_draft_relays)
-        m_nostr.addAction(self.act_nostr_imports)
-        m_nostr.addAction(self.act_imports_badge)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_membership)
-        # The ways to an account, then the account in use.
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_create_account)
-        m_nostr.addAction(self.act_nostr_connect)
-        m_nostr.addAction(self.act_restore_account)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_edit_profile)
-        m_nostr.addAction(self._act_backup_account)
-        m_nostr.addAction(self.act_move_to_signer)
-        m_nostr.addAction(self.act_nostr_sign_out)
+        # Named for what one does there, never for the network behind it
+        # (decision 2). What inserts something is in Insert, what shows
+        # something beside the text in View.
+        m_publish = self.menuBar().addMenu(_("&Publish"))
+        m_publish.addAction(self.act_nostr_publish_article)
+        m_publish.addAction(self.act_nostr_publish_note)
+        m_publish.addAction(self.act_nostr_submit)
+        m_publish.addAction(self.act_write_language)
+        m_publish.addSeparator()
+        m_publish.addAction(self.act_nostr_drafts)
+        m_publish.addAction(self.act_nostr_submissions)
+        m_publish.addAction(self.act_nostr_published)
+        m_publish.addSeparator()
+        m_publish.addAction(self.act_nostr_imports)
+        m_publish.addAction(self.act_nostr_media)
+        m_publish.addSeparator()
+        m_publish.addAction(self.act_membership)
+        # The account in use, or the way to one: one entry either way
+        # (_place_account_entry).
+        self.m_account = m_publish.addMenu(_("Account"))
+        self.m_account.addAction(self.act_edit_profile)
+        self.m_account.addAction(self._act_backup_account)
+        self.m_account.addAction(self.act_move_to_signer)
+        self.m_account.addAction(self.act_draft_relays)
+        self.m_account.addSeparator()
+        self.m_account.addAction(self.act_nostr_sign_out)
+        self.m_publish = m_publish
+        m_publish.addAction(self.act_create_account)
+        m_publish.aboutToShow.connect(self._update_submit_command)
         self._update_account_actions()
 
         if sys.platform == "darwin":
@@ -5636,8 +5626,7 @@ class MainWindow(QMainWindow):
                         if not self._switch_active_profile_to(mismatch_pk):
                             inform(
                                 self, title=_("That account isn\u2019t signed in anymore"),
-                                message=_("Connect it again with Nostr > Connect Signer "
-                                          "App\u2026 to save here."))
+                                message=_("Add it again in Publish > Account to save here."))
                             return False
                 self._restash_with_binding(ed, binding)
                 return True
@@ -6032,7 +6021,7 @@ class MainWindow(QMainWindow):
         """The name Article Details gives a detail of the front matter
         (article_details._FRONT_KEYS)."""
         return {"title": _("Title"), "summary": _("Summary"), "image": _("Cover image"),
-                "tags": _("Hashtags"), "slug": _("Link name"),
+                "tags": _("Hashtags"), "slug": _("Web address"),
                 "date": _("Date"), "coauthors": _("Co-Authors"),
                 "zap_split": _("Share zaps equally with co-authors"),
                 PUBLICATION_FIELD: _("Publication")}[detail]
@@ -7325,6 +7314,8 @@ class MainWindow(QMainWindow):
                 choose_caret_style=self._set_caret_style,
                 web_reader=lambda: self.web_reader,
                 choose_web_reader=self._set_web_reader,
+                new_posts_badge=lambda: self._imports_badge.on,
+                choose_new_posts_badge=self._imports_badge.set_on,
                 dictation_ways=dictation.ways(),
                 dictation=lambda: self.dictation_prefs,
                 choose_dictation=self._set_dictation_prefs,
@@ -7355,7 +7346,7 @@ class MainWindow(QMainWindow):
     def _shortcut_groups(self):
         """The keys Help > Keyboard Shortcuts lists. Nostr shortcuts are
         listed while an account is in use; before that the editor shows
-        nothing of it beyond the Nostr menu."""
+        nothing of it beyond the Publish menu."""
         from shortcuts_dialog import OTHER_KEYS, groups_from
         return groups_from(self.commands.shortcut_groups(
             OTHER_KEYS, nostr=self.nostr_state.active))
@@ -9647,12 +9638,8 @@ class MainWindow(QMainWindow):
 
         profiles = self._profile_store.list()
         if not profiles:
-            act = menu.addAction(_("Create Account\u2026"))
+            act = menu.addAction(_("Set Up Account\u2026"))
             act.triggered.connect(self._on_create_account)
-            act = menu.addAction(_("Connect Signer App\u2026"))
-            act.triggered.connect(self._on_nostr_connect)
-            act = menu.addAction(_("Restore Account\u2026"))
-            act.triggered.connect(self._on_restore_account)
             return
 
         active = self._profile_store.default()
@@ -9675,11 +9662,10 @@ class MainWindow(QMainWindow):
         if active is not None and active.is_local:
             act_backup = menu.addAction(_("Back Up Account\u2026"))
             act_backup.triggered.connect(self._on_backup_account)
-            act_move = menu.addAction(_("Move Key to Signer App\u2026"))
+            act_move = menu.addAction(_("Move Key to an App\u2026"))
             act_move.triggered.connect(self._on_move_to_signer)
-        # Connecting offers creating and restoring an account too.
         act_add = menu.addAction(_("Add Account\u2026"))
-        act_add.triggered.connect(self._on_nostr_connect)
+        act_add.triggered.connect(self._on_create_account)
         menu.addSeparator()
         act_signout = menu.addAction(_("Sign Out"))
         act_signout.triggered.connect(self._on_nostr_sign_out)
@@ -9713,14 +9699,19 @@ class MainWindow(QMainWindow):
 
     # The account's own commands that need its key kept on this computer.
     _LOCAL_KEY_COMMANDS = frozenset({"nostr.backup_account", "nostr.move_to_signer"})
+    # What a person may choose without an account: it asks for the name on
+    # the way, and goes on (_with_account).
+    _BEGIN_AN_ACCOUNT = frozenset({"nostr.publish_note", "nostr.publish_article",
+                                   "nostr.imports"})
 
     def _update_nostr_commands(self) -> None:
-        """The Nostr menu's commands that act for an account are dimmed while
-        none is in use, as the HIG asks of a command that cannot act; the
-        ways to an account (create, connect, restore) and the membership
-        stay available next to them. Back Up and Move Key also need the
-        key on this computer. A document command dimmed while the Imports
-        window is in front gets its new state when that window goes."""
+        """The Publish menu's commands that act for an account are dimmed
+        while none is in use, as the HIG asks of a command that cannot act;
+        publishing and importing, which begin with an account, stay
+        available, and so do the way to one and the membership. Back Up and
+        Move Key also need the key on this computer. A document command
+        dimmed while the Imports window is in front gets its new state when
+        that window goes."""
         if not hasattr(self, "commands"):
             return
         current = self._profile_store.default()
@@ -9735,14 +9726,32 @@ class MainWindow(QMainWindow):
                 enabled = active and current is not None and current.is_local
             elif command.id == "nostr.submit_publication":
                 enabled = active and bool(self._can_be_an_article(self.current_editor()))
+            elif command.id in self._BEGIN_AN_ACCOUNT:
+                enabled = True
             if dimmed and self._is_document_command(command.id):
                 kept[command.id] = enabled
             else:
                 self.commands.action(command.id).setEnabled(enabled)
+        self._place_account_entry(active)
         # Refresh Drafts also needs the panel shown.
         self._update_refresh_command()
         if getattr(self, "_multilingual", None) is not None:
             self._multilingual.refresh()
+
+    def _place_account_entry(self, active: bool) -> None:
+        """The Publish menu's last entry: Account, with what belongs to the
+        one in use, or Set Up Account… while there is none."""
+        menu = getattr(self, "m_account", None)
+        if menu is None:
+            return
+        menu.menuAction().setVisible(active)
+        self.act_create_account.setText(_("Add Account…") if active else _("Set Up Account…"))
+        self.m_publish.removeAction(self.act_create_account)
+        menu.removeAction(self.act_create_account)
+        if active:
+            menu.insertAction(self.act_nostr_sign_out, self.act_create_account)
+        else:
+            self.m_publish.addAction(self.act_create_account)
 
     def _on_nostr_in_use_changed(self, active: bool) -> None:
         """Nothing of Nostr stays on screen once no account is in use."""
@@ -9768,34 +9777,49 @@ class MainWindow(QMainWindow):
     # through ``_on_nostr_profile_connected``.
 
     def _on_create_account(self) -> None:
-        self._accounts.create_account()
+        self._ask_for_account()
 
-    def _offer_publishing_account(self) -> None:
-        self._offer_account(
-            title=_("Publishing needs a Nostr account"),
-            message=_("Notes and articles are published from your Nostr account."))
+    def _with_account(self, then: Callable[[], None], *, purpose: str = "") -> None:
+        """``then``, once an account is in use: now, or after the person gave
+        a name (or signed in to the account they have). Leaving any of the
+        windows on the way leaves it at that."""
+        if self._profile_store.default() is not None:
+            then()
+        else:
+            self._ask_for_account(then, purpose=purpose)
 
-    def _offer_media_account(self) -> None:
-        self._offer_account(
-            title=_("The media library needs a Nostr account"),
-            message=_("Images you upload are kept for your Nostr account."))
+    def _ask_for_account(self, then: Optional[Callable[[], None]] = None, *,
+                         purpose: str = "") -> None:
+        """The one way to an account: the question for the name, and from
+        there, for whoever has an account, signing in and restoring."""
+        self._after_account = then
+        window = self._accounts.create_account(purpose)
+        window.have_account.connect(lambda: self._account_window_next(self._on_nostr_connect))
+        self._account_window_opened(window)
 
-    def _offer_account(self, *, title: str, message: str) -> None:
-        """A Nostr command without an account in use: say what it needs and
-        offer the ways in, the Nostr menu's own first two commands (Restore
-        Account is there too). Creating an account is the default: it needs
-        nothing but this app."""
-        choice = ask(self, title=title, message=message, is_dark=self.is_dark_theme,
-                     buttons=(Button(_("Create Account\u2026"), "create", DEFAULT),
-                              Button(_("Connect Signer App\u2026"), "connect", NORMAL),
-                              Button(_("Cancel"), None, CANCEL)), nostr=True)
-        if choice == "create":
-            self._on_create_account()
-        elif choice == "connect":
-            self._on_nostr_connect()
+    def _account_window_next(self, open_it: Callable[[], None]) -> None:
+        """Another window on the way to an account opens once the one in
+        front is closed."""
+        self._next_account_window = open_it
+
+    def _account_window_opened(self, window) -> None:
+        self._next_account_window = None
+        window.finished.connect(
+            lambda _result: QTimer.singleShot(0, self, self._account_window_closed))
+
+    def _account_window_closed(self) -> None:
+        """The next window on the way to an account, or, after the last one,
+        what the account was wanted for."""
+        open_it, self._next_account_window = self._next_account_window, None
+        if open_it is not None:
+            open_it()
+            return
+        then, self._after_account = self._after_account, None
+        if then is not None and self._profile_store.default() is not None:
+            then()
 
     def _on_restore_account(self) -> None:
-        self._accounts.restore_account()
+        self._account_window_opened(self._accounts.restore_account())
 
     def _on_backup_account(self) -> None:
         self._accounts.backup_account()
@@ -9808,9 +9832,7 @@ class MainWindow(QMainWindow):
         profile fresh before anything can be changed (nostr/ui/profile_window.py)."""
         active = self._profile_store.default()
         if active is None:
-            self._offer_account(
-                title=_("Your profile needs a Nostr account"),
-                message=_("The name and picture people see belong to your Nostr account."))
+            self._ask_for_account()
             return
         editing = ProfileEditing(profile=active, pool=self._relay_pool,
                                  session_pool=self._session_pool,
@@ -9857,9 +9879,12 @@ class MainWindow(QMainWindow):
         # an account connected from a signer app may have no relay list yet.
         dialog.profile_connected.connect(
             lambda profile: QTimer.singleShot(0, lambda: self._accounts.signer_paired(profile)))
-        # No signer app yet: the dialog offers the other two ways in.
-        dialog.create_requested.connect(lambda: QTimer.singleShot(0, self._on_create_account))
-        dialog.restore_requested.connect(lambda: QTimer.singleShot(0, self._on_restore_account))
+        # No app for it: the dialog offers the other two ways in.
+        dialog.create_requested.connect(lambda: self._account_window_next(
+            lambda: self._ask_for_account(self._after_account)))
+        dialog.restore_requested.connect(
+            lambda: self._account_window_next(self._on_restore_account))
+        self._account_window_opened(dialog)
         dialog.exec()
 
     # -- relays that ask for a sign-in (NIP-42) -------------------------------
@@ -9941,9 +9966,9 @@ class MainWindow(QMainWindow):
                           for tag in server_list_tags(servers, None))
         parent = parent or self._visible_media_library() or self
         choice = ask(parent, title=_("Tell Other Apps Where Your Media Is?"),
-                     message=_("Other Nostr apps then look on {hosts} for your pictures, "
-                               "in this order. This replaces the list they use now, if "
-                               "you shared one before.").format(hosts=hosts),
+                     message=_("Other apps for Nostr then look on {hosts} for your "
+                               "pictures, in this order. This replaces the list they use "
+                               "now, if you shared one before.").format(hosts=hosts),
                      buttons=(Button(_("Cancel"), False, CANCEL),
                               Button(_("Share List"), True, DEFAULT)),
                      is_dark=self.is_dark_theme, nostr=True)
@@ -10068,26 +10093,25 @@ class MainWindow(QMainWindow):
             self.status.currentMessage() == self._media_save_said
 
     def _open_membership_window(self) -> None:
-        """Nostr > EINUNDZWANZIG Membership."""
+        """Publish > EINUNDZWANZIG Membership."""
         self._membership.open_window()
 
     def _open_imports_window(self) -> None:
-        """Nostr > Imports: sources, their posts, and the open one. Without
-        an account, or when imports cannot be kept here, it says so; after
-        such a problem it tries once more first, so whatever the message
-        asked to fix (a folder, a full disk, another program) counts."""
+        """Publish > Import Posts: the websites, their posts, and the open
+        one. Without an account it asks for the name first. When imports
+        cannot be kept here, it says so; after such a problem it tries once
+        more first, so whatever the message asked to fix (a folder, a full
+        disk, another program) counts."""
         imports = self._imports
         if not imports.bound and imports.problem:
             imports.retry()
         if imports.bound:
             imports.open_window()
         elif imports.problem:
-            inform(self, title=_("Imports aren't available"), message=imports.problem,
+            inform(self, title=_("Import isn’t available right now"), message=imports.problem,
                    is_dark=self.is_dark_theme, nostr=True)
         else:
-            self._offer_account(
-                title=_("Imports need a Nostr account"),
-                message=_("Imported posts become drafts in your Nostr account."))
+            self._with_account(self._open_imports_window)
 
     def _update_imports_row(self, *_args) -> None:
         """What the Drafts panel's Imports row says."""
@@ -10123,16 +10147,6 @@ class MainWindow(QMainWindow):
         window.edit_changed.connect(self._update_clipboard_commands)
         return window
 
-    def _on_imports_badge_toggled(self, on: bool) -> None:
-        """Nostr > Show New Posts on the App Icon, chosen (Q-7)."""
-        self._imports_badge.set_on(on)
-
-    def _on_imports_badge_changed(self, on: bool) -> None:
-        """Turned on where Imports offered it: the menu item follows."""
-        blocked = self.act_imports_badge.blockSignals(True)
-        self.act_imports_badge.setChecked(on)
-        self.act_imports_badge.blockSignals(blocked)
-
     def _show_drafts_from_imports(self) -> None:
         """Show Drafts, after an import: this window and its Drafts panel."""
         self._show_drafts_panel()
@@ -10160,7 +10174,7 @@ class MainWindow(QMainWindow):
         self._update_profile_chip()
         self._refresh_profile_chip_menu()
         self.status.showMessage(
-            _("Connected as {name}").format(name=profile.display_name or profile.npub_short()),
+            _("Signed in as {name}").format(name=profile.display_name or profile.npub_short()),
             5000, nostr=True
         )
         # Kick off metadata + avatar fetch in the background. The chip will
@@ -10351,12 +10365,27 @@ class MainWindow(QMainWindow):
 
     # -- publish ----------------------------------------------------------
 
-    def _on_nostr_publish_note(self):
-        if self._profile_store.default() is None:
-            self._offer_publishing_account()
-            return
+    def _begin_publishing(self, go_on: Callable[[object], None]) -> None:
+        """``go_on(editor)`` for the document in front, once there is
+        something to publish and a name to publish it under. The words come
+        first: nobody is asked for a name to publish nothing."""
         ed = self.current_editor()
-        self._after_uploads(ed, lambda: self._open_publish_note(ed))
+        if ed is None or not ed.toPlainText().strip():
+            self._say_nothing_to_publish()
+            return
+
+        def under_a_name() -> None:
+            if shiboken6.isValid(ed) and self._editor_widget_index(ed) >= 0:
+                go_on(ed)
+        self._with_account(under_a_name, purpose=PUBLISH)
+
+    def _say_nothing_to_publish(self) -> None:
+        inform(self, title=_("There is nothing to publish yet"),
+               message=_("Write something first."), nostr=True)
+
+    def _on_nostr_publish_note(self):
+        self._begin_publishing(lambda ed: self._after_uploads(
+            ed, lambda: self._open_publish_note(ed)))
 
     def _open_publish_note(self, ed) -> None:
         active = self._profile_store.default()
@@ -10365,8 +10394,7 @@ class MainWindow(QMainWindow):
         content, media = self._publish_payload(ed, "note") if ed is not None else ("", [])
         content = content.strip()
         if not content:
-            inform(self, title=_("Nothing to publish"),
-                   message=_("The current document is empty."), nostr=True)
+            self._say_nothing_to_publish()
             return
 
         dialog = PublishNoteDialog(
@@ -10414,11 +10442,13 @@ class MainWindow(QMainWindow):
             self.m_insert.addActions(self._insert_nostr_actions)
 
     def _fill_view_menu(self) -> None:
-        """The View menu as it opens: Article Details only while a Nostr
-        account is in use (D-1)."""
+        """The View menu as it opens: Article Details and Refresh Drafts
+        only while an account is in use (D-1). Show Reference shows and
+        hides itself (multilingual_authoring)."""
         active = bool(self.nostr_state.active)
         self._view_nostr_separator.setVisible(active)
         self.act_article_details.setVisible(active)
+        self.act_refresh_drafts.setVisible(active)
 
     # -- Article Details ----------------------------------------------------------
 
@@ -10459,8 +10489,8 @@ class MainWindow(QMainWindow):
         if ed is None:
             panel.show_no_article(_("Article details belong to a document written here."))
         elif binding is not None and binding.inner_kind == INNER_KIND_SHORT_NOTE:
-            panel.show_no_article(_("This is a note. Notes have no title, summary or cover; "
-                                    "save it as an article to give it some."))
+            panel.show_no_article(_("This is a short post. It has no title, summary or "
+                                    "cover; publish it as an article to give it some."))
         else:
             fixed = (binding is not None and binding.inner_kind == INNER_KIND_LONG_FORM) or \
                 self._published_article_of(ed) is not None
@@ -11400,18 +11430,15 @@ class MainWindow(QMainWindow):
                    message=_("Anyone who has it can publish as its owner and read their "
                              "private messages, and once published it can never be taken "
                              "back. MyEditor did not paste it. Keep it in a password "
-                             "manager or a signer app."), nostr=True)
+                             "manager or a key app."), nostr=True)
 
     def _on_nostr_note_published(self, _event_id_hex: str, results):
         self._say_published(results, article=False)
 
     def _on_nostr_publish_article(self):
-        if self._profile_store.default() is None:
-            self._offer_publishing_account()
-            return
-        ed = self.current_editor()
-        self._multilingual.prepare_source(ed, lambda ready: self._after_uploads(
-            ed, lambda: self._open_publish_article(ed)) if ready else None)
+        self._begin_publishing(lambda ed: self._multilingual.prepare_source(
+            ed, lambda ready: self._after_uploads(
+                ed, lambda: self._open_publish_article(ed)) if ready else None))
 
     def _open_publish_article(self, ed) -> None:
         active = self._profile_store.default()
@@ -11427,8 +11454,7 @@ class MainWindow(QMainWindow):
         body, media, details, title, default_slug, file_name = self._publish_start(
             ed, active.user_pubkey)
         if not body:
-            inform(self, title=_("Nothing to publish"),
-                   message=_("The current document is empty."), nostr=True)
+            self._say_nothing_to_publish()
             return
         first_published = details.published_at
 
@@ -11568,8 +11594,8 @@ class MainWindow(QMainWindow):
             # Asked for from Einreichungen with no text in front (the menu's
             # command is dimmed then): said, never answered with nothing.
             inform(self, title=_("Nothing to submit"),
-                   message=_("Open the text you want to submit, then choose Submit to a "
-                             "Publication again."), nostr=True)
+                   message=_("Open the text you want to send, then choose Send to an "
+                             "Editorial Team again."), nostr=True)
             return
         made = self._submission_for_sheet(ed, active)
         if made is None:
@@ -11852,7 +11878,8 @@ class MainWindow(QMainWindow):
         it (lessons 36: a relay that did not is said by nobody). No event
         id, which the person has nothing to do with: the Published list
         and the dialog itself say more."""
-        message = _("Your article is published.") if article else _("Your note is published.")
+        message = _("Your text is public now.") if article else _("Your short post is public "
+                                                                    "now.")
         self.status.showMessage(message, 8000, nostr=True)
 
     # -- media (Blossom) --------------------------------------------------
@@ -11862,7 +11889,7 @@ class MainWindow(QMainWindow):
         editing while uploads run in the background."""
         active = self._profile_store.default()
         if active is None:
-            self._offer_media_account()
+            self._with_account(self._on_nostr_media_library)
             return
         # Reading the private library is where the signer prompts are, so
         # it happens when the user opens their media and not before.
@@ -11896,7 +11923,7 @@ class MainWindow(QMainWindow):
         file chosen put in at the caret (_insert_media_at_cursor)."""
         active = self._profile_store.default()
         if active is None:
-            self._offer_media_account()
+            self._with_account(self._on_nostr_insert_image)
             return
         ed = self.current_editor()
         if ed is None:
@@ -12172,13 +12199,13 @@ class MainWindow(QMainWindow):
             self.activateWindow()
 
     def _on_show_published(self) -> None:
-        """Nostr > Published: the panel on its Published view, or the
+        """Publish > Published: the panel on its Published view, or the
         panel put away when that is what it shows."""
         if self._drafts_panel is not None:
             self._show_or_hide_panel_view(PUBLISHED_VIEW)
 
     def _on_show_submissions(self) -> None:
-        """Nostr > Submissions: the panel on its Einreichungen view, or the
+        """Publish > Submitted: the panel on its Einreichungen view, or the
         panel put away when that is what it shows. Only where the view
         is (a server's address is set)."""
         panel = self._drafts_panel
@@ -12277,7 +12304,7 @@ class MainWindow(QMainWindow):
         self._update_refresh_command()
 
     def _refresh_drafts_panel(self) -> None:
-        """Nostr > Refresh Drafts: the panel's view shown reads again."""
+        """View > Refresh Drafts: the panel's view shown reads again."""
         if self._drafts_panel is not None and self._drafts_panel.isVisible():
             self._drafts_panel.refresh_shown_view()
 
@@ -12518,8 +12545,7 @@ class MainWindow(QMainWindow):
         signer round-trip - no relay re-fetch.
         """
         self._draft_sync.retry_decrypt(identifier)
-        self.status.showMessage(_("Trying again. Approve the request in your signer "
-                                  "app\u2026"), 6000, nostr=True)
+        self.status.showMessage(_("Trying again. Approve the request in your key app…"), 6000, nostr=True)
 
     def _on_panel_delete_drafts(self, identifiers: list) -> None:
         """Delete one draft or twenty, through one question and one run.
@@ -12574,10 +12600,10 @@ class MainWindow(QMainWindow):
         if count == 1:
             record = self._draft_store.get(deletable[0][0])
             if record and record.title:
-                heading = _("Delete \u201c{name}\u201d from your Nostr drafts?").format(
+                heading = _("Delete the draft “{name}”?").format(
                     name=record.title)
             else:
-                heading = _("Delete \u201cthis draft\u201d from your Nostr drafts?")
+                heading = _("Delete this draft?")
             action = _("Delete")
         else:
             heading = ngettext("Delete {count} draft from your Nostr drafts?",
@@ -12621,10 +12647,10 @@ class MainWindow(QMainWindow):
         signs_here = profile is not None and getattr(profile, "is_local", False)
         if requests > 1 and not signs_here:
             lines.append(ngettext(
-                "Your signer app will ask you to approve each one, so expect "
-                "{count} request. You can stop partway through.",
-                "Your signer app will ask you to approve each one, so expect "
-                "{count} requests. You can stop partway through.",
+                "Your key app will ask you to approve each one, so expect {count} request. "
+                "You can stop partway through.",
+                "Your key app will ask you to approve each one, so expect {count} "
+                "requests. You can stop partway through.",
                 requests).format(count=requests))
             if imported:
                 lines.append(ngettext(
@@ -12843,8 +12869,7 @@ class MainWindow(QMainWindow):
                     # through to a save under the wrong identity.
                     inform(
                         self, title=_("That account isn\u2019t signed in anymore"),
-                        message=_("Connect it again with Nostr > Connect Signer "
-                                  "App\u2026 to save here."))
+                        message=_("Add it again in Publish > Account to save here."))
                     return
                 # After the switch, the binding now matches active, so
                 # we proceed normally below.

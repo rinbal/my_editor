@@ -59,7 +59,7 @@ from .secret_key_check import publishable
 
 
 # What did not happen, the title of a total failure (lessons 36).
-NOTE_NOT_PUBLISHED = N_("Your note wasn’t published")
+NOTE_NOT_PUBLISHED = N_("Your short post wasn’t published")
 
 # Length above which we softly suggest using long-form (kind 30023) instead.
 _LONGFORM_HINT_CHARS = 1_000
@@ -206,7 +206,7 @@ class PublishNoteDialog(QDialog):
         is_dark: bool = True,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(_("Publish as Note"))
+        self.setWindowTitle(_("Publish as Short Post"))
         make_sheet(self)
         self.setMinimumSize(420, 300)
         # What is known of the pictures, audio and video in the text, for
@@ -254,7 +254,7 @@ class PublishNoteDialog(QDialog):
         layout.setSpacing(8)
         outer.addWidget(scroll_area(page), 1)
 
-        heading = QLabel(_("Publish as Note"))
+        heading = QLabel(_("Publish as Short Post"))
         heading.setObjectName("title")
         layout.addWidget(heading)
         hint = QLabel(_("Formatting is stripped. Short notes are plain text. "

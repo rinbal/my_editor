@@ -1006,7 +1006,7 @@ class DraftPublishJob(QObject):
     def _on_relays_ready(self, publish_relays: List[str]) -> None:
         if self._cancelled:
             return
-        self._emit_status(_("Connecting to your signer app…"))
+        self._emit_status(_("Connecting to your key app…"))
         self._session_pool.get(
             self._profile,
             on_ready=lambda client: self._on_bunker_ready(client, publish_relays),
@@ -1035,7 +1035,7 @@ class DraftPublishJob(QObject):
             self._refuse(too_large)             # one sentence that says so (lessons 36)
             return
         self._emit_status(
-            _("Encrypting the draft. Approve the request in your signer app if it asks…")
+            _("Encrypting the draft. Approve the request in your key app if it asks…")
         )
         client.nip44_encrypt_self(
             plaintext,
@@ -1069,7 +1069,7 @@ class DraftPublishJob(QObject):
             return
 
         self._emit_status(
-            _("Waiting for your signer app. Approve the request there…")
+            _("Waiting for your key app. Approve the request there…")
         )
         client.sign_event(
             self._wrap_unsigned,
@@ -1221,7 +1221,7 @@ class DraftDeleteJob(QObject):
             client_name=CLIENT_NAME,
         )
         self._emit_status(
-            _("Waiting for your signer app. Approve the deletion there…")
+            _("Waiting for your key app. Approve the deletion there…")
         )
         client.sign_event(
             unsigned,
@@ -1260,14 +1260,14 @@ class DraftDeleteJob(QObject):
         id alone, with a NIP-09 request that names no address."""
         if not self._replaced_wrap_id:
             self._emit_failed("the wrap to delete by its id is not known here",
-                              _("This draft’s link name holds a secret key, and its latest "
-                                "version isn’t known here yet: refresh your drafts and try "
-                                "again."))
+                              _("This draft’s web address holds a secret key, and its "
+                                "latest version isn’t known here yet: refresh your drafts "
+                                "and try again."))
             return
         request = build_deletion_request(pubkey_hex=self._profile.user_pubkey,
                                          identifier=self._identifier,
                                          wrap_id=self._replaced_wrap_id)
-        self._emit_status(_("Waiting for your signer app. Approve the deletion there…"))
+        self._emit_status(_("Waiting for your key app. Approve the deletion there…"))
         client.sign_event(request,
                           on_success=lambda signed: self._send(signed, publish_relays),
                           on_failure=self._emit_failed)

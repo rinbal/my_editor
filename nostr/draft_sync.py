@@ -417,7 +417,7 @@ class DraftSync(QObject):
 
         self._read_relays = list(relays)
 
-        self.status_changed.emit(_("Connecting to your signer app…"))
+        self.status_changed.emit(_("Connecting to your key app…"))
         self._check_signer()
 
     def _on_relay_list_changed(self, pubkey: str) -> None:
@@ -773,9 +773,9 @@ class DraftSync(QObject):
         # own only in the log (lessons 36).
         self._clear_signer_unreachable()
         _log.info("draft %s not decrypted: %s", identifier[:16], (reason or "")[:200])
-        self._store.set_failed(identifier, _("Your signer app declined to open it")
+        self._store.set_failed(identifier, _("Your key app declined to open it")
                                if declined_by_signer(lowered)
-                               else _("Your signer app couldn’t open it"))
+                               else _("Your key app couldn’t open it"))
         self._after_decrypt(identifier)
 
     # -- internal: is the signer app there? ---------------------------------
@@ -849,8 +849,7 @@ class DraftSync(QObject):
         """Stop hammering a signer that has no NIP-44 support."""
         self._bunker_unsupported = True
         self.bunker_error.emit(
-            _("Your signer app can’t decrypt drafts, so they can’t be shown "
-              "for this account.")
+            _("Your key app can’t decrypt drafts, so they can’t be shown for this account.")
         )
         # Mark every loading record so the panel can render the
         # locked / unavailable state per row.
@@ -858,7 +857,7 @@ class DraftSync(QObject):
             if record.state is DraftState.LOADING:
                 self._store.set_failed(
                     record.identifier,
-                    _("Your signer app can’t decrypt drafts"),
+                    _("Your key app can’t decrypt drafts"),
                 )
         self._decrypt_queue.clear()
         self._pending.clear()

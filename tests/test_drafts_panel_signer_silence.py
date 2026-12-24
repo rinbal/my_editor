@@ -129,14 +129,14 @@ def try_again_buttons(p: DraftsPanel):
 def test_drafts_that_wait_are_one_line_not_a_row_each():
     p = waiting(locked_store(48))
     assert listed(p) == []
-    assert status_of(p) == ("48 drafts are locked until your signer app answers.", False)
+    assert status_of(p) == ("48 drafts are locked until your key app answers.", False)
     assert p._locked_label.isVisibleTo(p)
-    assert p._locked_label.text() == "48 drafts are locked until your signer app answers."
+    assert p._locked_label.text() == "48 drafts are locked until your key app answers."
 
 
 def test_one_draft_reads_as_one():
     p = waiting(locked_store(1))
-    assert status_of(p)[0] == "1 draft is locked until your signer app answers."
+    assert status_of(p)[0] == "1 draft is locked until your key app answers."
 
 
 def test_one_try_again_and_no_message_under_the_line():
@@ -171,7 +171,7 @@ def test_drafts_already_open_list_as_always():
     open_draft(store, "d1", "Second")
     p = waiting(store)
     assert sorted(listed(p)) == ["d0", "d1"]
-    assert status_of(p)[0] == "2 drafts are locked until your signer app answers."
+    assert status_of(p)[0] == "2 drafts are locked until your key app answers."
 
 
 def test_the_draft_someone_is_reading_keeps_its_place():
@@ -196,7 +196,7 @@ def test_a_draft_that_opens_joins_the_list_and_the_line_counts_down():
     p = waiting(store)
     open_draft(store, "d2", "Finally")
     assert listed(p) == ["d2"]
-    assert status_of(p)[0] == "2 drafts are locked until your signer app answers."
+    assert status_of(p)[0] == "2 drafts are locked until your key app answers."
 
 
 def test_a_newer_version_that_cannot_open_yet_waits_with_the_others():
@@ -205,7 +205,7 @@ def test_a_newer_version_that_cannot_open_yet_waits_with_the_others():
     p = waiting(store)
     store.upsert_skeleton(wrap("d0", created_at=1800000000))
     assert listed(p) == []
-    assert status_of(p)[0] == "2 drafts are locked until your signer app answers."
+    assert status_of(p)[0] == "2 drafts are locked until your key app answers."
 
 
 def test_try_again_asks_the_host():
@@ -245,7 +245,7 @@ def test_with_nothing_locked_there_is_no_line():
 def test_an_incapable_signer_still_wins_because_no_retry_can_help():
     p = waiting(locked_store(2))
     p.set_signer_unsupported(True)
-    assert status_of(p)[0] == "Your signer app can’t decrypt drafts"
+    assert status_of(p)[0] == "Your key app can’t decrypt drafts"
     assert not p._locked_label.isVisibleTo(p)
     assert try_again_buttons(p) == []
 

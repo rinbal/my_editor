@@ -205,7 +205,7 @@ def test_labels_are_sentence_case_with_a_colon_on_the_platforms_side(tmp_path):
     form = sheet._form
     words = [label.text() for label in sheet._labels if label.text()]
     assert words == ["Title:", "Summary:", "Hashtags:", "Cover image:", "People:",
-                     "Link name:", "Cover image address:"]
+                     "Web address:", "Cover image address:"]
     assert all(word == word[0] + word[1:].lower() for word in words)
     trailing = Qt.AlignmentFlag.AlignRight if sys.platform == "darwin" \
         else Qt.AlignmentFlag.AlignLeft
@@ -365,7 +365,7 @@ def test_no_relay_taking_it_is_one_title_one_sentence_and_try_again(tmp_path, ca
     sheet = make(tmp_path, default_title="T") if make is article else make(tmp_path)
     _start(sheet)
     sheet._on_completed(results)
-    what = "Your article wasn’t published" if make is article else "Your note wasn’t published"
+    what = "Your article wasn’t published" if make is article else "Your short post wasn’t published"
     assert sheet._status.shown == (what, sentence)
     assert "relay" not in sheet._status.text() and "example" not in sheet._status.text()
     assert all(url in sheet._status.toolTip() for url, _ok, _m in results)
@@ -402,15 +402,15 @@ def test_try_again_after_an_edit_signs_the_new_text(tmp_path, captured):
 
 @pytest.mark.parametrize("make", [article, note])
 @pytest.mark.parametrize("reason, words, sentence", [
-    ("timed out waiting for signer", "", "Your signer app didn’t answer: open it and try again."),
+    ("timed out waiting for signer", "", "Your key app didn’t answer: open it and try again."),
     ("user rejected the request", "",
-     "Your signer app declined the request: allow it there and try again."),
+     "Your key app declined the request: allow it there and try again."),
     ("invalid event: bad tags", "",
-     "Your signer app ran into a problem: open it and try again."),
-    ("signed event does not match the request", "Your signer app signed something other than "
-     "what was asked: nothing was sent, so try again.",
-     "Your signer app signed something other than what was asked: nothing was sent, so try "
-     "again."),
+     "Your key app ran into a problem: open it and try again."),
+    ("signed event does not match the request", "Your key app signed something other than "
+                                                "what was asked: nothing was sent, so try "
+                                                "again.",
+     "Your key app signed something other than what was asked: nothing was sent, so try again."),
 ])
 def test_a_publish_the_signer_did_not_sign_is_said_plainly(tmp_path, captured, make, reason,
                                                           words, sentence):
@@ -444,7 +444,7 @@ def test_every_control_is_named_and_tab_goes_top_to_bottom(tmp_path):
     left_to_right = sorted((sheet._cancel_btn, sheet._publish_btn), key=lambda b: b.x())
     assert chain[:14] == [
         "Title", "Summary", "Remove bitcoin", "Hashtags", "Choose Cover Image",
-        "Remove Carol", "Add Co-Author…", "Hide Details", "Link name",
+        "Remove Carol", "Add Co-Author…", "Hide Details", "Web address",
         "Cover image address", "2 suggestions", "Publishing as DrShift"] + [
             b.text() for b in left_to_right]
     sheet.close()
@@ -535,7 +535,7 @@ def test_an_articles_identifier_is_its_link_name_wherever_it_is_named():
              if re.search(r"slug|article ID|d-tag", key[1], re.IGNORECASE)]
     assert named == []
     from nostr.ui.secret_key_check import SLUG_HOLDS_A_KEY
-    assert "link name" in SLUG_HOLDS_A_KEY
+    assert "web address" in SLUG_HOLDS_A_KEY
 
 
 def test_the_sheets_never_wrap_the_items_of_a_layout_qt_owns():

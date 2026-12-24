@@ -46,7 +46,7 @@ from tests.standup_vectors import NOW, sk
 
 
 def never_sign(unsigned, on_success, on_failure):
-    raise AssertionError("following a submission must not ask the signer app")
+    raise AssertionError("following a submission must not ask the key app")
 
 
 class World:

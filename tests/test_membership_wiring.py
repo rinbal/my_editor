@@ -382,7 +382,7 @@ def test_an_open_window_follows_an_identity_that_arrives_another_way():
     h.controller.open_window()
     window = h.controller.window
     assert window.pubkey is None
-    h.profile = Profile(STRANGER)                  # connected from the Nostr menu
+    h.profile = Profile(STRANGER)                  # connected from the Publish menu
     h.controller.account_changed(h.profile)
     assert window.pubkey == STRANGER
     assert h.apis[-1].profile is h.profile
@@ -476,7 +476,7 @@ def test_a_relay_list_not_changed_is_said_by_the_writers_cause():
                                            reason="user rejected")
     job.NOT_DONE = rla.NOT_PUBLISHED
     job.finished.emit(rla.FAILED)
-    assert row.note_label.text() == ("Your relay list wasn’t published. Your signer app "
+    assert row.note_label.text() == ("Your relay list wasn’t published. Your key app "
                                      "declined the request: allow it there and try again.")
     window.close()
 

@@ -123,7 +123,7 @@ class DraftRelaysSheet(AssistantWindow):
 
     def __init__(self, relays: PrivateDraftRelays, *, is_dark: bool = False,
                  parent: Optional[QWidget] = None) -> None:
-        super().__init__(_("Draft Relays"), is_dark=is_dark, min_width=480, parent=parent)
+        super().__init__(_("Where Drafts Are Kept"), is_dark=is_dark, min_width=480, parent=parent)
         self.setWindowModality(Qt.WindowModality.WindowModal)
         self._relays = relays
         # A move in the background may clear a relay still looked at.
@@ -160,7 +160,7 @@ class DraftRelaysSheet(AssistantWindow):
 
     def _build(self) -> None:
         widget, column = page(10)
-        column.addWidget(text_label(_("Draft Relays"), "title"))
+        column.addWidget(text_label(_("Where Drafts Are Kept"), "title"))
         column.addWidget(text_label(
             _("Drafts are encrypted wherever they are kept. With relays chosen here, drafts "
               "are saved only there. When you change this, your drafts move with it. Apps "
@@ -265,7 +265,7 @@ class DraftRelaysSheet(AssistantWindow):
             return
         if relays is None:
             # Said once: what did not happen, its cause (lessons 36).
-            message = (_("Your signer app didn’t decrypt it: open it and try again.")
+            message = (_("Your key app didn’t decrypt it: open it and try again.")
                        if self._relays.last_failure == UNDECRYPTED
                        else _(failures.CHECK_CONNECTION))
             self._set_state(READ_FAILED, error=message,
@@ -441,7 +441,7 @@ class DraftRelaysSheet(AssistantWindow):
         elif step in (READING_DRAFTS, SAVING_LIST):
             self._busy_label.setText(
                 _("Reading your drafts…") if step == READING_DRAFTS
-                else _("Saving. Approve the request in your signer app if it asks…"))
+                else _("Saving. Approve the request in your key app if it asks…"))
             self._progress.setRange(0, 0)
         if step == SAVING_LIST:
             self._list_saving = True
@@ -491,9 +491,9 @@ class DraftRelaysSheet(AssistantWindow):
                       "Anyway to leave the older ones kept only there behind."),
                     ", ".join(move.unpaged))
         if move.unreadable:
-            return (_("Some relays being left didn’t give your drafts back: approve signing "
-                      "in to them if your signer app asks, then try again, or choose other "
-                      "relays."), ", ".join(move.unreadable))
+            return (_("Some relays being left didn’t give your drafts back: approve "
+                      "signing in to them if your key app asks, then try again, or choose "
+                      "other relays."), ", ".join(move.unreadable))
         if move.not_moved and move.refused:
             return (_("The relays your drafts would move to turned some of them down: choose "
                       "other relays and try again."), "")

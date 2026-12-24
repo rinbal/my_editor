@@ -228,7 +228,7 @@ class PublishPipeline(QObject):
         if too_long:
             QTimer.singleShot(0, self, lambda: self._fail(too_long, words=too_long))
             return
-        self._say(_("Connecting to your signer app…"))
+        self._say(_("Connecting to your key app…"))
         self._relay_directory.publish_plan(self._author, self._on_plan,
                                            mentioned=self._mentioned,
                                            entitled=relays_from(self._entitled))
@@ -259,7 +259,7 @@ class PublishPipeline(QObject):
     # -- what a subclass says and does ---------------------------------------
 
     def _waiting_words(self) -> str:
-        return _("Waiting for your signer app. Approve the request there…")
+        return _("Waiting for your key app. Approve the request there…")
 
     def _sending_words(self, count: int) -> str:
         """Said while it goes out; never how many relays, or which
@@ -313,8 +313,8 @@ class PublishPipeline(QObject):
             return
         if not signed_matches(event, self._unsigned, self._author):
             self._fail("signed event does not match the request",
-                       words=_("Your signer app signed something other than what was "
-                               "asked: nothing was sent, so try again."))
+                       words=_("Your key app signed something other than what was asked: "
+                               "nothing was sent, so try again."))
             return
         if self._journal is not None:
             try:
@@ -457,7 +457,7 @@ class PublishPipeline(QObject):
         if too_long:
             self._fail(too_long, words=too_long)
             return
-        self._say(_("Connecting to your signer app…"))
+        self._say(_("Connecting to your key app…"))
         self._session_pool.get(self._profile, on_ready=self._on_signer, on_error=self._fail)
 
     def _send(self) -> None:

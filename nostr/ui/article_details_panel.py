@@ -104,7 +104,7 @@ class _GrowingSummary(QPlainTextEdit):
 class ArticleDetailsPanel(QFrame):
     """The inspector. ``changed(ArticleDetails)`` as the person edits. It
     is shown and hidden by Article Details (the toolbar's toggle, the
-    View and Nostr menus, its key), so it has no close button."""
+    View menu, its key), so it has no close button."""
 
     changed = Signal(object)
     language_requested = Signal()
@@ -287,7 +287,7 @@ class ArticleDetailsPanel(QFrame):
         advanced.setContentsMargins(0, 0, 0, 0)
         advanced.setSpacing(6)
         self.identifier_edit = QLineEdit()
-        self._add_labeled(advanced, _("Link name"), self.identifier_edit)
+        self._add_labeled(advanced, _("Web address"), self.identifier_edit)
         self._add_kept_note(advanced, "slug")
         self.identifier_note = QLabel()
         self.identifier_note.setObjectName("article_details_hint")
@@ -459,8 +459,8 @@ class ArticleDetailsPanel(QFrame):
             if locked:
                 note = _(kept)
             elif fixed_identifier:
-                note = _("A saved or published article keeps its link name; saving it under "
-                         "another one makes another article.")
+                note = _("A saved or published article keeps its web address; saving it "
+                         "under another one makes another article.")
             else:
                 note = ""
             self.identifier_note.setText(note)

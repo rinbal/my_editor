@@ -443,7 +443,7 @@ def test_a_library_that_could_not_be_listed_says_why_and_offers_try_again(tmp_pa
 
     world = build(tmp_path, monkeypatch)
     world.store.fetch_error.emit("SIGNER_REJECTED")
-    assert "signer app" in world.dialog._empty_text.text()
+    assert "key app" in world.dialog._empty_text.text()
 
 
 def test_thumbnails_are_asked_for_as_tiles_come_into_view(tmp_path, monkeypatch):
@@ -758,8 +758,7 @@ def test_a_file_nobody_could_check_is_not_inserted_and_it_says_why(tmp_path, mon
     assert not world.dialog._insert_button.isEnabled()
     assert not world.dialog._pick_notice.isHidden()
     assert world.dialog._pick_notice_text.text() == (
-        "This image can’t be used until your signer app lets MyEditor check whether "
-        "it is private.")
+        "This image can’t be used until your key app lets MyEditor check whether it is private.")
     press(world.grid, Qt.Key.Key_Return)
     assert picked == []
     world.dialog._pick_notice_button.click()

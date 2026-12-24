@@ -33,7 +33,7 @@ CAPPED = SimpleNamespace(user_pubkey=PK, signer="remote", bunker_relays=[NIP46])
 MIXED = SimpleNamespace(user_pubkey=PK, signer="remote", bunker_relays=[NIP46, "wss://nos.lol"])
 OPEN = SimpleNamespace(user_pubkey=PK, signer="remote", bunker_relays=["wss://nos.lol"])
 LOCAL = SimpleNamespace(user_pubkey=PK, signer="local", bunker_relays=[NIP46])
-CONNECTION_SIGN = ("The connection to your signer app carries only short messages: shorten "
+CONNECTION_SIGN = ("The connection to your key app carries only short messages: shorten "
                    "this text or split it into parts.")
 
 
@@ -190,12 +190,12 @@ def test_an_event_the_capped_connection_cannot_carry_is_said_plainly():
     assert signer_limits.size_problem(OPEN, event=event) is None
     longer = dict(event, content="x" * 70_000)
     assert signer_limits.size_problem(CAPPED, event=longer).startswith(
-        "This is too long to be signed through your signer app:")
+        "This is too long to be signed through your key app:")
 
 
 def test_a_draft_the_connection_cannot_carry_is_said_plainly():
     words = signer_limits.size_problem(CAPPED, draft="x" * 30_000)
-    assert words == ("The connection to your signer app carries only short messages: split "
+    assert words == ("The connection to your key app carries only short messages: split "
                      "this draft into smaller ones or publish it directly.")
     assert "30" not in words                                # never the numbers
     assert signer_limits.size_problem(OPEN, draft="x" * 30_000) is None
@@ -211,8 +211,7 @@ def test_the_words_are_the_contracts_in_german():
         i18n.install("en")
     # The contract's plain consequence, in one sentence with what to do
     # (lessons 36).
-    assert words == ("Die Verbindung zu deiner Signer-App überträgt nur kurze Nachrichten: "
-                     "Kürze diesen Text oder teile ihn in Teile auf.")
+    assert words == ("Die Verbindung zu deiner Schlüssel-App überträgt nur kurze Nachrichten: Kürze diesen Text oder teile ihn in Teile auf.")
 
 
 def test_the_signer_limits_import_what_they_use_at_the_top():
@@ -694,10 +693,10 @@ def test_every_list_says_when_its_connection_cannot_carry_a_page(tmp_path):
         store._legacy_list._words.too_long_for_connection == \
         subscriptions._TOO_LONG_FOR_CONNECTION
     assert subscriptions._TOO_LONG_FOR_CONNECTION.startswith(
-        "Your list of sources is longer than the connection to your signer app carries")
+        "Your list of sources is longer than the connection to your key app carries")
     for words in (lists.SUBMISSIONS_TOO_LONG_FOR_CONNECTION,
                   lists.READ_STATE_TOO_LONG_FOR_CONNECTION, subscriptions._TOO_LONG_FOR_CONNECTION):
-        assert "connect your signer app again" in words.lower()
+        assert "connect your key app again" in words.lower()
         assert not any(term in words for term in ("relay", "NIP", "28", "byte", "page"))
 
 

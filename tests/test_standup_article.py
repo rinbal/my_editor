@@ -277,7 +277,7 @@ def test_a_submitted_text_whose_link_name_was_kept_shows_it_fixed_at_once(tmp_pa
 
 
 def test_the_submit_command_keeps_the_identifier_its_sheet_sent(tmp_path, monkeypatch):
-    # The production caller: Nostr > Submit to a Publication.
+    # The production caller: Publish > Send to an Editorial Team.
     import main_window
     from PySide6.QtCore import QObject, Signal
 
@@ -401,4 +401,4 @@ def test_submitting_with_no_text_in_front_says_what_to_do(tmp_path, monkeypatch)
     opened, said, details_open = _submit_window(tmp_path, monkeypatch, text=False)
     assert opened == [] and details_open == []
     assert [alert["title"] for alert in said] == ["Nothing to submit"]
-    assert "Open the text you want to submit" in said[0]["message"]
+    assert "Open the text you want to send" in said[0]["message"]

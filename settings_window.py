@@ -97,8 +97,10 @@ class SettingsWindow(QDialog):
     ``choose_upload(value)`` read and store when what is added to a
     document is uploaded (UPLOAD_CHOICES), and
     ``web_reader()`` and ``choose_web_reader(key)`` the reading app
-    published posts open in (web_readers), both offered while
-    ``nostr_in_use()``.
+    published posts open in (web_readers), and ``new_posts_badge()`` and
+    ``choose_new_posts_badge(on)`` whether the app icon carries the number
+    of new posts of the websites followed (imports_badge), all three
+    offered while ``nostr_in_use()``.
     """
 
     def __init__(self, *, appearance: Dict[str, QAction],
@@ -115,6 +117,8 @@ class SettingsWindow(QDialog):
                  choose_caret_style: Callable[[str], None] = lambda value: None,
                  web_reader: Callable[[], str] = lambda: web_readers.DISCOVER,
                  choose_web_reader: Callable[[str], None] = lambda key: None,
+                 new_posts_badge: Callable[[], bool] = lambda: False,
+                 choose_new_posts_badge: Callable[[bool], None] = lambda on: None,
                  dictation_ways: Tuple[str, ...] = (),
                  dictation: Callable[[], Preferences] = Preferences,
                  choose_dictation: Callable[[Preferences], None] = lambda prefs: None,
@@ -129,6 +133,7 @@ class SettingsWindow(QDialog):
         self._nostr_in_use = nostr_in_use
         self._format_bar_shown = format_bar
         self._web_reader = web_reader
+        self._new_posts_badge = new_posts_badge
         self._writing_family = writing_family
         self._choose_writing_family = choose_writing_family
 
@@ -255,10 +260,17 @@ class SettingsWindow(QDialog):
         reader_column.addWidget(self.reader, 0, Qt.AlignLeft)
         reader_column.addWidget(self._help(
             _("Where your published posts open on the web, and the app a copied link "
-              "points to. A post the app cannot show, such as a short note in Standup "
+              "points to. A post the app cannot show, such as a short post in Standup "
               "Discover, opens in njump.")))
         self._reader_label = self._label(_("Open posts on the web in:"), self.reader, nostr=True)
         form.addRow(self._reader_label, self._reader_box)
+
+        # The number of new posts on the app icon: offered once where posts
+        # are imported, and changed here.
+        self.new_posts = QCheckBox(_("Show their number on the app icon"))
+        self.new_posts.toggled.connect(choose_new_posts_badge)
+        self._new_posts_label = self._label(_("New posts:"), nostr=True)
+        form.addRow(self._new_posts_label, self.new_posts)
 
         self._dictation = dictation
         self._choose_dictation = choose_dictation
@@ -487,6 +499,12 @@ class SettingsWindow(QDialog):
         self._upload_box.setVisible(shown)
         self._reader_label.setVisible(shown)
         self._reader_box.setVisible(shown)
+        self._new_posts_label.setVisible(shown)
+        self.new_posts.setVisible(shown)
+        if self.new_posts.isChecked() != bool(self._new_posts_badge()):
+            blocked = self.new_posts.blockSignals(True)
+            self.new_posts.setChecked(bool(self._new_posts_badge()))
+            self.new_posts.blockSignals(blocked)
         chosen = self.reader.findData(self._web_reader())
         self.reader.setCurrentIndex(chosen if chosen >= 0 else 0)
         index = self.upload.findData(self._upload_choice())

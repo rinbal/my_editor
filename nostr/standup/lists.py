@@ -83,20 +83,20 @@ SUBMISSIONS_MISSING_PAGE = N_(
 # before every page fitted every connection (contract 12.5). A connection
 # made with the code goes over relays that carry it.
 SUBMISSIONS_TOO_LONG_FOR_CONNECTION = N_(
-    "Your list of submissions was saved in pieces too long for the connection to your signer "
-    "app: connect your signer app again to read it.")
+    "Your list of submissions was saved in pieces too long for the connection to your key "
+    "app: connect your key app again to read it.")
 # What was read is written again on its own (ReadState.flush), so it is
 # read again then too: nothing to do.
 READ_STATE_UNREADABLE = N_("What you have read couldn’t be loaded: MyEditor tries again on its "
                            "own.")
 READ_STATE_SIGNER_SILENT = N_(
-    "Your signer app didn’t answer, so what you have read couldn’t be loaded: MyEditor tries "
+    "Your key app didn’t answer, so what you have read couldn’t be loaded: MyEditor tries "
     "again on its own.")
 READ_STATE_OLD_ENCRYPTION = N_(
     "What you have read was saved with an older kind of encryption and is left as it is.")
 READ_STATE_TOO_LONG_FOR_CONNECTION = N_(
-    "What you have read was saved in pieces too long for the connection to your signer app: "
-    "connect your signer app again to load it.")
+    "What you have read was saved in pieces too long for the connection to your key app: "
+    "connect your key app again to load it.")
 
 # 13: written at most this often, when leaving the app, and before signing
 # out, which waits for that write at most this long.

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Nostr > Imports: the sources you follow, their posts, and the open one.
+"""Publish > Import Posts: the sources you follow, their posts, and the open one.
 
 One window in three panes, the way Mail is laid out, so the relationship
 reads by itself: **sources -> their posts -> the post you are reading**.

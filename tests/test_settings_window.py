@@ -56,7 +56,7 @@ def group_of(names, checked):
 
 
 class Fixture:
-    def __init__(self, *, nostr=False, upload="publishing", format_bar=True):
+    def __init__(self, *, nostr=False, upload="publishing", format_bar=True, **more):
         self.appearance_group, self.appearance = group_of(("system", "light", "dark"), "system")
         self.language_group, languages = group_of(("system", "en", "de"), "en")
         self.languages = list(languages.items())
@@ -75,7 +75,7 @@ class Fixture:
             upload_choice=lambda: self.upload, choose_upload=self._store_upload,
             nostr_in_use=lambda: self.nostr,
             format_bar=lambda: self.format_bar, choose_format_bar=self._store_format_bar,
-            is_dark=False)
+            is_dark=False, **more)
 
     def _store_format_bar(self, on):
         self.format_bar = on
@@ -292,6 +292,21 @@ def test_where_published_posts_open_is_offered_with_nostr_and_kept():
     assert chosen == ["primal"]
     assert window.reader.accessibleName() == "Open posts on the web in"
     assert unnamed_controls(window) == []
+
+
+def test_the_number_on_the_app_icon_is_set_here_and_follows_where_it_was_offered():
+    on, chosen = [False], []
+    f = Fixture(nostr=True, new_posts_badge=lambda: on[0], choose_new_posts_badge=chosen.append)
+    box = f.window.new_posts
+    assert box.isVisibleTo(f.window) and not box.isChecked()
+    on[0] = True                               # turned on in the Imports window
+    f.window.refresh()
+    assert box.isChecked() and chosen == []
+    box.setChecked(False)
+    assert chosen == [False]
+    f.nostr = False
+    f.window.refresh()
+    assert not box.isVisibleTo(f.window)
 
 
 # -- Dictation (dictation/) -------------------------------------------------------------

@@ -126,7 +126,7 @@ def test_oversized_plaintext_fails_before_bunker_call():
 
     fake_bunker.nip44_encrypt_self.assert_not_called()
     # Too long for NIP-44 itself: the key kept here would not help either.
-    assert failures == ["Your signer app can’t carry a draft this long: split it into smaller "
+    assert failures == ["Your key app can’t carry a draft this long: split it into smaller "
                         "drafts or publish it directly."]
 
 
@@ -155,9 +155,9 @@ def test_the_limit_is_nip44s_with_a_key_here_and_lower_through_a_signer_app():
 
 @pytest.mark.parametrize("size, remote, local", [
     (SIGNER_NIP44_MAX_PLAINTEXT, None, None),
-    (SIGNER_NIP44_MAX_PLAINTEXT + 1, "signer app", None),
-    (MAX_INNER_PAYLOAD_BYTES, "signer app", None),
-    (MAX_INNER_PAYLOAD_BYTES + 1, "signer app", "too long to be encrypted"),
+    (SIGNER_NIP44_MAX_PLAINTEXT + 1, "key app", None),
+    (MAX_INNER_PAYLOAD_BYTES, "key app", None),
+    (MAX_INNER_PAYLOAD_BYTES + 1, "key app", "too long to be encrypted"),
 ])
 def test_a_draft_is_measured_against_what_its_signer_can_encrypt(size, remote, local):
     inner = _note_of_bytes(size)
@@ -182,7 +182,7 @@ def test_a_draft_too_large_for_a_signer_app_fails_before_anything_is_sent():
     fake_bunker = MagicMock()
     job._on_bunker_ready(fake_bunker, publish_relays=["wss://r/"])
     fake_bunker.nip44_encrypt_self.assert_not_called()
-    assert failures == ["Your signer app can’t carry a draft this long: split it into smaller "
+    assert failures == ["Your key app can’t carry a draft this long: split it into smaller "
                         "drafts or publish it directly."]
 
 
@@ -196,7 +196,7 @@ def test_with_the_key_also_kept_here_the_words_offer_it():
     failures: List[str] = []
     job.failed.connect(failures.append)
     job._on_bunker_ready(MagicMock(), publish_relays=["wss://r/"])
-    assert failures == ["Your signer app can’t carry a draft this long: split it into smaller "
+    assert failures == ["Your key app can’t carry a draft this long: split it into smaller "
                         "drafts, or save it with your key kept on this computer."]
     pool.key_here.assert_called_once_with(PK)
 
@@ -217,8 +217,7 @@ def test_the_signer_apps_limit_is_said_in_german_too():
         problem = draft_size_problem(_note_of_bytes(50_000), _make_profile())
     finally:
         i18n.install("en")
-    assert problem == ("Deine Signer-App kann keinen so langen Entwurf übertragen: Teile ihn "
-                       "in kleinere Entwürfe auf oder veröffentliche ihn direkt.")
+    assert problem == ("Deine Schlüssel-App kann keinen so langen Entwurf übertragen: Teile ihn in kleinere Entwürfe auf oder veröffentliche ihn direkt.")
 
 
 def test_payload_within_cap_proceeds_to_encrypt():
@@ -389,7 +388,7 @@ def test_the_save_command_says_the_signer_apps_limit_before_starting(monkeypatch
                                        _note_of_bytes(50_000))
     assert made == []
     assert [kw["title"] for kw in shown] == ["Your draft wasn’t saved"]
-    assert shown[0]["message"] == ("Your signer app can’t carry a draft this long: split it "
+    assert shown[0]["message"] == ("Your key app can’t carry a draft this long: split it "
                                    "into smaller drafts or publish it directly.")
     # The numbers only behind Details (lessons 26, 36).
     assert "40,960" in shown[0]["details"] and "40,960" not in shown[0]["message"]
@@ -409,7 +408,7 @@ def test_a_draft_the_signer_app_could_encrypt_but_not_hand_back_is_refused():
     inner = _note_of_quotes(20_000)
     assert len(serialize_inner_event(inner).encode("utf-8")) <= SIGNER_NIP44_MAX_PLAINTEXT
     problem = draft_size_problem(inner, _make_profile())
-    assert problem == ("Your signer app can’t carry a draft this long: split it into smaller "
+    assert problem == ("Your key app can’t carry a draft this long: split it into smaller "
                        "drafts or publish it directly.")
     # With the key on this computer nothing is handed back.
     assert draft_size_problem(inner, _local_profile()) is None
@@ -427,7 +426,7 @@ def test_such_a_draft_fails_before_anything_is_sent():
     job._on_bunker_ready(fake_bunker, publish_relays=["wss://r/"])
     fake_bunker.nip44_encrypt_self.assert_not_called()
     assert len(failures) == 1 and failures[0].startswith(
-        "Your signer app can’t carry a draft this long:")
+        "Your key app can’t carry a draft this long:")
     assert job.can_retry is False and job.words == failures[0]   # trying again can't help
 
 
@@ -445,7 +444,7 @@ def test_a_job_that_was_not_signed_says_the_signers_sentence():
     on_failure("user rejected the request")
     # What the signer said stays for Details; the words are the shared one.
     assert failures == ["Could not encrypt draft: user rejected the request"]
-    assert job.words == "Your signer app declined the request: allow it there and try again."
+    assert job.words == "Your key app declined the request: allow it there and try again."
     assert job.can_retry is True
 
 
@@ -552,7 +551,7 @@ def test_a_draft_no_relay_kept_is_said_once_and_try_again_sends_the_same_wrap(mo
 def test_a_draft_not_sent_is_said_by_its_words_and_try_again_starts_again(monkeypatch):
     host = _save_host(monkeypatch, try_again=True)
     ed, job = _save(host)
-    job.words = "Your signer app didn’t answer: open it and try again."
+    job.words = "Your key app didn’t answer: open it and try again."
     job.failed.emit("timed out waiting for signer")
     asked, = host.said[:1]
     assert asked["title"] == "Your draft wasn’t saved"
@@ -564,7 +563,7 @@ def test_a_draft_not_sent_is_said_by_its_words_and_try_again_starts_again(monkey
 def test_a_draft_trying_again_cannot_help_is_said_with_ok_only(monkeypatch):
     host = _save_host(monkeypatch, try_again=True)
     _ed, job = _save(host)
-    job.words, job.can_retry = "Your signer app can’t carry a draft this long: split it.", False
+    job.words, job.can_retry = "Your key app can’t carry a draft this long: split it.", False
     job.failed.emit(job.words)
     assert host.said == [] and len(_SaveJob.made) == 1
     assert host.informed[0]["title"] == "Your draft wasn’t saved"

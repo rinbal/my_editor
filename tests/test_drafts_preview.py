@@ -153,7 +153,7 @@ def note(body: str) -> DraftRecord:
 
     return record(
         inner_kind=1,
-        title=derive_title_from_markdown(body, max_len=60, fallback="Untitled note"),
+        title=derive_title_from_markdown(body, max_len=60, fallback="Untitled"),
         snippet=derive_preview_snippet(body),
         content=body,
         inner_tags=[],

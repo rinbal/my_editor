@@ -566,7 +566,7 @@ class CoverImageField(QWidget):
         if self._read_only or self._busy:
             return
         if self._media_store is None:
-            self.problem.emit(_("A picture can be uploaded once you use a Nostr account with "
+            self.problem.emit(_("A picture can be uploaded once you use an account with "
                                 "media servers. Paste its web address instead."))
             return
         if not (media_files.type_of(path) or "").startswith("image/"):

@@ -27,7 +27,7 @@ ENCRYPTING = N_("Encrypting…")
 UPLOADING_PICTURE = N_("Uploading picture…")
 UPLOADING_PICTURES = N_("Uploading pictures…")
 UPLOADING_DETAIL = N_("Encrypted, to your media server.")
-WAITING_FOR_SIGNER = N_("Waiting for your signer app.")
+WAITING_FOR_SIGNER = N_("Waiting for your key app.")
 WAITING_DETAIL = N_("Confirm the request there.")
 SENDING = N_("Sending to {publication}…")
 UNCONFIRMED = N_("Not confirmed yet. Checking…")
@@ -51,26 +51,27 @@ SUBMITTED_DETAIL = N_("The server confirmed receipt.")
 # The delivery screen once the work is in: its headline, where the answers
 # show, and, among the receipt's facts, that the first message went with it.
 SUBMITTED_HEADLINE = N_("Submitted")
-SUBMITTED_NEXT = N_("You see the editorial team’s answers under Submissions.")
+SUBMITTED_NEXT = N_("You see the editorial team’s answers under Submitted.")
 WITH_YOUR_MESSAGE = N_("with your message")
 IN_THE_BACKGROUND = N_("Submitting…")
 # In the status bar while the sheet is closed: what a signer prompt is
 # for, and a first message that did not go (RG-M2b 11).
-MESSAGE_SIGNING_IN_THE_BACKGROUND = N_("Your submission to {publication} is in. Confirm your "
-                                       "message to the editorial team in your signer app.")
-MESSAGE_NOT_SENT_IN_THE_BACKGROUND = N_("Your message to the editorial team of {publication} "
-                                        "wasn’t sent: open Submit to a Publication for this "
-                                        "text to send it again.")
-MESSAGE_UNCONFIRMED_IN_THE_BACKGROUND = N_("Your message to the editorial team of {publication} "
-                                           "may not have arrived: open Submit to a Publication "
-                                           "for this text before you send it again.")
+MESSAGE_SIGNING_IN_THE_BACKGROUND = N_("Your submission to {publication} is in. Confirm "
+                                       "your message to the editorial team in your key app.")
+MESSAGE_NOT_SENT_IN_THE_BACKGROUND = N_("Your message to the editorial team of "
+                                        "{publication} wasn’t sent: open Send to an "
+                                        "Editorial Team for this text to send it again.")
+MESSAGE_UNCONFIRMED_IN_THE_BACKGROUND = N_("Your message to the editorial team of "
+                                           "{publication} may not have arrived: open Send "
+                                           "to an Editorial Team for this text before you "
+                                           "send it again.")
 # The account was let go (sign-out, another account, a signer paired
 # anew) while a submission was on its way (RG-M2b 9).
 STOPPED_NOTHING_SENT = N_("Your submission to {publication} stopped when the account "
                           "changed, before anything was sent.")
-STOPPED_UNCONFIRMED = N_("Your submission to {publication} stopped when the account changed, "
-                         "before the server confirmed it: open Submit to a Publication with "
-                         "that account to see whether it arrived.")
+STOPPED_UNCONFIRMED = N_("Your submission to {publication} stopped when the account "
+                         "changed, before the server confirmed it: open Send to an "
+                         "Editorial Team with that account to see whether it arrived.")
 STOPPED_OTHER_VERSION = N_("Your submission to {publication} stopped when the account changed, "
                            "and {publication} already has another version of it.")
 STOPPED_PICTURES = N_("Your submission to {publication} is in, but a picture was still being "
@@ -79,7 +80,7 @@ STOPPED_MESSAGE = N_("Your submission to {publication} is in, but your message m
                      "reached the editorial team: the account changed.")
 
 # The first message to the editorial team, after the receipt.
-MESSAGE_SIGNING = N_("Waiting for your signer app: confirm your message there.")
+MESSAGE_SIGNING = N_("Waiting for your key app: confirm your message there.")
 MESSAGE_SENDING = N_("Sending your message…")
 MESSAGE_SENT = N_("Your message to the editorial team is sent.")
 # A first message that did not go (lessons 36): its title, by what is
@@ -103,20 +104,20 @@ MESSAGE_LIMIT_OVER = N_("The wait for the server is over: you can send your mess
 
 # -- why Article Details keeps a text's link name (RG-M2r2a 1 and 2) ----------
 
-LINK_NAME_SUBMITTED = N_("A submitted article keeps its link name.")
-LINK_NAME_SUBMITTED_WHY = N_("The publication knows this article by its link name. Another "
-                             "one would be another submission, and once accepted it is "
-                             "published under this one.")
-LINK_NAME_KEPT_FOR_SENDING = N_("This article keeps its link name for sending it to the "
+LINK_NAME_SUBMITTED = N_("A submitted article keeps its web address.")
+LINK_NAME_SUBMITTED_WHY = N_("The publication knows this article by its web address. "
+                             "Another one would be another submission, and once accepted "
+                             "it is published under this one.")
+LINK_NAME_KEPT_FOR_SENDING = N_("This article keeps its web address for sending it to the "
                                 "publication.")
-LINK_NAME_KEPT_FOR_SENDING_WHY = N_("Its submission is made from its link name: another one "
-                                    "would be another submission.")
+LINK_NAME_KEPT_FOR_SENDING_WHY = N_("Its submission is made from its web address: another "
+                                    "one would be another submission.")
 LINK_NAME_CHECKING = N_("Checking whether this article was submitted…")
 LINK_NAME_NOT_CHECKED = N_("MyEditor couldn’t check whether this article was submitted, so "
-                           "it keeps its link name for now.")
+                           "it keeps its web address for now.")
 # With a signer app the list is read for the link name only on a tap.
 LINK_NAME_NOT_ASKED = N_("Not checked yet whether this article was submitted.")
-LINK_NAME_CHECKING_WHY = N_("If it was submitted, another link name would be another "
+LINK_NAME_CHECKING_WHY = N_("If it was submitted, another web address would be another "
                             "submission.")
 
 # -- what did not happen (lessons 36) -----------------------------------------

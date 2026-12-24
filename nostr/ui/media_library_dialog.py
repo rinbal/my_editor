@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Media Library: the person's images, videos, audio and PDFs.
 
-One window for both uses: browsing (non-modal, from Nostr > Media
+One window for both uses: browsing (non-modal, from Publish > Media
 Library…) and picking (modal: Insert Image, an article's cover). It is
 built the way a Finder window or Photos is:
 
@@ -852,8 +852,8 @@ class MediaLibraryDialog(QDialog):
                 _("MyEditor is still checking whether this image is private. One moment."))
         elif blocked:
             self._pick_notice_text.setText(
-                _("This image can’t be used until your signer app lets MyEditor check "
-                  "whether it is private."))
+                _("This image can’t be used until your key app lets MyEditor check whether "
+                  "it is private."))
         self._pick_notice_button.setVisible(blocked and not checking)
         self._pick_notice.setVisible(blocked)
         self._insert_button.setEnabled(self._can_insert())

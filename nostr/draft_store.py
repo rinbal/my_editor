@@ -418,4 +418,4 @@ def _note_title_from_content(content: str) -> str:
     still recognisable in the list. The row is the only place this title
     is shown, and nothing publishes it, so the fallback is translated.
     """
-    return derive_title_from_markdown(content, max_len=60, fallback=_("Untitled note"))
+    return derive_title_from_markdown(content, max_len=60, fallback=_("Untitled"))
