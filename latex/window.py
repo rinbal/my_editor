@@ -34,6 +34,8 @@ _PACKAGES_SETTING = "latex_packages"
 GO_TO, DETAILS, ADD, RETRY, RENEW = "go to", "details", "add", "retry", "renew"
 # How long the pages of a document whose tab was closed may still take.
 _ALONE_MS = 120_000
+# As many packages as are named while they are added.
+_MOST_NAMED = 3
 # As many problems as an alert says without growing taller than a screen.
 _MOST_SAID = 5
 
@@ -51,6 +53,7 @@ class LatexWindow(QObject):
         self._action = action
         self._made: Dict[str, _Made] = {}
         self._build: Optional[build.Build] = None
+        self._packages: Optional[build.Packages] = None     # that it adds now
         self._waiting: List[str] = []       # documents to make after it, itself again too
         self._saving = False                # Make PDF saves the files itself
         self._alone = QTimer(self, singleShot=True, interval=_ALONE_MS)
@@ -151,8 +154,8 @@ class LatexWindow(QObject):
             if self._build is not None:     # (a program ends a moment later)
                 self._name_button()
                 if self._build.adding_packages:
-                    self._window.status.showMessage(
-                        _("Stopping once the packages are in place…"))
+                    self._adding(self._packages)
+                    self._window.status.showMessage(self._stopping())
         else:
             self._each_tab(main, lambda _ed, pane: pane.set_making(False))
             self.update()
@@ -242,11 +245,37 @@ class LatexWindow(QObject):
         self._build = made = build.Build(main, parent=self, adds_packages=bool(
             load_settings().get(_PACKAGES_SETTING)) and tools.can_add_packages())
         made.finished.connect(self._finished)
-        made.adding.connect(lambda: self._window.status.showMessage(
-            _("Adding the LaTeX packages this document needs. This can take a few minutes…")))
+        made.adding.connect(self._adding)
         self._window.status.showMessage(_("Making the PDF…"))
         self.update()
         made.start()
+
+    @staticmethod
+    def _stopping() -> str:
+        return _("Stopping once the packages are in place…")
+
+    def _adding(self, packages: Optional[build.Packages]) -> None:
+        """Which packages the build adds and how far it is, or that it is
+        back at the PDF (None)."""
+        self._packages = packages
+        words, what, names = _("Making the PDF…"), "", ""
+        if packages is not None:
+            words = self._stopping() if self._build.stopping else \
+                _("Adding the LaTeX packages this document needs…")
+            names, more = ", ".join(packages.names[:_MOST_NAMED]), \
+                len(packages.names) - _MOST_NAMED
+            if more > 0:
+                names = ngettext("{names} and {count} more", "{names} and {count} more",
+                                 more).format(names=names, count=more)
+            what = _("{done} of {total}").format(done=packages.done, total=packages.total) \
+                + " · " + names if packages.total else names
+        if packages is None or not packages.total:      # (once, not with each)
+            self._window.status.showMessage(
+                _("Adding LaTeX packages: {names}…").format(names=names)
+                if names and not self._build.stopping else words)
+        done, total = (packages.done, packages.total) if packages is not None else (0, 0)
+        self._each_tab(self._build.main,
+                       lambda _ed, pane: pane.set_step(words, what, done, total))
 
     def _result(self, main: str) -> build.Result:
         return self._made[main].result if main in self._made else build.Result()

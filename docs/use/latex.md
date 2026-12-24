@@ -28,7 +28,9 @@ The pages show as far as LaTeX got, and the PDF beside your file stays as it was
 
 A LaTeX that is on your computer is used as it is: TeX Live, MacTeX, MiKTeX or TinyTeX.
 
-Without one, MyEditor offers to set up [TinyTeX](https://yihui.org/tinytex/), a small TeX Live by the makers of R Markdown, about 70 MB. It comes from its makers' releases on GitHub, is checked against the fingerprint published there, and goes into your own folder, without an administrator. A package a document needs and TinyTeX lacks is added when you make the PDF, by TeX Live's own package manager. Nothing is downloaded until you agree.
+Without one, MyEditor offers to set up [TinyTeX](https://yihui.org/tinytex/), a small TeX Live by the makers of R Markdown: 55 to 75 MB to download, 180 to 290 MB on the disk, by system. It comes from its makers' releases on GitHub, is checked against the fingerprint published there, and goes into your own folder, without an administrator. Nothing is downloaded until you agree, and you see how far it is. **Show Details** names the source, the folder and how to remove it again.
+
+A package a document needs and TinyTeX lacks is added when you make the PDF, by TeX Live's own package manager. Beside your text stands which ones they are, and how many are in place.
 
 With a LaTeX you installed yourself, MyEditor asks before it adds a package, and adds none where the LaTeX belongs to the system. MiKTeX adds them itself, the way you set it up.
 

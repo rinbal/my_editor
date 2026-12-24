@@ -27,6 +27,7 @@ Several rules live in exactly one module, so that two places can never disagree.
 |---|---|
 | Writing | `editor.py`, `rich_text.py`, `paste.py`, `markdown_shortcuts.py`, `slash_menu.py`, `format_toolbar.py`, `selection_bar.py`, `find_replace.py`, `highlighter.py`, `front_matter.py` |
 | Equations | `formulas/`: KaTeX in Qt's JavaScript engine, its layout drawn with QPainter |
+| Asking before a download, and its progress | `download_alert.py` |
 | LaTeX documents | `latex/`: the source, the build, what LaTeX says, finding and installing a LaTeX, the pages in the window |
 | Pictures and photo groups | `photo_group*.py`, `photo_layout.py`, `photo_page.py`, `picture_crop.py`, `web/` |
 | Preview, export and print | `preview_pane.py`, `export_html.py`, `export_pdf.py`, `printing.py`, `rmarkdown.py`, `rmd_toolchain.py` |

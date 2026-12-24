@@ -22,7 +22,7 @@ import time
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
-from PySide6.QtCore import QEventLoop, QTimer  # noqa: E402
+from PySide6.QtCore import QEventLoop, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QPainter, QPdfWriter, QTextCursor  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
@@ -387,7 +387,7 @@ def test_missing_packages_are_added_only_when_the_person_said_so(programs, paper
     asked = []
     monkeypatch.setattr(tools, "packages_with",
                         lambda names, cancel=None: asked.append(list(names)) or ["siunitx"])
-    monkeypatch.setattr(tools, "add_packages", lambda packages, leave=None: (
+    monkeypatch.setattr(tools, "add_packages", lambda packages, leave=None, progress=None: (
         programs.folder / "added").write_text("yes", encoding="utf-8"))
     result = made(paper)
     assert result.missing == ("siunitx.sty",) and not result.pages and not asked
@@ -474,7 +474,7 @@ def test_tinytex_is_found_where_it_installs_itself(tmp_path, monkeypatch):
     """An app opened from the Finder or the Start menu has not the PATH of
     a terminal."""
     home = tmp_path / "TinyTeX"
-    monkeypatch.setattr(tools, "_tinytex_folder", lambda: str(home))
+    monkeypatch.setattr(tools, "tinytex_folder", lambda: str(home))
     monkeypatch.setattr(tools, "_places", lambda: [str(home / "bin" / "system")])
     monkeypatch.setenv("PATH", str(tmp_path))
     assert tools.folder() == "" and tools.program("pdflatex") is None
@@ -498,7 +498,7 @@ def test_tinytex_is_installed_whole_or_not_at_all(tmp_path, monkeypatch):
     asset = {"name": f"{tools._bundle()}-v2026.12.tar.xz", "browser_download_url":
              "https://github.com/rstudio/tinytex-releases/TinyTeX.tar.xz",
              "digest": "sha256:" + hashlib.sha256(packed.getvalue()).hexdigest()}
-    monkeypatch.setattr(tools, "_tinytex_folder", lambda: str(target))
+    monkeypatch.setattr(tools, "tinytex_folder", lambda: str(target))
     monkeypatch.setattr(tools, "_places", lambda: [str(target / "bin" / "system")])
     monkeypatch.setenv("PATH", "/usr/bin:/bin" if tools.shutil.which(
         "pdflatex", path="/usr/bin:/bin") is None else str(tmp_path))
@@ -562,7 +562,7 @@ def test_the_packages_that_hold_a_file_come_from_tlmgrs_list(monkeypatch):
         \ttexmf-dist/tex/latex/other/xbiber
         """)
     asked, answers = [], [said, said]
-    monkeypatch.setattr(tools, "_manage", lambda *arguments, cancel=None, leave=None: (
+    monkeypatch.setattr(tools, "_manage", lambda *arguments, **how: (
         asked.append(arguments[-1]) or answers.pop(0)))
     assert tools.packages_with(["biber", "siunitx.sty", "hyphen-german"]) == [
         "biber", "siunitx", "hyphen-german"]
@@ -588,16 +588,21 @@ def test_packages_once_begun_are_all_put_in_place(tmp_path, monkeypatch):
     """Stopped among them, LaTeX would lack its fonts for good."""
     leave, mark = threading.Event(), tmp_path / "done"
     program = tmp_path / "tlmgr.py"
-    program.write_text("import pathlib, sys, time\nfor n in range(20):\n"
-                       "    print('package repository', n, flush=True); time.sleep(0.05)\n"
+    program.write_text("import pathlib, sys, time\nprint('package repository')\n"
+                       "for n in range(1, 21):\n    time.sleep(0.05)\n"
+                       "    print(f'[{n:2}/20, 00:01/00:09] install: p{n} [3k]', flush=True)\n"
                        f"pathlib.Path({str(mark)!r}).write_text('yes')\n", encoding="utf-8")
-    monkeypatch.setattr(tools, "_manage", lambda *arguments, cancel=None, leave=None:
-                        tools._run([sys.executable, str(program)], cancel, leave)[1])
-    adding = build._Adding(["hyphen-german"], None)
+    monkeypatch.setattr(tools, "_manage", lambda *arguments, **how:
+                        tools._run([sys.executable, str(program)], **how)[1])
+    adding, told = build._Adding(["hyphen-german"], None), []
+    adding.came_to.connect(told.append, Qt.ConnectionType.DirectConnection)
     adding.start()
     QTest.qWait(200)
     adding.cancel.set()
     assert adding.wait(20_000) and mark.is_file() and adding.tried
+    # Which they are is told at once, and how many are in place as they go.
+    assert told[0] == build.Packages(("hyphen-german",))
+    assert len(told) > 2 and told[1].total == 20 and told[1].done < told[-1].done
     # The app quits: they go on without it.
     mark.unlink()
     threading.Timer(0.2, leave.set).start()
@@ -901,8 +906,27 @@ def test_save_as_latex_gives_a_document_its_pages(window, tmp_path, monkeypatch)
     assert ed._preview_pane.viewer is not None and (tmp_path / "new.pdf").is_file()
 
 
+def test_which_packages_are_added_and_how_far_it_is_shows_beside_the_text(
+        window, paper, programs):
+    (programs.folder / "slow").write_text("", encoding="utf-8")
+    ed = opened(window, paper)
+    window._latex.make()
+    pane, made = ed._preview_pane, window._latex._build
+    assert pane.progress.isVisible() and not pane.button.isVisible()
+    made.adding.emit(build.Packages(("siunitx", "biblatex", "cleveref", "logreq"), 2, 6))
+    assert pane._what.text() == "2 of 6 · siunitx, biblatex, cleveref and 1 more"
+    assert (pane.progress.value(), pane.progress.maximum()) == (2, 6)
+    made.adding.emit(None)
+    assert pane._words.text() == "Making the PDF…" and not pane._what.isVisible()
+    window._latex.make_or_stop()
+    wait(window)
+    assert pane.button.isVisible() and not pane.progress.isVisible()
+
+
 def test_the_alert_says_what_is_downloaded_and_from_where(app):
     alert = setup.SetupAlert(None, install=lambda **kwargs: None)
     said = " ".join(label.text() for label in alert.findChildren(alerts.QLabel))
     assert "TinyTeX" in said and "CTAN" in said and str(tools.DOWNLOAD_MB) in said
+    details = alert.details_view.toPlainText()
+    assert tools.HOME_PAGE in details and tools.tinytex_folder() in details
     alert.deleteLater()

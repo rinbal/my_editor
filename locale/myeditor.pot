@@ -14,7 +14,7 @@ msgid "OK"
 msgstr ""
 
 #: alerts.py:208
-#: latex/window.py:321
+#: latex/window.py:350
 #: nostr/ui/connect_dialog.py:388
 #: nostr/ui/connect_dialog.py:391
 #: nostr/ui/standup_handoff.py:795
@@ -35,7 +35,7 @@ msgstr ""
 
 #: alerts.py:374
 #: alerts.py:387
-#: download_alert.py:100
+#: download_alert.py:107
 #: link_popover.py:100
 #: main_window.py:5920
 #: main_window.py:5597
@@ -45,11 +45,11 @@ msgid "Cancel"
 msgstr ""
 
 #: alerts.py:375
-#: download_alert.py:122
+#: download_alert.py:137
 #: main_window.py:606
 #: main_window.py:5338
-#: update_dialog.py:287
-#: latex/window.py:346
+#: update_dialog.py:283
+#: latex/window.py:375
 #: nostr/ui/account_windows.py:774
 #: nostr/ui/connect_dialog.py:524
 msgid "Try Again"
@@ -151,7 +151,7 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: download_alert.py:65
+#: download_alert.py:67
 #: main_window.py:7501
 #: main_window.py:7486
 #: nostr/account_controller.py:382
@@ -162,26 +162,39 @@ msgstr ""
 msgid "Not Now"
 msgstr ""
 
-#: download_alert.py:65
+#: download_alert.py:67
 #: update_flow.py:107
 #: update_flow.py:140
 #: update_flow.py:151
 #: update_flow.py:161
 #: update_flow.py:171
 #: update_flow.py:179
-#: latex/window.py:329
+#: latex/window.py:358
 msgid "Download"
 msgstr ""
 
-#: download_alert.py:74
+#: download_alert.py:77
 msgid "Download progress"
 msgstr ""
 
-#: download_alert.py:54
+#: download_alert.py:113
+msgid "Connecting…"
+msgstr ""
+
+#: download_alert.py:127
+msgid "Installing…"
+msgstr ""
+
+#: download_alert.py:56
 msgid "The download didn’t finish. Check the internet connection and try again."
 msgstr ""
 
-#: download_alert.py:51
+#: download_alert.py:125
+#, python-brace-format
+msgid "{done} of {total} MB"
+msgstr ""
+
+#: download_alert.py:53
 #, python-brace-format
 msgid "The download couldn’t be put in its place: {reason}"
 msgstr ""
@@ -419,8 +432,8 @@ msgstr ""
 #: editor.py:2496
 #: main_window.py:2298
 #: sheet_tab.py:2745
-#: update_dialog.py:194
-#: update_dialog.py:202
+#: update_dialog.py:190
+#: update_dialog.py:198
 #: nostr/ui/account_windows.py:216
 #: nostr/ui/submission_thread.py:359
 #: nostr/ui/tag_field.py:101
@@ -2088,8 +2101,8 @@ msgid "Print Preview…"
 msgstr ""
 
 #: main_window.py:2264
-#: latex/pages.py:53
-#: latex/window.py:129
+#: latex/pages.py:61
+#: latex/window.py:132
 msgid "Make PDF"
 msgstr ""
 
@@ -2927,7 +2940,7 @@ msgid "Deleting drafts…"
 msgstr ""
 
 #: main_window.py:12675
-#: latex/window.py:129
+#: latex/window.py:132
 #: nostr/ui/media_library_dialog.py:316
 #: nostr/ui/media_preview.py:165
 msgid "Stop"
@@ -6914,26 +6927,26 @@ msgstr ""
 msgid "Use the update guide to install this update."
 msgstr ""
 
-#: update_dialog.py:261
+#: update_dialog.py:257
 msgid "Software Update"
 msgstr ""
 
-#: update_dialog.py:316
+#: update_dialog.py:312
 #: update_flow.py:197
 msgid "Release Notes"
 msgstr ""
 
-#: update_dialog.py:356
+#: update_dialog.py:352
 #: widgets.py:417
 msgid "What’s New"
 msgstr ""
 
-#: update_dialog.py:364
-#: update_dialog.py:603
+#: update_dialog.py:360
+#: update_dialog.py:599
 msgid "Release notes"
 msgstr ""
 
-#: update_dialog.py:624
+#: update_dialog.py:620
 #: widgets.py:194
 #: dictation/indicator.py:82
 #: nostr/ui/account_windows.py:383
@@ -6944,49 +6957,49 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: update_dialog.py:199
+#: update_dialog.py:195
 #: nostr/ui/membership_window.py:851
 msgid "Copied"
 msgstr ""
 
-#: update_dialog.py:282
+#: update_dialog.py:278
 msgid "Skip This Version"
 msgstr ""
 
-#: update_dialog.py:283
+#: update_dialog.py:279
 #: nostr/ui/standup_correction_sheet.py:135
 #: nostr/ui/standup_correction_sheet.py:185
 msgid "Later"
 msgstr ""
 
-#: update_dialog.py:286
+#: update_dialog.py:282
 #: update_flow.py:183
 msgid "Open Update Guide"
 msgstr ""
 
-#: update_dialog.py:472
+#: update_dialog.py:468
 msgid "Update canceled. Nothing was changed."
 msgstr ""
 
-#: update_dialog.py:615
+#: update_dialog.py:611
 msgid "Full Release Notes"
 msgstr ""
 
-#: update_dialog.py:304
+#: update_dialog.py:300
 #, python-brace-format
 msgid "MyEditor {version} is available"
 msgstr ""
 
-#: update_dialog.py:306
+#: update_dialog.py:302
 #, python-brace-format
 msgid "You have version {version}."
 msgstr ""
 
-#: update_dialog.py:511
+#: update_dialog.py:507
 msgid "MyEditor couldn't start the update."
 msgstr ""
 
-#: update_dialog.py:595
+#: update_dialog.py:591
 #, python-brace-format
 msgid "What’s New in MyEditor {version}"
 msgstr ""
@@ -7447,24 +7460,24 @@ msgstr ""
 msgid "This equation cannot be read: {reason}"
 msgstr ""
 
-#: latex/build.py:334
+#: latex/build.py:351
 msgid "LaTeX made no pages."
 msgstr ""
 
-#: latex/build.py:330
+#: latex/build.py:347
 msgid "LaTeX can’t read a file with this name. Rename it without signs such as ~, % or \", and without two spaces in a row."
 msgstr ""
 
-#: latex/build.py:333
+#: latex/build.py:350
 msgid "LaTeX couldn’t write the PDF. A picture or a font in it may be damaged."
 msgstr ""
 
-#: latex/build.py:327
+#: latex/build.py:344
 #, python-brace-format
 msgid "This document is made with {program}, which this computer’s LaTeX does not have."
 msgstr ""
 
-#: latex/build.py:187
+#: latex/build.py:202
 #, python-brace-format
 msgid "The PDF couldn’t be made: {reason}"
 msgstr ""
@@ -7579,33 +7592,64 @@ msgstr ""
 msgid "LaTeX’s rules for dividing words in “{language}” are not installed, so lines may break in the wrong places."
 msgstr ""
 
-#: latex/pages.py:49
-#: latex/pages.py:79
-msgid "The pages of your PDF show here."
-msgstr ""
-
-#: latex/pages.py:69
-msgid "Pages"
+#: latex/pages.py:54
+msgid "Progress"
 msgstr ""
 
 #: latex/pages.py:78
-#: latex/window.py:247
+msgid "Pages"
+msgstr ""
+
+#: latex/pages.py:88
+#: latex/window.py:249
+#: latex/window.py:261
 msgid "Making the PDF…"
 msgstr ""
 
+#: latex/pages.py:89
+msgid "The pages of your PDF show here."
+msgstr ""
+
 #: latex/setup.py:22
-msgid "Set up LaTeX on this computer?"
+msgid "Checked against the fingerprint (SHA-256) published there"
+msgstr ""
+
+#: latex/setup.py:26
+msgid "The LaTeX in this folder now stays beside it, as TinyTeX-old."
 msgstr ""
 
 #: latex/setup.py:27
-msgid "Setting up LaTeX…"
+msgid "To remove it, delete that folder."
 msgstr ""
 
-#: latex/setup.py:28
-msgid "LaTeX couldn’t be set up. Try again later, or install TeX Live from tug.org/texlive: MyEditor finds it by itself."
+#: latex/setup.py:21
+#, python-brace-format
+msgid "From: {address}"
 msgstr ""
 
 #: latex/setup.py:23
+#, python-brace-format
+msgid "Into: {folder}"
+msgstr ""
+
+#: latex/setup.py:24
+#, python-brace-format
+msgid "On the disk: about {size} MB"
+msgstr ""
+
+#: latex/setup.py:35
+msgid "Set up LaTeX on this computer?"
+msgstr ""
+
+#: latex/setup.py:40
+msgid "Setting up LaTeX…"
+msgstr ""
+
+#: latex/setup.py:41
+msgid "LaTeX couldn’t be set up. Try again later, or install TeX Live from tug.org/texlive: MyEditor finds it by itself."
+msgstr ""
+
+#: latex/setup.py:36
 #, python-brace-format
 msgid "To make a PDF, MyEditor needs LaTeX. It can download TinyTeX, a small LaTeX (about {size} MB), from its makers. Packages your documents need are added from CTAN, LaTeX’s public archive. Your documents never leave this computer."
 msgstr ""
@@ -7615,109 +7659,127 @@ msgstr ""
 msgid "This LaTeX file is in an older encoding, which has no “{character}”. Write LaTeX’s own command for it, or \\usepackage[utf8]{{inputenc}} at the top of the file."
 msgstr ""
 
-#: latex/window.py:130
+#: latex/window.py:255
+msgid "Stopping once the packages are in place…"
+msgstr ""
+
+#: latex/window.py:133
 msgid "Stop making the PDF"
 msgstr ""
 
-#: latex/window.py:280
+#: latex/window.py:264
+msgid "Adding the LaTeX packages this document needs…"
+msgstr ""
+
+#: latex/window.py:309
 msgid "The PDF beside your file stays as it was until this is mended."
 msgstr ""
 
-#: latex/window.py:282
+#: latex/window.py:311
 msgid "The PDF is put beside your file once this is mended."
 msgstr ""
 
-#: latex/window.py:327
+#: latex/window.py:356
 msgid "This document needs LaTeX packages that are not on this computer. They come from CTAN, LaTeX’s public archive."
 msgstr ""
 
-#: latex/window.py:337
+#: latex/window.py:366
 msgid "This document needs LaTeX packages, and there are none any more for a LaTeX as old as this computer’s. A new one comes out each year."
 msgstr ""
 
-#: latex/window.py:344
+#: latex/window.py:373
 msgid "The LaTeX packages this document needs couldn’t be downloaded. Check the internet connection."
 msgstr ""
 
-#: latex/window.py:391
+#: latex/window.py:420
 msgid "What LaTeX says"
 msgstr ""
 
-#: latex/window.py:396
+#: latex/window.py:425
 #, python-brace-format
 msgid "There is {count} more."
 msgid_plural "There are {count} more."
 msgstr[0] ""
 msgstr[1] ""
 
-#: latex/window.py:406
+#: latex/window.py:435
 #, python-brace-format
 msgid "{name}, line {line}: {problem}"
 msgstr ""
 
-#: latex/window.py:167
+#: latex/window.py:170
 msgid "A locked document can’t be made into a PDF"
 msgstr ""
 
-#: latex/window.py:168
+#: latex/window.py:171
 msgid "LaTeX reads the file itself and can’t open it while it is locked. Remove its password first (File > Change Password…)."
 msgstr ""
 
-#: latex/window.py:177
+#: latex/window.py:180
 #, python-brace-format
 msgid "A document begins with \\documentclass{article}. If this is a part of a larger one, open its main file and make the PDF there, or name that file in the first line here: % !TeX root = main.tex"
 msgstr ""
 
-#: latex/window.py:197
+#: latex/window.py:200
 msgid "LaTeX isn’t installed"
 msgstr ""
 
-#: latex/window.py:198
+#: latex/window.py:201
 msgid "To make a PDF, install TeX Live from tug.org/texlive. MyEditor finds it by itself."
 msgstr ""
 
-#: latex/window.py:246
-msgid "Adding the LaTeX packages this document needs. This can take a few minutes…"
-msgstr ""
-
-#: latex/window.py:263
+#: latex/window.py:292
 msgid "Stopped."
 msgstr ""
 
-#: latex/window.py:284
+#: latex/window.py:313
 #, python-brace-format
 msgid "PDF saved: {path}"
 msgstr ""
 
-#: latex/window.py:355
+#: latex/window.py:384
 msgid "Go to Line"
 msgstr ""
 
-#: latex/window.py:405
+#: latex/window.py:434
 #, python-brace-format
 msgid "Line {line}: {problem}"
 msgstr ""
 
-#: latex/window.py:155
-msgid "Stopping once the packages are in place…"
-msgstr ""
+#: latex/window.py:268
+#, python-brace-format
+msgid "{names} and {count} more"
+msgid_plural "{names} and {count} more"
+msgstr[0] ""
+msgstr[1] ""
 
-#: latex/window.py:286
+#: latex/window.py:315
 #, python-brace-format
 msgid "The PDF couldn’t be put beside the document: {reason}"
 msgstr ""
 
-#: latex/window.py:385
+#: latex/window.py:414
 #, python-brace-format
 msgid "Missing on this computer: {names}"
 msgstr ""
 
-#: latex/window.py:175
+#: latex/window.py:178
 #, python-brace-format
 msgid "“{name}” has no \\documentclass"
 msgstr ""
 
-#: latex/window.py:339
+#: latex/window.py:274
+#, python-brace-format
+msgid "Adding LaTeX packages: {names}…"
+msgstr ""
+
+#: latex/window.py:270
+#: nostr/ui/imports_activity.py:75
+#, python-brace-format
+msgid "{done} of {total}"
+msgstr ""
+
+#: latex/window.py:368
 msgid "Update LaTeX…"
 msgstr ""
 
@@ -11957,11 +12019,6 @@ msgstr ""
 
 #: nostr/ui/imports_activity.py:139
 msgid "Import finished."
-msgstr ""
-
-#: nostr/ui/imports_activity.py:75
-#, python-brace-format
-msgid "{done} of {total}"
 msgstr ""
 
 #: nostr/ui/imports_activity.py:197

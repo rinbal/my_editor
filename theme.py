@@ -127,6 +127,15 @@ def dialog_stylesheet(is_dark: bool) -> str:
     """
 
 
+def progress_css(is_dark: bool) -> str:
+    """The thin line a wait shows its progress with."""
+    field, border = (DARK_MENU_BG, DARK_BORDER) if is_dark else (LIGHT_MENU_BG, LIGHT_BORDER)
+    return (f"QProgressBar {{ background: {field}; border: 1px solid {border}; "
+            "border-radius: 3px; max-height: 6px; text-align: center; }\n"
+            f"QProgressBar::chunk {{ background: {_DIALOG_ACCENT[is_dark][0]}; "
+            "border-radius: 2px; }\n")
+
+
 def default_and_focus_css(is_dark: bool) -> str:
     """Style rules for a dialog's push buttons that show what the keyboard
     will do: the ring around the button with the focus (2 px, the padding

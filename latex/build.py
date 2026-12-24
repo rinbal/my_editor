@@ -75,6 +75,16 @@ class Result(NamedTuple):
         return bool(self.pages) and not any(problem.error for problem in self.problems)
 
 
+class Packages(NamedTuple):
+    """The packages being added to LaTeX for a document."""
+
+    names: tuple = ()
+    """() until it is known which hold what the document lacks."""
+    done: int = 0
+    total: int = 0
+    """0 until the first is in place."""
+
+
 def _folder_for(main: str) -> str:
     """The build's folder for the document ``main``."""
     name = hashlib.sha256(os.path.realpath(main).encode("utf-8", "surrogateescape")).hexdigest()
@@ -94,6 +104,8 @@ def _tidy(kept: str) -> None:
 class _Adding(QThread):
     """Adds the packages that hold some files, off the window's thread."""
 
+    came_to = Signal(object)                # Packages
+
     def __init__(self, names: List[str], parent: QObject) -> None:
         super().__init__(parent)
         self._names = names
@@ -107,7 +119,9 @@ class _Adding(QThread):
             packages = tools.packages_with(self._names, self.cancel)
             self.tried = bool(packages)
             if packages and not self.cancel.is_set():
-                tools.add_packages(packages, self.leave)
+                self.came_to.emit(Packages(tuple(packages)))
+                tools.add_packages(packages, self.leave, lambda done, total: self.came_to.emit(
+                    Packages(tuple(packages), done, total)))
         except tools.NotReached:
             self.not_reached = True
         except tools.OutOfDate:
@@ -118,10 +132,11 @@ class _Adding(QThread):
 
 class Build(QObject):
     """One document made once: :meth:`start`, then ``finished(Result)``.
+    ``adding``: the Packages being added on the way, None when they are.
     ``adds_packages``: whether the person lets packages be downloaded."""
 
     finished = Signal(object)
-    adding = Signal()
+    adding = Signal(object)
 
     def __init__(self, main: str, *, adds_packages: bool, parent: Optional[QObject] = None):
         super().__init__(parent)
@@ -225,8 +240,9 @@ class Build(QObject):
 
     def _add(self, names: List[str]) -> Callable:
         def step() -> None:
-            self.adding.emit()
+            self.adding.emit(Packages())
             thread = self._thread = _Adding(names, self)
+            thread.came_to.connect(self.adding)
             thread.finished.connect(lambda: self._added(thread))
             thread.start()
         return step
@@ -235,6 +251,7 @@ class Build(QObject):
         self._thread = None
         self._not_reached, self._out_of_date = thread.not_reached, thread.out_of_date
         thread.deleteLater()
+        self.adding.emit(None)
         self._next(thread.tried)
 
     # -- the document ------------------------------------------------------------

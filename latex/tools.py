@@ -40,9 +40,11 @@ from latex import log as latex_log
 RELEASES = "https://api.github.com/repos/rstudio/tinytex-releases/releases/latest"
 HOSTS = ("api.github.com", "github.com", "objects.githubusercontent.com",
          "release-assets.githubusercontent.com")
-# What TinyTeX-1 takes to download (its release of December 2026: 54 MB on
-# Linux, 67 on a Mac, 74 on Windows).
-DOWNLOAD_MB = 70
+# What TinyTeX-1 takes to download and on the disk, on this system (its
+# release of December 2026).
+DOWNLOAD_MB, INSTALLED_MB = {"win32": (75, 290), "darwin": (67, 230)}.get(sys.platform, (55, 180))
+# Where a person can read what it is, and find that file.
+HOME_PAGE = "github.com/rstudio/tinytex-releases"
 
 
 class NoLatex(verified_download.DownloadError):
@@ -60,7 +62,7 @@ class OutOfDate(verified_download.DownloadError):
 
 # -- finding it ----------------------------------------------------------------------
 
-def _tinytex_folder() -> str:
+def tinytex_folder() -> str:
     """Where TinyTeX's own installer puts it (install-bin-unix.sh,
     install-bin-windows.ps1)."""
     home = os.path.expanduser("~")
@@ -88,7 +90,7 @@ def _places() -> List[str]:
     else:
         places = sorted(glob.glob("/usr/local/texlive/*/bin/*"), reverse=True) \
             + ["/usr/bin", "/usr/local/bin"]
-    return places + sorted(glob.glob(os.path.join(_tinytex_folder(), "bin", "*")))
+    return places + sorted(glob.glob(os.path.join(tinytex_folder(), "bin", "*")))
 
 
 def folder() -> str:
@@ -123,14 +125,16 @@ def long_lines(engine: str) -> List[str]:
     return ["-max-print-line=10000"] if miktex and engine != "lualatex" else []
 
 
-def _run(command: List[str], cancel=None, leave=None) -> Tuple[int, str]:
-    """Run ``command``: its exit code, and what it said. ``cancel.is_set()``
-    stops it, ``leave.is_set()`` lets it go on by itself (both raise
-    verified_download.Cancelled)."""
+def _run(command: List[str], cancel=None, leave=None, heard=None) -> Tuple[int, str]:
+    """Run ``command``: its exit code, and what it said, which ``heard`` is
+    told as it goes. ``cancel.is_set()`` stops it, ``leave.is_set()`` lets it
+    go on by itself (both raise verified_download.Cancelled)."""
     alone = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" \
         else {"start_new_session": True}
-    # Into a file: a pipe would break under a program the app has left.
-    with tempfile.TemporaryFile() as said:
+    # Into a file: a pipe would break under a program the app has left. Read
+    # through a second opening, for the program writes where this one stands.
+    with tempfile.NamedTemporaryFile() as said, \
+            open(said.name, "rb", opener=_open_again) as written:
         process = subprocess.Popen(
             command, stdout=said, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
             env=environment(), **alone)
@@ -145,8 +149,20 @@ def _run(command: List[str], cancel=None, leave=None) -> Tuple[int, str]:
                     raise verified_download.Cancelled() from None
                 if leave is not None and leave.is_set():
                     raise verified_download.Cancelled() from None
-        said.seek(0)
-        return process.returncode, said.read().decode("utf-8", "replace").replace("\r\n", "\n")
+                if heard is not None:
+                    heard(_words(written))
+        return process.returncode, _words(written)
+
+
+def _open_again(path: str, flags: int) -> int:
+    """Open a temporary file that is open already (Windows lets only one that
+    may delete it, as the first may)."""
+    return os.open(path, flags | getattr(os, "O_TEMPORARY", 0))
+
+
+def _words(written) -> str:
+    written.seek(0)
+    return written.read().decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def _stop(process: subprocess.Popen) -> None:
@@ -209,7 +225,7 @@ def install(progress=None, cancel=None) -> None:
 
 
 def _install(progress, cancel) -> None:
-    target = _tinytex_folder()
+    target = tinytex_folder()
     os.makedirs(os.path.dirname(target), exist_ok=True)
     address, sha256 = _latest()
     # Beside its place, so that it is there whole or not at all.
@@ -281,17 +297,17 @@ def _free_name(path: str) -> str:
 
 # -- its packages --------------------------------------------------------------------
 
-def _manage(*arguments: str, cancel=None, leave=None) -> str:
+def _manage(*arguments: str, cancel=None, leave=None, heard=None) -> str:
     """What TeX Live's manager says to ``arguments``."""
     manager = program("tlmgr")
-    return "" if manager is None else _run([manager, *arguments], cancel, leave)[1]
+    return "" if manager is None else _run([manager, *arguments], cancel, leave, heard)[1]
 
 
-def _ask_ctan(*arguments: str, cancel=None, leave=None) -> str:
+def _ask_ctan(*arguments: str, cancel=None, leave=None, heard=None) -> str:
     """The same for what needs CTAN. Raises NotReached and OutOfDate, which
     it is known by its words: on Windows tlmgr is a .bat, and ends well
     whatever happened."""
-    said = _manage(*arguments, cancel=cancel, leave=leave)
+    said = _manage(*arguments, cancel=cancel, leave=leave, heard=heard)
     if "is older than remote repository" in said:
         raise OutOfDate(said)
     # (It names the archive once it has reached it.)
@@ -312,7 +328,7 @@ def is_tinytex() -> bool:
     :func:`install` can put a new one in."""
     latex = program("pdflatex")
     return latex is not None and os.path.realpath(latex).startswith(
-        os.path.realpath(_tinytex_folder()) + os.sep)
+        os.path.realpath(tinytex_folder()) + os.sep)
 
 
 def can_add_packages() -> bool:
@@ -359,14 +375,29 @@ def packages_with(names: Iterable[str], cancel=None) -> List[str]:
     return list(dict.fromkeys(packages))
 
 
-def add_packages(packages: List[str], leave=None) -> None:
-    """Install ``packages`` from CTAN, those of them it has. Raises
-    NotReached when one could not be downloaded, and OutOfDate.
+# "[2/6, 00:01/04:09] install: cleveref [28k]": that many are in place, with
+# those they need. (Said once a package is downloaded, not as it begins.)
+_IN_PLACE = re.compile(r"^\[ *(\d+)/(\d+),[^\]\n]*\] (?:re)?install: ", re.M)
+
+
+def add_packages(packages: List[str], leave=None, progress=None) -> None:
+    """Install ``packages`` from CTAN, those of them it has, telling
+    ``progress(done, total)`` how many are in place. Raises NotReached when
+    one could not be downloaded, and OutOfDate.
 
     Nothing stops it: between a package's files and the lists and formats
     made of them, LaTeX would lack its fonts for good. Quitting the app
     (``leave.is_set()``) leaves it to end by itself."""
-    if "update --self" in _ask_ctan("install", *packages, leave=leave):
+    told = None
+
+    def heard(said: str) -> None:
+        nonlocal told
+        lines = _IN_PLACE.findall(said)
+        if lines and lines[-1] != told and progress is not None:
+            told = lines[-1]
+            progress(*map(int, told))
+
+    if "update --self" in _ask_ctan("install", *packages, leave=leave, heard=heard):
         # The manager asks to be updated itself first.
         _ask_ctan("update", "--self", leave=leave)
-        _ask_ctan("install", *packages, leave=leave)
+        _ask_ctan("install", *packages, leave=leave, heard=heard)
