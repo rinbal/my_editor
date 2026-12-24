@@ -138,6 +138,8 @@ What happens across servers stays in the background: an upload goes to the first
 
 ## Imports
 
+`Publish > Import Posts…` asks one question (`nostr/ui/imports_sheets.py`), shows the posts in a tab of the main window (`imports_tab.py`) and lists the followed websites in its sidebar (`imports_websites.py`, drawn by `library_sidebar.py`); `imports_host.py` puts them together with the window. The state is the controller's (`nostr/imports_controller.py`). Without an account it holds what is looked at in memory (`begin_guest`), stores nothing, and signs nothing; making drafts asks for the account.
+
 Auto-discovery reads `<link rel="alternate" type="application/rss+xml">` from the page head, falls back to the well-known `/feed/` path for WordPress / Ghost / Substack, and explains itself in plain language when no feed is found.
 
 Supports RSS 2.0, Atom, and JSON Feed (WordPress, Ghost, Hugo, Jekyll, Substack, Bear, Mataroa, and friends).
@@ -155,7 +157,7 @@ The sources you subscribe to are one private list on your relays, the same list 
 - Both apps' edits are kept: before saving, MyEditor reads the list again and merges (sources added in either app stay, sources removed in either app go, a title or a default changed here wins over the other app's unchanged one).
 - Whatever MyEditor does not understand (sources only STANDUP reads, keys it does not know) is written back unchanged.
 - A list saved with the older encryption, NIP-04, is read too: with a key kept on this computer, or through your signer app when it offers that (MyEditor asks for it when it pairs). MyEditor writes the list back with NIP-44 only.
-- A list MyEditor cannot read (while your signer app does not answer, or one it cannot decrypt) is never written over; your changes stay on this computer until it can be read, and the Imports window says so above the list.
+- A list MyEditor cannot read (while your signer app does not answer, or one it cannot decrypt) is never written over; your changes stay on this computer until it can be read, and the Import tab says so above the list.
 - The list MyEditor kept before (`d` = `myeditor:feed-sources`) is merged in once and not written again.
 - Quitting waits a few seconds for changes that are still on their way. Changes that could not be sent yet are kept with the list on this computer and sent at the next start.
 

@@ -18,6 +18,9 @@ Several rules live in exactly one module, so that two places can never disagree.
 | Whether Nostr is in use | `nostr/state.py` ([decision 2](../decisions/0002-nostr-is-opt-in.md)) |
 | The sections of the Drafts and Published lists, and which of them are open | `nostr/ui/panel_sections.py` |
 | How an empty Nostr view looks: a drawing, a few words, one button | `nostr/ui/empty_view.py` |
+| Who can read a text (private, public, public with changes) | `nostr/reach.py` |
+| Which list an article stands in, Drafts or Published | `nostr/listed_once.py` |
+| How a private file is named inside an encrypted draft | `nostr/draft_files.py` |
 | How a photo group is laid out | `photo_layout.py`, shared with STANDUP ([decision 3](../decisions/0003-photo-groups-follow-standup.md)) |
 | Where the app keeps its own files: `~/.config/my_editor` and `~/.cache/my_editor` | `user_dirs.py` |
 | Which addresses the app may fetch or open | `url_safety.py` |
