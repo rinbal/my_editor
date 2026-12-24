@@ -126,6 +126,7 @@ def test_progress_reads_no_stored_posts(tmp_path):
         for n in range(2000)])
     (light,) = controller.inbox.jobs(payloads=False)
     assert all(row.snapshot is None and row.signed_event is None for row in light.rows)
+    light.status, controller.runner._job = "running", light
     started = time.perf_counter()
     busy, failed = controller.posts_in_progress()
     controller.activity()

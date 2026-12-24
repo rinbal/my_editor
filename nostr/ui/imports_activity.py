@@ -75,6 +75,15 @@ def progress_text(job: Job) -> str:
     return _("{done} of {total}").format(done=done_count(job), total=job.total)
 
 
+def left_text(job: Job) -> str:
+    """"22 of 30 posts are still to come.": what an import that waits still
+    has to do."""
+    left = job.total - done_count(job)
+    return ngettext("{left} of {total} posts is still to come.",
+                    "{left} of {total} posts are still to come.", left).format(
+                        left=left, total=job.total)
+
+
 def not_imported_text(job: Job) -> str:
     """What did not happen when posts failed, never how many (lessons 36):
     the post, all of them, or some."""

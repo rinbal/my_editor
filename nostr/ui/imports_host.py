@@ -75,16 +75,19 @@ class ImportsHost(QObject):
     # -- the way in ------------------------------------------------------------------
 
     def open(self) -> None:
-        """Publish > Import Posts: the tab, or, while there is nothing to
-        show in it, the question. When imports cannot be kept here, it says
+        """Publish > Import Posts: the import that was not finished, else the
+        tab, or, while there is nothing to show in it, the question. When imports cannot be kept here, it says
         so; after such a problem it tries once more first, so whatever the
         message asked to fix (a folder, a full disk, another program)
         counts."""
         if not self._ready():
             return
-        if self.tab is not None or self._controller.sources() \
+        unfinished = self._controller.import_to_finish() is not None
+        if self.tab is not None or unfinished or self._controller.sources() \
                 or self._controller.collections("file", "link"):
             self._show_tab()
+        if unfinished:
+            self.tab.show_unfinished()
         if self.tab is None or self.tab.is_empty():
             self.ask()
 
@@ -164,6 +167,7 @@ class ImportsHost(QObject):
             index = tabs.addTab(tab, _("Import"))
             self.apply_theme(self._window.is_dark_theme)
             self._window._attach_close_button(index, tab)
+            tab.say_unfinished()
         if kind:
             self.tab.show_place(kind, key, read=read)
         tabs.setCurrentWidget(self.tab)

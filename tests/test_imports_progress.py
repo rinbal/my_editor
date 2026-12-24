@@ -23,6 +23,7 @@ from nostr.ui.imports_activity import (
 )
 from nostr.ui.imports_tab import ImportsTab
 from tests.accessibility import unnamed_controls
+from tests.imports_fakes import make_item
 from tests.outbox_fakes import settle
 from tests.test_imports_create import Jobs, make_controller
 from tests.widget_lifetime import delete_new_windows
@@ -215,6 +216,55 @@ class TestTheCard:
         win._show_job_card()
         assert unnamed_controls(win.job_card) == []
         assert unnamed_controls(win) == []
+
+
+class TestAnImportThatWaits:
+    def test_its_posts_are_ordinary_and_one_line_says_what_is_left(self, setup):
+        win, controller, jobs, _shown, _stops = setup
+        hold_all(win, jobs)
+        titles = start_two(win)
+        controller.pause_import()
+        jobs.held.pop(0).play("ok")
+        settle()
+        assert win.banner.label.text() == "1 of 2 posts is still to come."
+        model = win.posts.model_
+        (left,) = [r for r in range(model.rowCount()) if model.post(r).title in titles]
+        assert model.word_for(model.post(left)) == ""           # not Importing
+        model.set_checked(left, True)
+        assert len(model.checked()) == 1
+        win.banner.action.click()
+        assert controller.activity().status == "running" and win.banner.isHidden()
+        jobs.held.pop(0).play("ok")
+        settle()
+        assert win.banner.label.text() == "Import finished. 2 drafts created."
+
+    def test_after_a_restart_the_posts_of_a_file_are_there_again(self, tmp_path, jobs):
+        controller = make_controller(tmp_path, jobs)
+        items = [make_item(title, guid=title) for title in ("One", "Two", "Three")]
+        opened = controller.open_posts(kind="file", label="blog.xml", items=items)
+        jobs.script = {"Two": "hold"}
+        controller.create_drafts(opened.posts(), label="blog.xml")
+        settle()
+        person = controller._profile
+        controller.shutdown()
+        controller.account_changed(None)
+        controller.account_changed(person)
+        settle()
+        win = ImportsTab(controller)
+        win.show_unfinished()
+        assert win.list_title.title() == "blog.xml"
+        model = win.posts.model_
+        assert [model.post(r).title for r in range(model.rowCount())] == ["Two", "Three"]
+        assert model.selectable_count() == 2 and model.checked() == []
+        assert win.banner.label.text() == "2 of 3 posts are still to come."
+        assert controller.activity().status == "paused"         # nothing starts unasked
+        # Imported another way meanwhile, there is nothing left to go on with.
+        jobs.script = {}
+        controller.create_drafts(controller.collections("file")[0].posts(), label="blog.xml")
+        settle()
+        assert controller.import_to_finish() is None and controller.activity() is None
+        controller.account_changed(None)
+        settle()
 
 
 def job(status="running", rows=(), error=""):

@@ -194,6 +194,39 @@ def test_empty_lists_say_so_and_lead_on(tab):
     assert tab.place[0] == SOURCE
 
 
+def test_a_website_with_nothing_left_to_import_says_what_became_of_its_posts(tab):
+    """It said "No posts here yet" after every post was imported."""
+    controller, key = tab._controller, source_key(JOURNAL)
+    tab.show_place(SOURCE, key)
+    drafts = set(controller.inbox.d_tags_of(key))
+    controller._draft_store = drafts
+    controller.inbox.reconcile(drafted=drafts)
+    controller._announce()
+    assert tab.empty.title.text() == "All posts are in your drafts"
+    shown = []
+    tab.drafts_requested.connect(lambda: shown.append(True))
+    tab.empty.button.click()
+    assert shown == [True]
+    # One of them is published by now, or was skipped.
+    drafts.pop()
+    controller._announce()
+    assert tab.empty.title.text() == "Nothing new"
+    controller._draft_store = None
+
+
+def test_tab_reaches_every_control_in_reading_order(tab):
+    """The list took the focus from everything that stands before it."""
+    tab.show_place(SOURCE, source_key(JOURNAL))
+    tab.says("A word above the list")
+    reached = [tab.add_button]
+    tab.add_button.setFocus()
+    while len(reached) < 8:
+        QTest.keyClick(tab.focusWidget(), Qt.Key.Key_Tab)
+        reached.append(tab.focusWidget())
+    assert reached == [tab.add_button, tab.search, tab.banner.close_button, tab.list_title,
+                       tab.more_button, tab.select_all, tab.posts, tab.article._preview]
+
+
 def test_with_nothing_brought_in_it_asks_where_the_posts_are(tmp_path):
     controller = controller_for(tmp_path)
     tab = tab_for(controller)

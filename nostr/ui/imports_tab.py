@@ -5,8 +5,8 @@ the one that is open.
 
     [+ Add…]              (31 of 48)            [ Search posts      ]
     +----------------------+----------------------------------------+
-    | Kitchen Paper v    … | Your draft will look like this         |
-    | kitchenpaper.example |                        [View Original] |
+    | Kitchen Paper v    … | Preview                [View Original] |
+    | kitchenpaper.example |                                        |
     | [ ] Select All 48    |                                        |
     | [x] Sourdough in ... |  Sourdough in winter                   |
     | [ ] Which flour ...  |  Cold makes the dough slow ...         |
@@ -26,7 +26,8 @@ look, and the bar at the foot (imports_actions.py) makes drafts of the
 ticked posts, or of the open one when none is ticked, or skips them
 (Delete or Backspace, with Undo in a message and in Edit > Undo). How an
 import is going shows in one place, the activity button at the head
-(imports_activity.py). In a narrow window the article goes under the list.
+(imports_activity.py); one that waits says above the list how much is left,
+with Resume. In a narrow window the article goes under the list.
 
 Someone without an account looks around here as well; making drafts asks
 for one first (``account_needed``), and the list, the ticks and what was
@@ -99,7 +100,7 @@ from .assistant import link_stylesheet
 from .empty_view import EmptyView
 from .image_review_dialog import ImageReviewDialog
 from .imports_actions import ActionBar, OptionsPopover
-from .imports_activity import ActivityButton, JobCard, finished_text
+from .imports_activity import RUNNING, ActivityButton, JobCard, finished_text, left_text
 from .imports_article import ArticlePane
 from .imports_badge import OFFER as BADGE_OFFER
 from .imports_badge import OFFER_ACTION as BADGE_OFFER_ACTION
@@ -274,6 +275,8 @@ class ImportsTab(QWidget):
         self._skip_images: set = set()
         # Files and links get all their posts checked when first shown.
         self._checked_once: set = set()
+        # Whether an import ran when it was last looked at.
+        self._importing = False
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(SEARCH_DELAY_MS)
@@ -607,6 +610,7 @@ class ImportsTab(QWidget):
     def _on_sources_changed(self) -> None:
         if not self._controller.bound:
             return
+        self._forget_skips()
         if self._is_there(self._place):
             self._update_header()
         else:
@@ -704,9 +708,21 @@ class ImportsTab(QWidget):
         if not filled:
             self.article.show_post(None)
             self._say_empty()
-        button = self.empty.button
-        self.setFocusProxy(self.posts if filled else self.search if button.isHidden() else button)
         self._update_selection_band()
+
+    def focusInEvent(self, _event) -> None:  # noqa: N802, Qt's name
+        """The tab was brought to the front: the list has the focus, or the
+        way on of an empty one. Not a focus proxy: with one, Tab went to the
+        list at once and never reached what stands before it."""
+        button = self.empty.button
+        (self.posts if self.posts.model_.rowCount() else
+         self.search if button.isHidden() else button).setFocus(Qt.FocusReason.OtherFocusReason)
+
+    def _all_in_drafts(self) -> bool:
+        """Whether the list is empty because its posts are all drafts now."""
+        kind, key = self._place
+        return (kind == SOURCE and not self._query() and not self.posts.model_.rowCount()
+                and self._controller.all_in_drafts(key))
 
     def _say_empty(self) -> None:
         """What an empty list says: a few words, and the way on."""
@@ -726,6 +742,12 @@ class ImportsTab(QWidget):
         elif collection is not None and collection.error:
             say(_("Couldn't read this website"), collection.error, symbol="alert", main=False,
                 button=("again", _("Try Again")))
+        elif self._all_in_drafts():
+            say(_("All posts are in your drafts"), symbol="tray",
+                button=("drafts", _("Show Drafts")))
+        elif kind == SOURCE and self._controller.source(key).kept:
+            # Imported, published since, or skipped: nothing is left to do.
+            say(_("Nothing new"), _("New posts appear here."), symbol="tray")
         elif kind != LIST:
             say(_("No posts here yet"), symbol="tray")
         elif key == SKIPPED_POSTS:
@@ -743,6 +765,8 @@ class ImportsTab(QWidget):
             self.add_requested.emit()
         elif way == "again":
             self.show_place(*self._place)
+        elif way == "drafts":
+            self.drafts_requested.emit()
         else:
             sources = self._controller.sources()
             opened = self._controller.collections("file", "link")
@@ -888,6 +912,10 @@ class ImportsTab(QWidget):
             self.undo_skip()
         elif key == "drafts":
             self.drafts_requested.emit()
+        elif key == "resume":
+            job = self._controller.import_to_finish()
+            if job is not None and self._controller.resume_import(job.id):
+                self.import_started.emit()
         elif key == "badge" and self._badge is not None:
             self._badge.set_on(True)
 
@@ -943,6 +971,17 @@ class ImportsTab(QWidget):
         if moved and self._controller.undo_skip(moved):
             self.banner.hide()
         self.edit_changed.emit()
+
+    def _forget_skips(self) -> None:
+        """The skips of a website that is not followed any more: nothing is
+        left to bring back, so the line that offers it goes too."""
+        gone = {key for key in {skip[0] for skip in self._last_skip}
+                if self._controller.source(key) is None}
+        if gone:
+            self._last_skip = [skip for skip in self._last_skip if skip[0] not in gone]
+            if not self._last_skip:
+                self.banner.take_back("undo")
+            self.edit_changed.emit()
 
     def sheet_in_front(self) -> bool:
         """Whether a sheet or an alert is in front of the tab. It blocks the
@@ -1030,6 +1069,34 @@ class ImportsTab(QWidget):
         busy, failed = controller.posts_in_progress()
         self.posts.model_.set_progress(busy, failed)
         self._update_actions()
+        ran, self._importing = self._importing, job is not None and job.status in RUNNING
+        if self._importing:
+            self.banner.take_back("resume")
+        elif ran:
+            self.say_unfinished(why=True)
+
+    def say_unfinished(self, *, why: bool = False) -> None:
+        """What is left of an import that waits, and the button that goes on
+        with it. ``why``: it paused just now, so its reason is said, if it
+        has one of its own."""
+        job = self._controller.import_to_finish()
+        if job is not None:
+            self.banner.say(job.error if why and job.error else left_text(job),
+                            _("Resume"), "resume")
+
+    def show_unfinished(self) -> None:
+        """The posts of the import that waits, and what is left of it. Its
+        posts are not ticked: going on takes them all."""
+        job = self._controller.import_to_finish()
+        if job is None:
+            return
+        key, collection = self._controller.where_posts_are(job)
+        if collection:
+            self._checked_once.add(collection)
+            self.show_place(FILE, collection)
+        elif key:
+            self.show_place(SOURCE, key)
+        self.say_unfinished()
 
     def _show_job_card(self) -> None:
         job = self._controller.activity()
@@ -1041,7 +1108,9 @@ class ImportsTab(QWidget):
     def _import_finished(self, job_id: str) -> None:
         job = self._controller.job(job_id)
         if job is not None:
-            self.banner.say(finished_text(job), _("Show Drafts"), "drafts")
+            # An empty list offers the drafts itself.
+            self.banner.say(finished_text(job),
+                            "" if self._all_in_drafts() else _("Show Drafts"), "drafts")
 
     def _stop_import(self, job_id: str) -> None:
         """Stop on the import's card, after asking."""
@@ -1210,10 +1279,18 @@ class _Banner(QFrame):
             self.action.setAutoDefault(False)
             self.action.clicked.connect(self._act)
             self._row.insertWidget(1, self.action)
+            # Made last, reached before the close button.
+            QWidget.setTabOrder(self.close_button.previousInFocusChain(), self.action)
+            QWidget.setTabOrder(self.action, self.close_button)
         self._key = key if action else ""
         color = self.palette().color(QPalette.ColorRole.WindowText)
         self.close_button.setIcon(glyph_icon("close", 14, color))
         self.show()
+
+    def take_back(self, key: str) -> None:
+        """Close the message that offers ``key``: it does not hold any more."""
+        if self._key == key:
+            self.hide()
 
     def _act(self) -> None:
         key = self._key

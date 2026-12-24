@@ -78,6 +78,13 @@ class TestSkip:
         assert window._controller.counts().skipped == 0
         assert not window.banner.isVisibleTo(window)
 
+    def test_the_line_goes_with_the_website_it_was_about(self, window):
+        window.action_bar.skip.click()
+        key = window._last_skip[0][0]
+        window._controller.unfollow(key)
+        settle()
+        assert not window.banner.isVisibleTo(window) and not window.can_undo()
+
     def test_delete_skips_the_checked_posts(self, window):
         model = window.posts.model_
         model.set_checked(0, True)

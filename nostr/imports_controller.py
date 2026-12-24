@@ -785,6 +785,13 @@ class ImportsController(QObject):
         return [post_from_row(row)
                 for row in self.inbox.page(view, query=query, after=cursor)]
 
+    def all_in_drafts(self, key: str) -> bool:
+        """Whether every post of a website is a draft now: none was skipped,
+        published or deleted."""
+        tags = self.inbox.d_tags_of(key) if self.inbox is not None else []
+        store = self._draft_store
+        return bool(tags) and store is not None and all(tag in store for tag in tags)
+
     def item(self, post: Post):
         """The full post (its body too) behind a list row."""
         if post.collection:
@@ -1427,9 +1434,36 @@ class ImportsController(QObject):
             return self.runner.running
         return self.inbox.job(job_id) if self.inbox is not None else None
 
+    def import_to_finish(self) -> Optional[Job]:
+        """The newest import that waits to go on: it was paused, or MyEditor
+        was closed while it ran. None while an import runs."""
+        if self.runner is None or self.read_only or self.runner.busy():
+            return None
+        paused = self.inbox.jobs(statuses=("paused",), payloads=False)
+        return paused[0] if paused else None
+
+    def where_posts_are(self, job: Job) -> Tuple[str, str]:
+        """Where the posts an import still has to make are shown: the key of
+        their website, or the id of their file or link ("" and "" for posts
+        of several websites). A file or a link is not kept when MyEditor is
+        closed: its posts open again from the import, which keeps them."""
+        waiting = [row for row in job.rows if row.status in (ROW_PENDING, ROW_FAILED)]
+        keys = {row.source_key for row in waiting}
+        if all(self.source(key) is not None for key in keys):
+            return (keys.pop() if len(keys) == 1 else ""), ""
+        tags = {row.d_tag for row in waiting}
+        for collection in self.collections("file", "link"):
+            if tags <= {post.d_tag for post in collection.posts()}:
+                return "", collection.id
+        kept = [snapshots.from_snapshot(row.snapshot)
+                for row in self.inbox.job(job.id).rows if row.snapshot]
+        return "", self.open_posts(kind="file" if job.source_type == "file" else "link",
+                                   label=job.label, items=kept, source_url=job.source_url).id
+
     def posts_in_progress(self) -> Tuple[Set[str], Set[str]]:
-        """The posts an unfinished import still holds (they cannot be
-        chosen again), and those that failed in one (they can)."""
+        """The posts the running import still holds (they cannot be chosen
+        again), and those that failed in an import (they can). The posts of a
+        paused import wait like any other: nothing is being done to them."""
         busy: Set[str] = set()
         failed: Set[str] = set()
         if self.inbox is None:
@@ -1438,12 +1472,9 @@ class ImportsController(QObject):
         running = self.runner.running if self.runner is not None else None
         if running is not None:
             jobs = [running] + [job for job in jobs if job.id != running.id]
+            busy.update(row.d_tag for row in running.rows if row.status == ROW_PENDING)
         for job in jobs:
-            for row in job.rows:
-                if row.status == ROW_PENDING:
-                    busy.add(row.d_tag)
-                elif row.status == ROW_FAILED:
-                    failed.add(row.d_tag)
+            failed.update(row.d_tag for row in job.rows if row.status == ROW_FAILED)
         return busy, failed - busy
 
     def pause_import(self) -> None:

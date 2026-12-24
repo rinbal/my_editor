@@ -82,7 +82,7 @@ class ArticlePane(QWidget):
         row = QHBoxLayout(self._header)
         row.setContentsMargins(16, 10, 12, 10)
         row.setSpacing(8)
-        self._says = ElidingLabel(_("Your draft will look like this"))
+        self._says = ElidingLabel(_("Preview"))
         self._says.setObjectName("imports_article_origin")
         self._open = link_button(_("View Original"), self.open_original)
         self._open.setToolTip(_("Read this post on its website"))
