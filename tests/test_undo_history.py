@@ -213,7 +213,7 @@ def test_removing_a_link_and_inserting_a_reference_are_named_steps():
     caret(ed, 2)
     is_one_named_step(ed, lambda e: e.remove_link(), "Remove Link")
     is_one_named_step(ed, lambda e: e.insert_reference("nostr:nevent1qqqqqq"),
-                      "Note or Article")
+                      "Short Post or Article")
 
 
 def test_a_mention_taken_away_with_a_key_is_typing():

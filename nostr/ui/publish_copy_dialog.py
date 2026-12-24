@@ -69,8 +69,8 @@ CANCELLED = "cancelled"
 # it is private. Said as what to do, because "unknown" on its own reads
 # as a bug rather than as something the person can clear.
 _UNCHECKED_PICK = _(
-    "MyEditor couldn’t check yet whether this image is private. Try again "
-    "in a moment, or check your signer app."
+    "MyEditor couldn’t check yet whether this image is private. Try again in a moment, or "
+    "check your key app."
 )
 
 
@@ -420,8 +420,8 @@ def resolve_pick(
 
     if maker is None:
         return PickResolution(
-            reason=_("This image is private and can’t be shared right now. "
-                     "Connect your signer app and try again."),
+            reason=_("This image is private and can’t be shared right now. Connect your "
+                     "key app and try again."),
         )
 
     if all(maker.existing_copy(blob) is not None for blob in private):

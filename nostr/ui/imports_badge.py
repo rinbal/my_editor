@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """New posts on the app icon (C13, the owner's decision Q-7).
 
-Off until the person turns it on. One setting, Nostr > Show New Posts on
-the App Icon, offered once in the Imports window when new posts first
-arrive there. When it is on, the app icon carries the number of posts in
+Off until the person turns it on. One setting, New posts in the Settings
+window, offered once in the Import tab when new posts first arrive
+there. When it is on, the app icon carries the number of posts in
 the Inbox: the Dock icon on macOS, the taskbar button on Windows, the
 launcher where a Linux desktop has one (QGuiApplication.setBadgeNumber).
 The number is the Inbox's own, so it goes down as posts are imported or
@@ -23,9 +23,7 @@ from PySide6.QtGui import QGuiApplication
 from i18n import _
 
 SETTINGS_KEY = "imports_badge"
-COMMAND_TITLE = _("Show New Posts on the App Icon")
-OFFER = _("Show the number of new posts on the app icon? You can change this in the "
-          "Nostr menu.")
+OFFER = _("Show the number of new posts on the app icon? You can change this in Settings.")
 OFFER_ACTION = _("Show")
 
 
@@ -66,7 +64,7 @@ class AppIconBadge(QObject):
         return bool(self._data.get("on"))
 
     def should_offer(self) -> bool:
-        """Whether the Imports window still offers it (once, ever)."""
+        """Whether the Import tab still offers it (once, ever)."""
         return not self.on and not self._data.get("offered")
 
     def mark_offered(self) -> None:

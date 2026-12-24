@@ -51,6 +51,8 @@ source_event = signed(30023, [['d', 'group-source'], ['title', 'Original'],
                              ['L', 'ISO-639-1'], ['l', 'de', 'ISO-639-1']], source_body)
 w._language_version_published(target, source_event)
 result['pair_source_updated'] = source._published_event['id'] == source_event['id']
+result['source_publication'] = w._article_details_of(source).publication.event_id == source_event['id']
+result['target_has_no_source_publication'] = w._article_details_of(target).publication is None
 result['unrelated_source_untouched'] = getattr(source_d, '_published_event', None) is None
 result['target_receipt_still_target'] = target._published_event['id'] == event['id']
 result['accepted_source_pin_kept'] = target._language_link['source']['eventId'] == source_event['id']

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Site icons for the sources in the Imports window (C12).
+"""Site icons for the sources in the Import tab (C12).
 
 A source shows its site's icon once it is known, and its letter until
 then (nostr/ui/imports_glyphs.py). :class:`FaviconCache` finds the icon

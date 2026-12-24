@@ -125,6 +125,9 @@ class Window(QWidget):
     def _sheet_from_widget(self, widget):
         return None
 
+    def _import_tab_shown(self):
+        return False
+
 
 @pytest.fixture
 def window(qt_app):

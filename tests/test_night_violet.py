@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialogButtonBox, QTabWidget, QWidget
+from PySide6.QtWidgets import QApplication, QTabWidget, QWidget
 
 import theme
 from nostr.ui import appearance
@@ -62,27 +62,19 @@ def test_light_and_dark_composites_are_legible(dark):
 
 
 @pytest.mark.parametrize('dark', [False, True])
-def test_destination_switch_restores_local_save_and_preserves_fields(dark):
+def test_the_save_question_keeps_its_choice_when_the_appearance_changes(dark):
     theme.apply_app_theme(dark)
     dialog = SaveDestinationDialog(is_dark=dark)
     dialog.show()
     QApplication.processEvents()
-    button = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok)
-    local = pixel(button)
-    local_card = pixel(dialog._local_card)
-    dialog._remember_checkbox.setChecked(True)
+    chosen, other = pixel(dialog._local_card), pixel(dialog._draft_card)
+    assert chosen != other
     QTest.keyClick(dialog, Qt.Key_Down)
     assert dialog.destination is SaveDestination.NOSTR_DRAFT
-    assert pixel(button) != local
-    assert dialog._remember_checkbox.isChecked()
-    QTest.keyClick(dialog, Qt.Key_Up)
-    assert dialog.destination is SaveDestination.LOCAL
-    assert pixel(button) == local
-    assert pixel(dialog._local_card) == local_card
+    assert (pixel(dialog._local_card), pixel(dialog._draft_card)) == (other, chosen)
     theme.apply_app_theme(not dark)
-    assert dialog.destination is SaveDestination.LOCAL
-    assert dialog._remember_checkbox.isChecked()
-    assert dialog.palette().window().color() == theme._palette(not dark).window().color()
+    assert dialog.destination is SaveDestination.NOSTR_DRAFT
+    assert pixel(dialog._draft_card) == QColor(appearance.roles(not dark).soft)
 
 
 def test_ownership_moves_with_tabs_and_never_follows_account_or_name():
@@ -99,7 +91,7 @@ def test_ownership_moves_with_tabs_and_never_follows_account_or_name():
     local, draft, remote = QWidget(), QWidget(), QWidget()
     local._file_path = '/example/nostr-draft.md'
     draft._draft_binding = SimpleNamespace(identifier='draft', owner_pubkey='old account')
-    remote._save_destination = SaveDestination.NOSTR_DRAFT
+    remote._published_article = SimpleNamespace(title='Published')
     for widget in (local, draft, remote):
         tabs.addTab(widget, 'Identical title')
     assert [bar.is_nostr(i) for i in range(3)] == [False, True, True]

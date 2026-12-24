@@ -13,8 +13,8 @@ in an article are colored alike:
 - :class:`RichTextLook` gives a document with Markdown structure its
   looks: code blocks in the code font, colored by the language their
   fence names (aliases such as "py" or "sh" included); inline code on a
-  tinted chip; links in the link color; footnote marks raised, their
-  definitions quieter.
+  tinted chip; formulas in the code font, in LaTeX's colors; links in the
+  link color; footnote marks raised, their definitions quieter.
 
 One highlighter per document: two on one document undo each other's
 work. Every format set here is layout only: nothing is saved, published
@@ -29,8 +29,9 @@ from typing import Callable
 from PySide6.QtGui import QSyntaxHighlighter, QTextCharFormat, QColor, QFont, QTextFormat
 
 import rich_text
-from doc_walk import doc_length, doc_offset
+from doc_walk import LINE_SEPARATOR, doc_length, doc_offset
 from fonts import CODE_PIXEL_SIZE, code_font, monospace_family
+from formulas import source as formula_source
 from text_size import text_size
 
 
@@ -50,6 +51,7 @@ _EXT_TO_LANG: dict[str, str] = {
     '.yaml': 'yaml', '.yml': 'yaml',
     '.toml': 'toml',
     '.sql': 'sql',
+    '.tex': 'latex', '.ltx': 'latex', '.sty': 'latex', '.cls': 'latex', '.bib': 'latex',
     '.html': 'html', '.htm': 'html',
     '.md': 'markdown', '.markdown': 'markdown',
     '.rmd': 'markdown',
@@ -71,6 +73,7 @@ LANGUAGE_DISPLAY_NAMES: dict[str, str] = {
     'yaml':       'YAML',
     'toml':       'TOML',
     'sql':        'SQL',
+    'latex':      'LaTeX',
     'markdown':   'Markdown',
 }
 
@@ -123,6 +126,7 @@ _FENCE_ALIASES: dict[str, str] = {
     'jsonc': 'json', 'json5': 'json',
     'postgresql': 'sql', 'postgres': 'sql', 'mysql': 'sql', 'sqlite': 'sql', 'psql': 'sql',
     'md': 'markdown',
+    'tex': 'latex', 'math': 'latex',
 }
 
 
@@ -322,6 +326,7 @@ class CodeRules:
             'yaml':       self._yaml,
             'toml':       self._toml,
             'sql':        self._sql,
+            'latex':      self._latex,
         }
         build = dispatch.get(lang)
         if build:
@@ -520,6 +525,18 @@ class CodeRules:
         self._add(r'--[^\n]*', 'comment', italic=True)
         self._add_ml(r'/\*', r'\*/', 'comment', italic=True)
 
+    def _latex(self):
+        self._add(r'\b\d+(\.\d+)?\b', 'number')
+        self._add(r'\\(?:[A-Za-z@]+\*?|[^A-Za-z\s])', 'keyword')
+        self._add(r'\\(?:documentclass|usepackage|begin|end|(?:sub)*(?:section|paragraph)|chapter|part'
+                  r'|input|include|bibliography|addbibresource|(?:re|provide)?newcommand|def|let)\b\*?',
+                  'keyword2', bold=True)
+        self._add(r'(?<=\\begin\{)[^{}]*(?=\})', 'type')
+        self._add(r'(?<=\\end\{)[^{}]*(?=\})', 'type')
+        self._add(r'^\s*@\w+', 'keyword2', bold=True)           # an entry of a .bib file
+        self._add(r'(?<!\\)\$\$?', 'string')
+        self._add(r'(?<!\\)%.*', 'comment', italic=True)
+
     # ------------------------------------------------------------------
     # Applying them
     # ------------------------------------------------------------------
@@ -665,7 +682,10 @@ class RichTextLook(QSyntaxHighlighter):
         # colors over it.
         self._code_line = QTextCharFormat()
         self._code_line.setFont(code_font(text_size().pixels(CODE_PIXEL_SIZE)))
-        self._over_code: dict[int, tuple] = {}
+        self._made_over: dict[tuple, tuple] = {}
+        # A formula's TeX, in the font code is set in; LaTeX's colors over it.
+        self._formula = QTextCharFormat()
+        self._formula.setFontFamilies([monospace_family(), "monospace"])
         # Footnote marks raised in the link color; definitions quieter.
         self._footnote_mark = QTextCharFormat()
         self._footnote_mark.setVerticalAlignment(QTextCharFormat.VerticalAlignment.AlignSuperScript)
@@ -674,15 +694,16 @@ class RichTextLook(QSyntaxHighlighter):
         self._footnote_text.setForeground(QColor(self._MUTED[self._is_dark]))
         self._footnote_text.setProperty(QTextFormat.Property.FontSizeAdjustment, -1)
 
-    def _on_code(self, fmt: QTextCharFormat) -> QTextCharFormat:
-        """``fmt`` (a language's color) on a code line, made once. The
-        cache holds ``fmt`` itself too, so its id cannot be reused."""
-        entry = self._over_code.get(id(fmt))
-        if entry is None or entry[0] is not fmt:
-            made = QTextCharFormat(self._code_line)
+    def _over(self, look: QTextCharFormat, fmt: QTextCharFormat) -> QTextCharFormat:
+        """``fmt`` (a language's color) over ``look`` (a code line's, a
+        formula's), made once. The cache holds both too, so their ids
+        cannot be reused."""
+        entry = self._made_over.get((id(look), id(fmt)))
+        if entry is None or entry[0] is not look or entry[1] is not fmt:
+            made = QTextCharFormat(look)
             made.merge(fmt)
-            entry = self._over_code[id(fmt)] = (fmt, made)
-        return entry[1]
+            entry = self._made_over[id(look), id(fmt)] = (look, fmt, made)
+        return entry[2]
 
     def _highlight_code(self, block, text: str, language: str) -> None:
         self.setFormat(0, doc_length(text), self._code_line)
@@ -697,7 +718,7 @@ class RichTextLook(QSyntaxHighlighter):
         rules = code_rules(canonical, self._is_dark)
         self.setCurrentBlockState(rules.apply(
             text, state, lambda start, length, fmt: self.setFormat(
-                start, length, self._on_code(fmt))))
+                start, length, self._over(self._code_line, fmt))))
 
     def _highlight_footnotes(self, text: str) -> None:
         """A definition ("[^1]: The source.") quieter, its label in the link
@@ -717,6 +738,17 @@ class RichTextLook(QSyntaxHighlighter):
             self.setFormat(doc_offset(text, mark.start()), doc_length(mark.group(0)),
                            self._footnote_mark)
 
+    def _highlight_formula(self, text: str, formula) -> None:
+        self.setFormat(doc_offset(text, formula.start),
+                       doc_length(text[formula.start:formula.end]), self._formula)
+        rules = code_rules("latex", self._is_dark)
+        at = formula.start
+        for line in text[formula.start:formula.end].split(LINE_SEPARATOR):
+            base = doc_offset(text, at)
+            rules.apply(line, 0, lambda start, length, fmt: self.setFormat(
+                base + start, length, self._over(self._formula, fmt)))
+            at += len(line) + 1
+
     def highlightBlock(self, text: str):
         block = self.currentBlock()
         language = rich_text.code_language(block)
@@ -726,6 +758,8 @@ class RichTextLook(QSyntaxHighlighter):
         self.setCurrentBlockState(0)
         if "[^" in text:
             self._highlight_footnotes(text)
+        for formula in formula_source.in_block(block):
+            self._highlight_formula(text, formula)
         start = block.position()
         it = block.begin()
         while not it.atEnd():

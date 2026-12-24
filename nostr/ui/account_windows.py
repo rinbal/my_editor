@@ -3,10 +3,11 @@
 """Create a Nostr account, restore one from its backup, or back one up.
 
 In this module, in order: the backup form and Back Up Account (any time,
-for an account whose key is kept here), then Create Account, then Restore
-Account. Each window is an assistant (nostr/ui/assistant.py), reached from
-the Nostr menu and from the connect dialog. They follow nostrdesign.org as
-well as Apple's guidelines:
+for an account whose key is kept here), then Create Account, Move Key to an
+App, and Restore Account. Each window is an assistant
+(nostr/ui/assistant.py), reached from the Publish menu, from the connect
+dialog, and on the way to publishing or importing. They follow
+nostrdesign.org as well as Apple's guidelines:
 
 - Plain words. A private key is explained as a password that can never be
   reset; protocol names stay out of the copy.
@@ -24,13 +25,14 @@ well as Apple's guidelines:
 - Pasting a private key is the least prominent way in, with a warning,
   because a pasted key is how keys leak.
 
-Create Account then asks where the key should live: on this computer
-(MyEditor signs with it, nostr/local_signer.py), or in Amber on the
-person's phone, with a guided import and pairing (the Lotus "move to a
-signer" flow). Either way the window hands the finished profile to the
-account controller (nostr/account_controller.py), which publishes the
-relay list and then the profile, and reports each step back through a
-SetupReport. The window can be closed while that runs; the work goes on.
+Create Account asks for a name and offers the backup, nothing else: the key
+is kept on this computer (MyEditor signs with it, nostr/local_signer.py)
+until the person moves it into Amber on their phone, with a guided import
+and pairing (the Lotus "move to a signer" flow). The window hands the
+finished profile to the account controller (nostr/account_controller.py),
+which publishes the relay list and then the profile in the background.
+Restore Account hears each step of its own reading through a SetupReport,
+and can be closed while that runs; the work goes on.
 """
 
 from __future__ import annotations
@@ -48,14 +50,13 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
-    QRadioButton,
     QVBoxLayout,
     QWidget,
 )
 
 from alerts import DEFAULT as ALERT_DEFAULT, DESTRUCTIVE, Button, answer_return_as_the_system_does, ask
 from i18n import _
-from nostr import bech32, crypto, failures, nip49
+from nostr import bech32, crypto, nip49
 from nostr.outbox.defaults import STARTER_LIST
 from nostr.account_backup import (
     BackupError, FoundKey, backup_text, find_key, password_problem, suggested_file_name,
@@ -69,15 +70,17 @@ from nostr.ui.assistant import (
 
 AMBER_URL = "https://zapstore.dev/apps/com.greenart7c3.nostrsigner"
 
+# What a new account is for, when it is asked for on the way to something.
+PUBLISH = "publish"
+
 # Create Account pages.
 NAME = "name"
 BACKUP = "backup"
-CHOOSE = "choose"
+# The pages for moving a key into Amber.
 AMBER_GET = "amber_get"
 AMBER_IMPORT = "amber_import"
 AMBER_CONNECT = "amber_connect"
 SETUP = "setup"
-DONE = "done"
 
 # Move to Signer App pages (the Amber ones are shared).
 INTRO = "intro"
@@ -95,7 +98,6 @@ STEP_PROFILE = "profile"
 KEY_NOT_SAVED = _("Your key couldn’t be saved on this computer. Make sure the disk "
                   "has free space, then try again.")
 CLOSE_ANY_TIME = _("You can close this window. MyEditor keeps going in the background.")
-FINISH_LATER = _("If you finish later, MyEditor tries again the next time you open it.")
 
 
 def local_profile(pubkey_hex: str, *, relays=None) -> Profile:
@@ -106,21 +108,12 @@ def local_profile(pubkey_hex: str, *, relays=None) -> Profile:
 
 
 class SetupReport(QObject):
-    """How the account controller reports publishing a new or restored
-    account to the window that shows it.
-
-    ``retry``, when the controller sets it, sends the same work again (for
-    a new account: the very events signed the first time). The report
-    belongs to the window; the controller never relies on it outliving
-    the window.
-    """
+    """How the account controller reports reading a restored account to the
+    window that shows it. The report belongs to the window; the controller
+    never relies on it outliving the window."""
 
     step = Signal(str, str, str)     # step key, state, detail
     finished = Signal(bool, str)     # ok, message
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.retry: Optional[Callable[[], None]] = None
 
 
 class _Job(QRunnable):
@@ -191,13 +184,18 @@ def write_backup_file(path: str, text: str) -> None:
 class BackupForm(QWidget):
     """The public key, a password-protected backup file, and the two
     less safe ways to keep the key: copying it, or a file without a
-    password. ``backed_up`` fires with a line saying what was done."""
+    password. ``backed_up`` fires with a line saying what was done.
+
+    ``part_of_setup``: a step of making an account. Only the file is asked
+    for; the window's own button saves it (``can_save`` says when it can),
+    and the less safe ways wait behind More Ways."""
 
     backed_up = Signal(str)
+    can_save = Signal(bool)
 
     def __init__(self, *, secret: Callable[[], Optional[bytes]],
                  choose_path=choose_backup_path, write_file=write_backup_file,
-                 is_dark: bool = True, parent=None):
+                 part_of_setup: bool = False, is_dark: bool = True, parent=None):
         super().__init__(parent)
         self._secret = secret
         self._choose_path = choose_path
@@ -209,14 +207,18 @@ class BackupForm(QWidget):
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(10)
 
-        key_row = QHBoxLayout()
-        key_row.addWidget(text_label(_("Your public key"), "item_title", wrap=False))
         self._npub_label = text_label("", "mono", wrap=False)
-        key_row.addWidget(self._npub_label, 1)
-        key_row.addWidget(link_button(_("Copy"), self._copy_npub))
-        col.addSpacing(4)
-        col.addLayout(key_row)
-        col.addWidget(text_label(_("Share it so people can find you."), "help"))
+        if not part_of_setup:
+            key_row = QHBoxLayout()
+            key_row.addWidget(text_label(_("Your public key"), "item_title", wrap=False))
+            key_row.addWidget(self._npub_label, 1)
+            key_row.addWidget(link_button(_("Copy"), self._copy_npub))
+            col.addSpacing(4)
+            col.addLayout(key_row)
+            col.addWidget(text_label(_("Share it so people can find you."), "help"))
+        else:
+            self._npub_label.setParent(self)
+            self._npub_label.hide()
 
         col.addSpacing(8)
         col.addWidget(text_label(_("Backup file"), "item_title"))
@@ -245,15 +247,28 @@ class BackupForm(QWidget):
         actions.addWidget(self.save_button)
         actions.addStretch(1)
         col.addLayout(actions)
+        self.save_button.setHidden(part_of_setup)
         # The less safe ways on a line of their own, so longer words fit.
-        others = QHBoxLayout()
+        others_box = QWidget()
+        others = QHBoxLayout(others_box)
+        others.setContentsMargins(0, 0, 0, 0)
         self._copy_link = link_button(_("Copy Private Key"), self.copy_private_key)
         others.addWidget(self._copy_link)
         others.addSpacing(16)
         self._plain_link = link_button(_("Save Without a Password…"), self.save_plain)
         others.addWidget(self._plain_link)
         others.addStretch(1)
-        col.addLayout(others)
+        self.more = QPushButton(_("More Ways"))
+        self.more.setObjectName("link")
+        self.more.setCheckable(True)
+        self.more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.more.setVisible(part_of_setup)
+        self.more.toggled.connect(lambda shown: (others_box.setVisible(shown),
+                                                 self.updateGeometry()))
+        if part_of_setup:
+            col.addWidget(self.more, 0, Qt.AlignmentFlag.AlignLeft)
+            others_box.hide()
+        col.addWidget(others_box)
         self.note = text_label("", "muted")
         self.note.hide()
         col.addWidget(self.note)
@@ -288,6 +303,7 @@ class BackupForm(QWidget):
         self._password_error.setText(problem or "")
         self._password_error.setVisible(bool(problem) and bool(self.confirm.text()))
         self.save_button.setEnabled(problem is None and not self._saving)
+        self.can_save.emit(self.save_button.isEnabled())
 
     def _done(self, note: str) -> None:
         self.note.setText(note)
@@ -373,8 +389,8 @@ class BackupAccountWindow(AssistantWindow):
         widget, col = page()
         col.addWidget(text_label(_("Back Up Your Account"), "title"))
         col.addWidget(text_label(
-            _("Nostr has no password reset. A backup lets you restore this account on "
-              "another computer, or here if this one is reset.")))
+            _("There is no “forgot password” here. A backup lets you restore this account "
+              "on another computer, or here if this one is reset.")))
         self.backup_form = BackupForm(secret=lambda: self._secret, choose_path=choose_path,
                                       write_file=write_file, is_dark=is_dark)
         col.addWidget(self.backup_form)
@@ -393,8 +409,8 @@ class BackupAccountWindow(AssistantWindow):
 # =============================================================================
 
 class _AmberSteps:
-    """The three Amber pages, shared by Create Account and Move to Signer
-    App: get Amber, add the key to it, connect it.
+    """The three Amber pages of Move Key to an App: get Amber, add the key
+    to it, connect it.
 
     A window using them holds ``_secret`` (the key, bytes), ``_pubkey``
     and ``_connect_signer``, builds them with :meth:`_build_amber_pages`,
@@ -412,8 +428,8 @@ class _AmberSteps:
         widget, col = page()
         col.addWidget(text_label(_("Get Amber"), "title"))
         col.addWidget(text_label(
-            _("Amber is a free signer app for Android. It keeps your private key on "
-              "your phone and asks you before anything is signed.")))
+            _("Amber is a free key app for Android. It keeps your private key on your "
+              "phone and asks you before anything is signed.")))
         col.addWidget(link_button(_("Get Amber from Zapstore"),
                                   lambda: self.link_activated.emit(AMBER_URL)),
                       0, Qt.AlignLeft)
@@ -522,64 +538,88 @@ class _AmberSteps:
         self._amber_paired(profile)
 
 
-class CreateAccountWindow(_AmberSteps, AssistantWindow):
-    """From nothing to a signed-in Nostr account with a backup."""
+class CreateAccountWindow(AssistantWindow):
+    """A name and a way back in: all a new account asks for.
 
-    account_ready = Signal(object, str, object)   # Profile, name, SetupReport
-    link_activated = Signal(str)
+    The key is made after the name and kept on this computer; it can move
+    into an app on the phone later (Move Key to an App…). Then the window
+    closes: the network learns about the account in the background
+    (account_controller.py), and what the person came for goes on.
+    ``have_account`` when they have one already."""
 
-    def __init__(self, *, store, vault, connect_signer: Callable[..., None],
+    account_ready = Signal(object, str)   # Profile, name
+    have_account = Signal()
+
+    def __init__(self, *, store, vault, purpose: str = "",
                  is_dark: bool = True, generate=crypto.generate_secret_key,
                  choose_path=choose_backup_path, write_file=write_backup_file, parent=None):
-        """``connect_signer(on_profile, parent=window)`` opens the signer
-        pairing over this window and calls back with the paired Profile,
-        unsaved: this window saves it once it is the new account.
-        ``generate``, ``choose_path`` and ``write_file`` are seams for tests."""
-        super().__init__(_("Create Nostr Account"), is_dark=is_dark, parent=parent)
+        """``purpose``: PUBLISH when a text is about to be published, which
+        the question then says. ``generate``, ``choose_path`` and
+        ``write_file`` are seams for tests."""
+        super().__init__(_("Your Account"), is_dark=is_dark, parent=parent)
         self._store = store
         self._vault = vault
-        self._connect_signer = connect_signer
+        self._purpose = purpose
         self._generate = generate
         self._choose_path = choose_path
         self._write_file = write_file
         self._secret: Optional[bytes] = None
         self._pubkey = ""
         self._backed_up = False
-        self._report: Optional[SetupReport] = None
 
         self._build_name()
         self._build_backup()
-        self._build_choose()
-        self._build_amber_pages()
-        self._build_setup()
-        self._build_done()
         self._show_name()
 
     # -- name ----------------------------------------------------------------
 
     def _build_name(self) -> None:
         widget, col = page()
-        col.addWidget(text_label(_("Create Your Nostr Account"), "title"))
         col.addWidget(text_label(
-            _("A Nostr account works in every Nostr app, and it belongs to you, "
-              "not to MyEditor.")))
-        form = QFormLayout()
-        form.setLabelAlignment(Qt.AlignRight)
+            _("Which name do you want to publish under?") if self._purpose == PUBLISH
+            else _("Which name do you want to write under?"), "title"))
+        col.addWidget(text_label(
+            _("It stands above your texts. Your own or one you made up: you can change it "
+              "later.")))
         self._name_edit = QLineEdit()
         self._name_edit.setPlaceholderText(_("Your name"))
+        self._name_edit.setAccessibleName(_("Your name"))
         self._name_edit.setMaxLength(100)
-        form.addRow(_("Name:"), self._name_edit)
-        col.addSpacing(6)
-        col.addLayout(form)
-        col.addWidget(text_label(
-            _("Optional. People see this name. You can change it later."), "help"))
+        self._name_edit.textChanged.connect(self._update_name_buttons)
+        col.addSpacing(4)
+        col.addWidget(self._name_edit)
+        about = text_label(
+            _("This makes your account. It belongs to you and to no company, and it works in "
+              "other apps too. Nostr, an open network, makes that possible."), "help")
+        col.addSpacing(4)
+        col.addWidget(about)
+        more = text_label(
+            _("Elsewhere an account belongs to the company behind it, which can close it. "
+              "Here it is a key that only you have. What you publish is kept by many "
+              "servers at once, and every app for Nostr can show it."), "help")
+        more.hide()
+        learn = link_button(_("Learn More"),
+                            lambda: (more.show(), learn.hide(), self.fit_page()))
+        col.addWidget(learn, 0, Qt.AlignmentFlag.AlignLeft)
+        col.addWidget(more)
         col.addStretch(1)
         self.add_page(NAME, widget)
 
     def _show_name(self) -> None:
-        self.show_page(NAME, [("cancel", _("Cancel"), NORMAL, self.reject),
-                              ("continue", _("Continue"), DEFAULT, self._make_key)])
+        self.show_page(NAME, [
+            ("have", _("I Already Have an Account"), LEADING, self._have_one),
+            ("cancel", _("Cancel"), NORMAL, self.reject),
+            ("continue", _("Continue"), DEFAULT, self._make_key)])
+        self._update_name_buttons()
         self._name_edit.setFocus()
+
+    def _update_name_buttons(self, *_args) -> None:
+        if "continue" in self.buttons:
+            self.buttons["continue"].setEnabled(bool(self.name))
+
+    def _have_one(self) -> None:
+        self.have_account.emit()
+        self.reject()
 
     def _make_key(self) -> None:
         if self._secret is None:
@@ -599,204 +639,74 @@ class CreateAccountWindow(_AmberSteps, AssistantWindow):
 
     def _build_backup(self) -> None:
         widget, col = page()
-        col.addWidget(text_label(_("Save a Way Back In"), "title"))
+        col.addWidget(text_label(_("Keep Your Key Safe"), "title"))
         col.addWidget(text_label(
-            _("Nostr has no password reset. Your private key works like a password "
-              "that can never be changed, and it is the only way back into this "
-              "account. Save a backup now.")))
+            _("It always gets you back into your account. There is no “forgot password” "
+              "here: nobody can replace the key, not even us.")))
         self.backup_form = BackupForm(secret=lambda: self._secret,
                                       choose_path=self._choose_path,
-                                      write_file=self._write_file, is_dark=self._is_dark)
+                                      write_file=self._write_file, part_of_setup=True,
+                                      is_dark=self._is_dark)
         self.backup_form.backed_up.connect(self._backup_done)
+        self.backup_form.can_save.connect(self._can_save)
+        self.backup_form.more.toggled.connect(lambda _shown: self.fit_page())
         col.addWidget(self.backup_form)
+        self._error = text_label("", "error")
+        self._error.hide()
+        col.addWidget(self._error)
         col.addStretch(1)
         self.add_page(BACKUP, widget)
 
     def _show_backup(self) -> None:
+        buttons = [("back", _("Go Back"), LEADING, self._show_name)]
+        if self._backed_up:
+            buttons.append(("continue", _("Continue"), DEFAULT, self._finish))
+        else:
+            buttons += [("later", _("Later"), NORMAL, self._skip_backup),
+                        ("save", _("Save File…"), DEFAULT, self.backup_form.save_protected)]
+        self.show_page(BACKUP, buttons)
         self.backup_form.refresh()
-        self.show_page(BACKUP, [("back", _("Go Back"), LEADING, self._show_name),
-                                ("skip", _("Skip for Now"), NORMAL, self._skip_backup),
-                                ("continue", _("Continue"), DEFAULT, self._show_choose)])
-        self._update_backup_buttons()
-        self.backup_form.password.setFocus()
+        if self._backed_up:
+            self.buttons["continue"].setFocus()
+        else:
+            self.backup_form.password.setFocus()
 
-    def _update_backup_buttons(self) -> None:
-        if "continue" in self.buttons:
-            self.buttons["continue"].setEnabled(self._backed_up)
-        if "skip" in self.buttons:
-            self.buttons["skip"].setVisible(not self._backed_up)
+    def _can_save(self, able: bool) -> None:
+        if "save" in self.buttons:
+            self.buttons["save"].setEnabled(able)
 
     def _backup_done(self, _note: str) -> None:
         self._backed_up = True
-        self._update_backup_buttons()
+        self._show_backup()
 
     def _skip_backup(self) -> None:
         choice = ask(self, title=_("Continue without a backup?"),
                      message=_("If this computer is lost or reset, nobody can get this "
-                               "account back for you."),
+                               "account back for you. You can save a backup any time: "
+                               "Publish > Account > Back Up Account."),
                      caution=True, is_dark=self._is_dark, buttons=(
                          Button(_("Continue Without Backup"), True, DESTRUCTIVE),
                          Button(_("Save a Backup"), False, ALERT_DEFAULT)), nostr=True)
         if choice is True:
-            self._show_choose()
+            self._finish()
 
-    # -- where the key lives ---------------------------------------------------
+    # -- the account -----------------------------------------------------------
 
-    def _build_choose(self) -> None:
-        widget, col = page(12)
-        col.addWidget(text_label(_("Choose How to Sign In"), "title"))
-        col.addWidget(text_label(_("You can change this later.")))
-        self._choice_local = QRadioButton(_("Keep the key on this computer"))
-        self._choice_local.setChecked(True)
-        col.addWidget(self._choice_local)
-        col.addWidget(self._indented(text_label(
-            _("MyEditor keeps your private key in a file only your user account can "
-              "read, and signs for you. The quickest way to start."), "muted")))
-        self._choice_amber = QRadioButton(_("Use a signer app on your phone"))
-        col.addWidget(self._choice_amber)
-        col.addWidget(self._indented(text_label(
-            _("Your private key lives in Amber on your Android phone, and you approve "
-              "what MyEditor signs there. Safer, and a few more steps."), "muted")))
-        self._choose_error = text_label("", "error")
-        self._choose_error.hide()
-        col.addWidget(self._choose_error)
-        col.addStretch(1)
-        self.add_page(CHOOSE, widget)
-
-    @staticmethod
-    def _indented(child: QWidget) -> QWidget:
-        box = QWidget()
-        row = QHBoxLayout(box)
-        row.setContentsMargins(26, 0, 0, 0)
-        row.addWidget(child)
-        return box
-
-    def _show_choose(self) -> None:
-        self._choose_error.hide()
-        self.show_page(CHOOSE, [("back", _("Go Back"), LEADING, self._show_backup),
-                                ("continue", _("Continue"), DEFAULT, self._chosen)])
-
-    def _chosen(self) -> None:
-        if self._choice_amber.isChecked():
-            self._show_amber_get()
-        else:
-            self._finish_local()
-
-    def _finish_local(self) -> None:
+    def _finish(self) -> None:
         profile = local_profile(self._pubkey)
         profile.display_name = self.name
         try:
             self._vault.store(self._secret)
             self._store.upsert(profile)
         except OSError:
-            self._choose_error.setText(KEY_NOT_SAVED)
-            self._choose_error.show()
+            self._error.setText(KEY_NOT_SAVED)
+            self._error.show()
+            self.fit_page()
             return
-        self._start_setup(profile, saved_detail=_("Your key is kept on this computer."))
-
-    # -- Amber (the pages are _AmberSteps') ------------------------------------------
-
-    def _before_amber(self) -> None:
-        self._show_choose()
-
-    def _amber_paired(self, profile) -> None:
-        """Amber signs as the new account: save it and set it up."""
-        profile.display_name = self.name or profile.display_name
-        try:
-            self._store.upsert(profile)
-        except OSError:
-            self._connect_error.setText(_("This account couldn’t be saved on this "
-                                          "computer. Make sure the disk has free space, "
-                                          "then try again."))
-            self._connect_error.show()
-            return
-        self._start_setup(profile, saved_detail=_("Amber holds your key."))
-
-    # -- setup -------------------------------------------------------------------
-
-    def _build_setup(self) -> None:
-        widget, col = page(14)
-        col.addWidget(text_label(_("Setting Up Your Account"), "title"))
-        self._setup_intro = text_label("")
-        col.addWidget(self._setup_intro)
-        self._steps = StepList([
-            (STEP_SAVED, _("Account saved")),
-            (STEP_RELAYS, _("Telling Nostr apps where your posts are")),
-            (STEP_PROFILE, _("Publishing your profile")),
-        ])
-        col.addWidget(self._steps)
-        self._setup_note = text_label("", "muted")
-        col.addWidget(self._setup_note)
-        col.addStretch(1)
-        self.add_page(SETUP, widget)
-
-    def _start_setup(self, profile, *, saved_detail: str) -> None:
-        self._profile = profile
-        # The key now lives in the vault or in Amber; this window no longer
-        # needs a copy of it.
+        # The key lives in the vault now; this window needs no copy of it.
         self._secret = None
-        remote = not getattr(profile, "is_local", False)
-        self._setup_intro.setText(
-            _("Approve the requests in Amber when it asks.") if remote else
-            _("MyEditor tells the Nostr network about your new account."))
-        self._steps.set_state(STEP_SAVED, "done", saved_detail)
-        self._steps.set_state(STEP_RELAYS, "active")
-        self._steps.set_state(STEP_PROFILE, "pending")
-        self._show_working()
-        report = SetupReport(self)
-        report.step.connect(self._steps.set_state)
-        report.finished.connect(self._on_setup_finished)
-        self._report = report
-        self.account_ready.emit(profile, self.name, report)
-
-    def _show_working(self) -> None:
-        self._setup_note.setTextFormat(Qt.PlainText)
-        self._setup_note.setText(CLOSE_ANY_TIME)
-        self._setup_note.setAccessibleName("")
-        self.show_page(SETUP, [("close", _("Close"), NORMAL, self.accept)])
-
-    def _on_setup_finished(self, ok: bool, message: str) -> None:
-        if ok:
-            self._show_done()
-            return
-        # Said once, under the steps (lessons 36): what did not happen, the
-        # one sentence why and what to do; what finishing later does is
-        # the Finish Later button's tooltip.
-        title = (_("Your name isn’t published yet")
-                 if self._steps.state(STEP_PROFILE) == "error"
-                 else _("Your account isn’t published yet"))
-        sentence = message or _(failures.CHECK_CONNECTION)
-        self._setup_note.setTextFormat(Qt.RichText)
-        self._setup_note.setText(failures.markup(title, sentence))
-        self._setup_note.setAccessibleName(failures.spoken(title, sentence))
-        buttons = [("later", _("Finish Later"), NORMAL, self.accept)]
-        if self._report is not None and self._report.retry is not None:
-            buttons.append(("retry", _("Try Again"), DEFAULT, self._retry_setup))
-        self.show_page(SETUP, buttons)
-        self.buttons["later"].setToolTip(FINISH_LATER)
-
-    def _retry_setup(self) -> None:
-        self._steps.set_state(STEP_RELAYS, "active")
-        self._steps.set_state(STEP_PROFILE, "pending")
-        self._show_working()
-        self._report.retry()
-
-    # -- done ----------------------------------------------------------------------
-
-    def _build_done(self) -> None:
-        widget, col = page()
-        col.addWidget(text_label(_("You’re All Set"), "title"))
-        self._done_text = text_label("")
-        col.addWidget(self._done_text)
-        col.addStretch(1)
-        self.add_page(DONE, widget)
-
-    def _show_done(self) -> None:
-        who = self.name or short_npub(self._pubkey)
-        self._done_text.setText(
-            _("{name} is ready. You can publish notes and articles, and keep private "
-              "drafts that follow you to every device.").format(name=who))
-        self.show_page(DONE, [("done", _("Done"), DEFAULT, self.accept)])
+        self.account_ready.emit(profile, self.name)
+        self.accept()
 
     def done(self, result: int) -> None:
         self._secret = None
@@ -804,7 +714,7 @@ class CreateAccountWindow(_AmberSteps, AssistantWindow):
 
 
 # =============================================================================
-# Restore Account
+# Move to Signer App, and Restore Account
 # =============================================================================
 
 class MoveToSignerWindow(_AmberSteps, AssistantWindow):
@@ -823,7 +733,7 @@ class MoveToSignerWindow(_AmberSteps, AssistantWindow):
 
     def __init__(self, *, secret: bytes, name: str, connect_signer: Callable[..., None],
                  is_dark: bool = True, parent=None) -> None:
-        super().__init__(_("Move Key to Signer App"), is_dark=is_dark, parent=parent)
+        super().__init__(_("Move Key to an App"), is_dark=is_dark, parent=parent)
         self._secret = secret
         self._pubkey = crypto.get_public_key(secret).hex()
         self._name = name
@@ -835,14 +745,13 @@ class MoveToSignerWindow(_AmberSteps, AssistantWindow):
 
     def _build_intro(self) -> None:
         widget, col = page()
-        col.addWidget(text_label(_("Move Your Key to a Signer App"), "title"))
+        col.addWidget(text_label(_("Move Your Key to an App"), "title"))
         col.addWidget(text_label(
-            _("Your private key is kept on this computer now. A signer app on your "
-              "phone can keep it instead, and asks you before anything is signed. "
-              "MyEditor then signs through the app.")))
+            _("Your key is kept on this computer now. An app on your phone can keep it "
+              "instead, and asks you each time MyEditor needs it.")))
         col.addWidget(text_label(
-            _("Before you start, make sure you have a backup of this account "
-              "(Nostr > Back Up Account…). It is the way back if your phone is lost."),
+            _("Before you start, make sure you have a backup of this account (Publish > "
+              "Account > Back Up Account…). It is the way back if your phone is lost."),
             "muted"))
         col.addStretch(1)
         self.add_page(INTRO, widget)
@@ -876,7 +785,7 @@ class RestoreAccountWindow(AssistantWindow):
 
     def __init__(self, *, store, vault, is_dark: bool = True, open_file=None, parent=None):
         """``open_file()`` returns the chosen file's text or None; a seam for tests."""
-        super().__init__(_("Restore Nostr Account"), is_dark=is_dark, parent=parent)
+        super().__init__(_("Restore Account"), is_dark=is_dark, parent=parent)
         self._store = store
         self._vault = vault
         self._open_file = open_file or self._choose_file

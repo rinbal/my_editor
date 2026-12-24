@@ -5,7 +5,7 @@
 What must hold: it reads the account's list before anything can change,
 and says so when it can't (with Try Again); an address is added only
 when it can be a relay for drafts (wss://, or ws:// on this computer),
-once, and at most ten; Use My Usual Relays empties the form and Save
+once, and at most ten; Automatic empties the form and Save
 makes it so; Save moves the drafts, with progress, before it publishes
 the encrypted list and moves the drafts' routing; a save that failed
 says why, with the cause, and keeps the sheet; a relay being left that
@@ -155,7 +155,7 @@ def test_it_reads_first_and_edits_what_it_read():
     sheet, _saved = open_sheet(Lists(["wss://mine.example"]))
     assert sheet.state == EDITING and sheet.chosen() == ["wss://mine.example"]
     assert sheet._summary.text() == "Drafts are saved only on these relays:"
-    assert words(sheet) == ["Use My Usual Relays", "Cancel", "Save"]
+    assert words(sheet) == ["Cancel", "Save"]
     assert not sheet.buttons["save"].isEnabled()          # nothing changed yet
     assert sheet.buttons["save"].isDefault()
     assert unnamed_controls(sheet) == []
@@ -177,7 +177,12 @@ def test_an_account_without_a_list_shows_its_usual_relays():
     sheet, _saved = open_sheet(Lists([]))
     assert sheet._summary.text() == "Drafts are kept on your usual relays:"
     assert shown(sheet) == USUAL and sheet.chosen() == []
-    assert not sheet.buttons["usual"].isEnabled() and not sheet._remove.isEnabled()
+    # Automatic is what is chosen, and no address is in sight before the
+    # other is.
+    assert sheet.automatic.isChecked() and not sheet._own_relays.isVisibleTo(sheet)
+    sheet.own.click()
+    assert sheet._own_relays.isVisibleTo(sheet) and not sheet._remove.isEnabled()
+    assert not sheet.buttons["save"].isEnabled()          # none added yet
 
 
 def test_adding_a_relay_takes_the_place_of_the_usual_ones():
@@ -186,7 +191,7 @@ def test_adding_a_relay_takes_the_place_of_the_usual_ones():
     assert shown(sheet) == [("wss://mine.example", True)]
     assert sheet.chosen() == ["wss://mine.example"]
     assert sheet._summary.text() == "Drafts will be saved only on these relays:"
-    assert sheet.buttons["usual"].isEnabled() and sheet.buttons["save"].isEnabled()
+    assert sheet.buttons["save"].isEnabled()
 
 
 def test_the_usual_relays_come_back_when_none_is_chosen():
@@ -196,7 +201,7 @@ def test_the_usual_relays_come_back_when_none_is_chosen():
     assert shown(sheet) == USUAL and sheet.chosen() == []
     assert sheet._summary.text() == "Drafts will be kept on your usual relays:"
     sheet2, _saved2 = open_sheet(Lists(["wss://mine.example"]))
-    sheet2.buttons["usual"].click()
+    sheet2.automatic.click()
     assert shown(sheet2) == USUAL and sheet2.chosen() == []
 
 
@@ -211,6 +216,8 @@ def test_the_focus_starts_on_the_list_or_on_the_field():
     assert sheet.focusWidget() is sheet._list
     assert sheet._scroll.focusPolicy() == Qt.FocusPolicy.NoFocus   # no invisible Tab stop
     sheet, _saved = open_sheet(Lists([]))
+    assert sheet.focusWidget() is sheet.automatic
+    sheet.own.click()
     assert sheet.focusWidget() is sheet._field
 
 
@@ -223,8 +230,8 @@ def said(sheet) -> str:
 def test_a_list_the_signer_could_not_decrypt_says_so():
     sheet, _saved = open_sheet(Lists([], readable=False, failure=UNDECRYPTED))
     assert sheet.state == READ_FAILED and sheet._error.text() == (
-        "<b>Where your drafts are kept couldn’t be read</b><br>Your signer app didn’t decrypt "
-        "it: open it and try again.")
+        "<b>Where your drafts are kept couldn’t be read</b><br>Your key app didn’t open "
+        "it: open the app and try again.")
 
 
 def test_a_list_that_could_not_be_read_is_not_edited_and_offers_try_again():
@@ -288,7 +295,7 @@ def test_removing_a_relay():
 def test_use_my_usual_relays_empties_the_form_and_save_makes_it_so():
     lists = Lists(["wss://mine.example"])
     sheet, saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     assert sheet.chosen() == [] and sheet._summary.text() == (
         "Drafts will be kept on your usual relays:")      # once saved, not yet
     assert lists.saves == []                              # nothing changes before Save
@@ -299,7 +306,7 @@ def test_use_my_usual_relays_empties_the_form_and_save_makes_it_so():
 def test_it_says_that_drafts_move_with_the_setting():
     sheet, _saved = open_sheet(Lists([]))
     texts = [label.text() for label in sheet.findChildren(type(sheet._summary))]
-    assert any("When you change this, your drafts move with it." in text for text in texts)
+    assert any("Your drafts move there when you save." in text for text in texts)
 
 
 def test_a_save_that_failed_says_why_and_keeps_the_sheet():
@@ -320,15 +327,15 @@ def test_a_save_that_failed_says_why_and_keeps_the_sheet():
              "The version on the network is dated ahead of this computer’s clock: let this "
              "computer set its date and time automatically, then try again.", ""),
             (list_failed(FAILED, CAUSE_SIGNER),
-             "Your signer app ran into a problem: open it and try again.", ""),
+             "Your key app ran into a problem: open it and try again.", ""),
             (SaveOutcome(MoveOutcome(total=2, moved=1, not_moved=("x",))),
              "Some drafts couldn’t be moved: check your internet connection and try again.", ""),
             (SaveOutcome(MoveOutcome(total=2, moved=1, not_moved=("x",), refused=True)),
              "The relays your drafts would move to turned some of them down: choose other "
              "relays and try again.", ""),
             (SaveOutcome(MoveOutcome(total=1, moved=1, unreadable=("wss://mine.example",))),
-             "Some relays being left didn’t give your drafts back: approve signing in to them "
-             "if your signer app asks, then try again, or choose other relays.",
+             "Some relays being left didn’t give your drafts back: approve signing in to "
+             "them if your key app asks, then try again, or choose other relays.",
              "wss://mine.example")):
         sheet, saved = open_sheet(Lists([], answer=answer))
         add(sheet, "wss://mine.example")
@@ -343,7 +350,7 @@ def test_a_save_that_failed_says_why_and_keeps_the_sheet():
 def test_a_relay_being_left_that_did_not_answer_offers_save_anyway():
     lists = Lists([MINE], answer=SaveOutcome(MoveOutcome(unread=(MINE,))))
     sheet, saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     sheet.buttons["save"].click()
     assert said(sheet) == (
         "The setting wasn’t saved. Some relays being left didn’t answer: check your internet "
@@ -361,7 +368,7 @@ def test_after_a_failed_save_the_summary_does_not_state_the_form_as_the_setting(
     lists = Lists([MINE], answer=SaveOutcome(MoveOutcome(unread=(MINE,))))
     sheet, _saved = open_sheet(lists)
     assert sheet._summary.text() == "Drafts are saved only on these relays:"
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     sheet.buttons["save"].click()
     assert said(sheet).endswith("leave the drafts kept only there behind.")
     assert sheet._summary.text() == "Drafts will be kept on your usual relays:"
@@ -374,7 +381,7 @@ def test_a_relay_that_sends_only_its_newest_drafts_is_named_for_that_and_can_be_
     # could not get past it.
     lists = Lists([MINE], answer=SaveOutcome(MoveOutcome(unpaged=(MINE,))))
     sheet, saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     sheet.buttons["save"].click()
     assert said(sheet) == (
         "The setting wasn’t saved. Some relays being left send only their newest drafts: "
@@ -393,7 +400,7 @@ def test_relays_agreed_to_leave_add_up_while_the_choice_stays():
     second = "wss://second.example"
     lists = Lists([MINE, second], answer=SaveOutcome(MoveOutcome(unread=(MINE,))))
     sheet, saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     sheet.buttons["save"].click()
     lists.answer = SaveOutcome(MoveOutcome(unread=(second,)))
     sheet.buttons["anyway"].click()
@@ -414,7 +421,7 @@ def test_save_anyway_goes_once_the_choice_changes():
     assert words(sheet)[0] == "Save Anyway"
     sheet._list.setCurrentRow(0)
     sheet._remove.click()                                 # another choice now
-    assert words(sheet) == ["Use My Usual Relays", "Cancel", "Save"]
+    assert words(sheet) == ["Cancel", "Save"]
     assert not sheet._error.isVisibleTo(sheet)
 
 
@@ -426,7 +433,7 @@ def test_drafts_left_on_a_relay_that_went_quiet_are_followed_quietly(caplog):
     lists = Lists([MINE], answer=SaveOutcome(MoveOutcome(), WriteOutcome(WRITTEN),
                                              left_behind=(MINE,)))
     sheet, saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     with caplog.at_level(logging.INFO, logger="nostr.ui.draft_relays_sheet"):
         sheet.buttons["save"].click()
     assert saved == [[]] and not sheet.isVisible()
@@ -436,7 +443,7 @@ def test_drafts_left_on_a_relay_that_went_quiet_are_followed_quietly(caplog):
 def test_a_list_changed_elsewhere_is_read_again_and_not_written_over():
     lists = Lists([MINE], answer=list_failed(FAILED, CAUSE_CHANGED))
     sheet, saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     lists.relays = ["wss://else.example"]                 # as the other device left it
     sheet.buttons["save"].click()
     assert saved == [] and sheet.state == EDITING
@@ -448,7 +455,7 @@ def test_a_list_changed_elsewhere_is_read_again_and_not_written_over():
 def test_moving_the_drafts_is_counted():
     lists = Lists([MINE], answer=None)
     sheet, _saved = open_sheet(lists)
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     sheet.buttons["save"].click()
     assert sheet._busy_label.text() == "Reading your drafts…"
     assert sheet._progress.maximum() == 0                 # not counted yet
@@ -508,7 +515,7 @@ def test_save_moves_the_drafts_then_publishes_the_list_and_drafts_follow_it():
     sheet, saved = open_sheet(lists)
     relays.run()
     assert sheet.state == EDITING and sheet.chosen() == [MINE]
-    sheet.buttons["usual"].click()
+    sheet.automatic.click()
     sheet.buttons["save"].click()
     relays.run(rounds=20)
     assert saved == [[]] and not sheet.isVisible()
@@ -609,7 +616,7 @@ def test_the_person_asking_again_lets_a_declined_sign_in_be_asked_again():
 @pytest.mark.parametrize("mac", [True, False])
 def test_a_button_that_dims_itself_hands_the_focus_to_save(monkeypatch, mac):
     # Review L1 of the merge: on Windows and Linux, Return pressed the
-    # focused Use My Usual Relays, which then dimmed itself; the focus fell
+    # focused Remove, which then dimmed itself; the focus fell
     # to Cancel, which took the default, and the next Return dropped the
     # change. The focus goes to the sheet's action, Save, on every system
     # (on a Mac the focused button is pressed with Space).
@@ -619,13 +626,14 @@ def test_a_button_that_dims_itself_hands_the_focus_to_save(monkeypatch, mac):
     sheet.activateWindow()
     settle()                                        # in front, as when a person uses it
     try:
-        usual = sheet.buttons["usual"]
-        usual.setFocus(Qt.FocusReason.TabFocusReason)
+        sheet._list.setCurrentRow(0)
+        remove = sheet._remove
+        remove.setFocus(Qt.FocusReason.TabFocusReason)
         settle()
         QTest.keyClick(QApplication.focusWidget(),
                        Qt.Key.Key_Space if mac else Qt.Key.Key_Return)
         settle()
-        assert not usual.isEnabled()                    # pressed, and dimmed itself
+        assert not remove.isEnabled()                   # pressed, and dimmed itself
         assert QApplication.focusWidget() is sheet._action
         assert sheet._action.text() == "Save"
     finally:

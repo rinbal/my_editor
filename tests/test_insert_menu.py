@@ -26,7 +26,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from tests.app_process import run_window_script  # noqa: E402
 
 COMMANDS = ("insert.image", "insert.table", "insert.divider", "insert.code_block",
-            "insert.footnote", "insert.link")
+            "insert.equation", "insert.footnote", "insert.link")
 
 SCRIPT = r"""
 import json, os, sys
@@ -150,8 +150,8 @@ def test_each_insert_command_does_what_it_says(r, kind):
 
 def test_the_toolbar_button_opens_the_same_menu(r):
     assert r["button_menu"]
-    assert r["without"] == ["insert.link", *COMMANDS[:5]]
-    assert r["with"] == ["insert.link", *COMMANDS[:5], "nostr.insert_mention",
+    assert r["without"] == ["insert.link", *COMMANDS[:-1]]
+    assert r["with"] == ["insert.link", *COMMANDS[:-1], "nostr.insert_mention",
                          "nostr.insert_reference", "nostr.insert_image",
                          "nostr.insert_audio_video"]
 
@@ -176,8 +176,6 @@ def shown(menu):
 
 
 from PySide6.QtWidgets import QMenu
-nostr = next(o for o in w.act_insert_mention.associatedObjects()
-             if isinstance(o, QMenu) and o is not w.m_insert)
 r = {}
 w.m_insert.aboutToShow.emit()
 r["insert"] = shown(w.m_insert)
@@ -186,11 +184,6 @@ r["same_actions"] = all(a in w.m_insert.actions() for a in (
     w.act_link, w.act_insert_mention, w.act_nostr_insert_image))
 w.m_insert.aboutToHide.emit()
 r["after"] = [w.act_link.text(), w.act_insert_mention.text(), w.act_nostr_insert_image.text()]
-nostr.aboutToShow.emit()
-r["nostr"] = [a.text() for a in nostr.actions() if a.objectName() in (
-    "nostr.insert_image", "nostr.insert_mention", "nostr.insert_reference",
-    "nostr.insert_audio_video")]
-nostr.aboutToHide.emit()
 r["slash"] = [item.title or item.action.text() for item in w._slash_items("")
               if item.section == "insert"]
 context = QMenu(w)
@@ -204,16 +197,14 @@ print("RESULT " + json.dumps(r))
 
 def test_the_insert_menu_says_what_it_inserts_without_insert(tmp_path):
     """Pages' Insert menu says "Table" and "Choose…", never "Insert Table":
-    the menu's name says the verb. The Nostr menu keeps the verb, and both
-    menus hold the same commands, with one key and one state."""
+    the menu's name says the verb. Elsewhere the same commands keep it,
+    with one key and one state."""
     r = run_window_script(WORDING_SCRIPT, tmp_path)
-    assert r["insert"] == ["Link…", "Image…", "Table…", "Divider", "Code Block", "Footnote",
-                           "Mention…", "Note or Article…", "From Media Library…",
+    assert r["insert"] == ["Link…", "Image…", "Table…", "Divider", "Code Block", "Equation",
+                           "Footnote", "Mention…", "Short Post or Article…", "From Media Library…",
                            "Audio or Video…"]
     assert r["link_key"] == "Ctrl+K" and r["same_actions"]
     assert r["after"] == ["Add Link…", "Insert Mention…", "Insert from Media Library…"]
-    assert r["nostr"] == ["Insert from Media Library…", "Insert Mention…",
-                          "Insert Note or Article…", "Insert Audio or Video…"]
-    assert r["slash"] == ["Link…", "Footnote", "Image…", "Photo Group…", "From Media Library…",
-                          "Mention…", "Note or Article…", "Audio or Video…"]
+    assert r["slash"] == ["Link…", "Equation", "Footnote", "Image…", "Photo Group…",
+                          "From Media Library…", "Mention…", "Short Post or Article…", "Audio or Video…"]
     assert not any(title.startswith("Insert") for title in r["context"])

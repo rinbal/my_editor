@@ -48,7 +48,7 @@ def test_nothing_measured_yet_is_indeterminate_and_says_what_it_waits_for():
     assert progress.words() == "Preparing…"
     progress.signing(remote=True)
     assert progress.fraction() is None
-    assert progress.words() == "Waiting for your signer app…"
+    assert progress.words() == "Waiting for your key app…"
 
 
 def test_bytes_handed_over_at_once_do_not_fill_the_indicator():

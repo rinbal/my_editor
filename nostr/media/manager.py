@@ -447,6 +447,51 @@ class AssetManager(QObject):
         asset = self.adopt_bytes(data)
         return asset.key if asset is not None else None
 
+    def expect(self, sha256: str, *, mime: str, size: int, name: str) -> Optional[DocumentAsset]:
+        """Know a file of a draft made on another computer by what the
+        draft says of it, before its bytes are here (:meth:`take`): its
+        document shows its place, its name and its card. It is on this
+        computer only, as far as anyone else can tell. None when refused."""
+        sha, mime = (sha256 or "").lower(), (mime or "").lower()
+        if not is_sha256(sha) or (mime not in ADOPTABLE_MIMES
+                                  and media_files.kind_of(mime) is None):
+            return None
+        existing = self._index.get(sha)
+        if existing is not None:
+            return existing
+        now = int(time.time())
+        asset = DocumentAsset(sha256=sha, mime=mime, size=int(size or 0), alt=name,
+                              upload_state=AssetState.LOCAL, created_at=now, updated_at=now,
+                              from_library=False)
+        self._index.put(asset)
+        self.asset_added.emit(sha)
+        return asset
+
+    def take(self, sha256: str, data: bytes) -> bool:
+        """The bytes of a file :meth:`expect` named arrived: kept, and shown
+        in every document that names it. False when they are not that file,
+        are no picture this app shows, or can't be kept."""
+        sha = (sha256 or "").lower()
+        asset = self._index.get(sha)
+        if asset is None or not data or hashlib.sha256(data).hexdigest() != sha:
+            return False
+        if not asset.is_media:
+            # The bytes decide the type, as for a picture put in here.
+            sniffed = sniff_image_mime(data)
+            if sniffed not in ADOPTABLE_MIMES or len(data) > MAX_ASSET_BYTES:
+                return False
+            asset.mime = sniffed
+            asset.width, asset.height = self._dimensions_of(data)
+        try:
+            self._blob_store.put_bytes(data)
+        except OSError:
+            return False
+        asset.size = len(data)
+        asset.updated_at = int(time.time())
+        self._index.put(asset)
+        self.asset_changed.emit(sha)
+        return True
+
     def adopt_library_file(
         self,
         *,

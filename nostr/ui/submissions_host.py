@@ -116,6 +116,7 @@ class Ports:
     - ``zap_address(pubkey, answer)``: the lightning address a profile
       names (``""`` for none, None when it couldn't be told);
       ``edit_profile()``: Edit Profile for the account in use.
+    - ``published(event)``: an accepted article went out from here.
     """
 
     standup: Callable
@@ -140,6 +141,7 @@ class Ports:
     zap_address: Callable = lambda pubkey, answer: answer(None)
     edit_profile: Callable = lambda: None
     logo_of: Callable = lambda address: None
+    published: Callable = lambda event: None
 
 
 class SubmissionsHost(QObject):
@@ -543,6 +545,8 @@ class SubmissionsHost(QObject):
         open_here = any(sheet is not None and shiboken6.isValid(sheet) and sheet.isVisible()
                         and sheet.run is run
                         for sheet in (self._publish_sheet, self._correction_sheet))
+        if run.stage is Stage.DONE and run.signed_article is not None:
+            self._ports.published(run.signed_article)
         # A refusal stays in the detail's own words (RG-M4-c 7): not said twice.
         if run.stage is Stage.CHANGED:
             self._say_in_place(run.sid, run.words)

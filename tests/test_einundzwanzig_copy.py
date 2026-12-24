@@ -42,8 +42,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the tree, including in the test that forbids it.
 EM_DASH = "\u2014"
 
+# ("Key app" is what the app that signs on the phone is called everywhere.)
 JARGON = re.compile(
-    r"nip-?98|nip-?46|nip-?05|bolt-?11|\bkind\b|\b[45]\d\d\b|api|key|http|json|"
+    r"nip-?98|nip-?46|nip-?05|bolt-?11|\bkind\b|\b[45]\d\d\b|api|key(?! app)|http|json|"
     r"nostr|pubkey|npub|signature|header|token|null|bech32|lnurl|webhook|btcpay",
     re.IGNORECASE,
 )

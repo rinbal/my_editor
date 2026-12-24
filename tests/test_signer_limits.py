@@ -26,9 +26,9 @@ from tests.outbox_fakes import (
 # 65,063 bytes of content: the signed event's answer is exactly 65,471
 # bytes, the most a signer app's answer may hold (contract 12.5).
 LARGEST = 65_063
-TOO_LONG = ("This is too long to be signed through your signer app: shorten it or split it "
+TOO_LONG = ("This is too long to be signed through your key app: shorten it or split it "
             "into parts.")
-OFFERED = ("This is too long to be signed through your signer app: shorten it, or sign it "
+OFFERED = ("This is too long to be signed through your key app: shorten it, or sign it "
            "with your key kept on this computer.")
 ANSWER = VECTORS["signer_answer"]
 
@@ -112,8 +112,7 @@ def test_the_words_are_german_too():
                                            key_here=lambda: True)
     finally:
         i18n.install("en")
-    assert words == ("Das ist zu lang, um über deine Signer-App signiert zu werden: Kürze "
-                     "es, oder signiere es mit deinem Schlüssel auf diesem Computer.")
+    assert words == ("Das ist zu lang, um über deine Schlüssel-App signiert zu werden: Kürze es, oder signiere es mit deinem Schlüssel auf diesem Computer.")
 
 
 # -- publishing --------------------------------------------------------------------
@@ -153,12 +152,11 @@ def test_a_note_too_long_for_the_signer_app_fails_before_the_app_is_asked():
 
 @pytest.mark.parametrize("client, words", [
     (FakeClient(fail="timed out waiting for signer"),
-     "Your signer app didn’t answer: open it and try again."),
+     "Your key app didn’t answer: open it and try again."),
     (FakeClient(fail="user rejected"),
-     "Your signer app declined the request: allow it there and try again."),
+     "Your key app declined the request: allow it there and try again."),
     (FakeClient(tamper=lambda event: dict(event, content="something else")),
-     "Your signer app signed something other than what was asked: nothing was sent, so try "
-     "again."),
+     "Your key app signed something other than what was asked: nothing was sent, so try again."),
 ])
 def test_a_publish_the_signer_did_not_do_holds_one_plain_sentence(client, words):
     """Lessons 36 and 26: the reason is for Details; what is shown is one

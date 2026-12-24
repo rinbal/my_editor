@@ -184,10 +184,10 @@ def test_the_review_sheet_goes_when_it_closes(tmp_path):
     import shiboken6
     from PySide6.QtCore import QCoreApplication, QEvent
     from nostr.ui.image_review_dialog import ImageReviewDialog
-    from nostr.ui.imports_window import ImportsWindow
+    from nostr.ui.imports_tab import ImportsTab
     from tests.test_imports_create import Jobs, make_controller
     controller = make_controller(tmp_path, Jobs())
-    window = ImportsWindow(controller)
+    window = ImportsTab(controller)
     opened = []
     original = ImageReviewDialog.open
     ImageReviewDialog.open = lambda dialog: opened.append(dialog)

@@ -24,7 +24,7 @@ from typing import Any, Callable, List, Mapping, Optional, Sequence, Tuple
 
 import feedparser
 
-from .clean import first_image, is_cover_worthy
+from .clean import first_image, is_cover_worthy, one_line
 from .dates import to_unix
 from .urls import is_web, whole_url
 
@@ -34,7 +34,9 @@ FeedFormat = str  # one of: "rss", "atom", "jsonfeed"
 
 @dataclass(frozen=True)
 class FeedItem:
-    """One normalised entry from a feed of any supported format."""
+    """One normalised entry from a feed of any supported format. Its title,
+    its author and its categories are cleaned here (clean.one_line),
+    whichever reader made it."""
 
     guid: str
     title: str
@@ -64,16 +66,25 @@ class FeedItem:
     # such a post reads its own page for the whole text.
     partial: bool = False
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "title", one_line(self.title))
+        object.__setattr__(self, "author", one_line(self.author) or None)
+        object.__setattr__(self, "categories", tuple(map(one_line, self.categories)))
+
 
 @dataclass(frozen=True)
 class Feed:
-    """A parsed feed envelope and its items."""
+    """A parsed feed envelope and its items; its name is cleaned as a
+    post's title is."""
 
     format: FeedFormat
     title: str
     link: Optional[str]
     description: Optional[str]
     items: Tuple[FeedItem, ...] = field(default_factory=tuple)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "title", one_line(self.title))
 
 
 def with_whole_links(feed: Feed, address: Optional[str]) -> Feed:
@@ -139,8 +150,9 @@ def _as_html(value: str, kind: str) -> str:
 
 
 def _plain_title(entry: Mapping[str, Any]) -> str:
-    """A title as plain text: one written as HTML (Atom ``type="html"``,
-    an RSS title in CDATA) loses its tags and entities."""
+    """The title of a post or of the feed as plain text: one written as
+    HTML (Atom ``type="html"``, an RSS title in CDATA) loses its tags and
+    entities."""
     title = _clean_str(entry.get("title"))
     kind = ((entry.get("title_detail") or {}).get("type") or "").lower()
     if "html" in kind:
@@ -308,7 +320,7 @@ def _parse_rss(parsed: Any) -> Feed:
     ]
     return Feed(
         format="rss",
-        title=_clean_str(channel.get("title")),
+        title=_plain_title(channel),
         link=_clean_str(channel.get("link")) or None,
         description=_clean_str(channel.get("description")) or None,
         items=tuple(items),
@@ -346,7 +358,7 @@ def _parse_atom(parsed: Any) -> Feed:
     ]
     return Feed(
         format="atom",
-        title=_clean_str(head.get("title")),
+        title=_plain_title(head),
         link=_clean_str(head.get("link")) or None,
         description=_clean_str(head.get("subtitle")) or None,
         items=tuple(items),

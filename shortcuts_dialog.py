@@ -117,6 +117,7 @@ _GROUP_TITLES = {
     "View": pgettext("shortcut group", "View"),
     "Window": pgettext("shortcut group", "Window"),
     "Help": pgettext("shortcut group", "Help"),
+    "Nostr": pgettext("shortcut group", "Publish"),
     "PDF Reading": pgettext("shortcut group", "PDF Reading"),
 }
 

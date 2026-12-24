@@ -360,7 +360,7 @@ def test_the_german_texts_speak_the_glossarys_words_too():
     ("Copy profile link", "en", True), ("Profillink kopieren", "de", True),
     ("(no profiles)", "en", True), ("(keine Profile)", "de", True),
     ("Edit Profile…", "en", False), ("Profil bearbeiten …", "de", False),
-    ("Dein Signer", "de", True), ("deine Signer-Apps", "de", False),
+    ("Dein Signer", "de", True), ("deine Schlüssel-Apps", "de", False),
     ("Kind 1 when published.", "en", True), ("a short note (kind 1)", "en", True),
     ("Add to Profile", "en", False), ("Zum Profil hinzufügen", "de", False),
     ("Switch to profile", "en", True), ("Zum Profil wechseln", "de", True),

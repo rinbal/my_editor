@@ -1044,7 +1044,7 @@ def test_a_relay_left_behind_that_never_answers_does_not_hold_the_loading_line()
     store.set_loading(True)
     sync._open_subscription()
     relays.run(rounds=5)
-    assert not store.is_loading and said[-1].startswith("Loaded")
+    assert not store.is_loading and said[-1] == ""
     sync.stop()
     sync.deleteLater()
     settle()

@@ -81,6 +81,7 @@ def capture_editor_tab(ed) -> Optional[TabState]:
         details=identity.get("details"),
         front_matter=identity.get("front_matter"),
         language_link=identity.get("language_link"),
+        short_post=identity.get("short_post", ""),
     )
 
 
@@ -251,6 +252,7 @@ def resume_tab(window, tab: TabState, *, draft_type):
                      None if from_file else tab.front_matter,
                      record.get("newline") if record is not None else None,
                      draft_type=draft_type, language_link=tab.language_link)
+    window._reach.restore(ed, tab.short_post)
     index = _tab_index(window, ed)
     if index >= 0:
         window.tabs.setTabText(index, window._compose_tab_title(ed))
@@ -373,7 +375,7 @@ def restore_identity(ed, draft, article, article_author, details=None,
     if isinstance(draft, dict):
         ed._draft_binding = _dataclass_from(draft_type, draft)
     if are_tags(article):
-        ed._published_article = ArticleDetails.from_tags(article)
+        ed._published_article = ArticleDetails.from_tags(article, recovery=True)
         ed._published_author = article_author if isinstance(article_author, str) else ""
     if isinstance(matter, str):
         ed._front_matter = front_matter.split(matter)[0]
@@ -394,7 +396,7 @@ def _set_in_tab(details, front) -> Optional[ArticleDetails]:
     in the file's case, so a save writes them as they were."""
     if not are_tags(details):
         return None
-    restored = ArticleDetails.from_tags(details)
+    restored = ArticleDetails.from_tags(details, recovery=True)
     if front is None:
         return restored
     own = from_front_matter(front)

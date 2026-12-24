@@ -30,8 +30,9 @@
 - **Keep every file in your folders.** Add folders to the sidebar and see notes, pictures, films, PDFs and office documents, with Quick Look on **Space**. Rename or move a file, and the links in your notes follow.
 - **Edit spreadsheets.** Excel, OpenDocument and CSV files open as tables you can edit, with formulas in your language.
 - **Lock a note with a password.** It is encrypted in place, in an open format that opens without MyEditor too.
+- **Do science.** Equations in TeX between dollar signs, set as you read, and [LaTeX documents](docs/use/latex.md) made into a PDF with one click, all on your computer.
 - **Save, print and export** to HTML, PDF, RTF and R Markdown. HTML and PDF files carry their pictures inside.
-- **Publish to Nostr, if you like.** Send a note or an article to the open Nostr network, keep encrypted drafts across devices, and manage your media. It stays out of sight until you choose it.
+- **Publish, if you like.** Your text is private until you publish it, as an article or a short post, on the open Nostr network that belongs to no company. Bring your blog along, and keep private drafts on all your devices. It stays out of sight until you choose it.
 
 ## A closer look
 
@@ -99,5 +100,7 @@ python main.py                   # or: python main.py path/to/file.md
   </details>
 
   The German region and script names the language chooser shows, `nostr/language_display_names.json`, are Unicode CLDR data under the Unicode License V3, Copyright © 2015-2024 Unicode, Inc. ([LICENSES/Unicode-3.0.txt](LICENSES/Unicode-3.0.txt)); `scripts/cldr_display_names.py` makes the file again from a pinned CLDR release.
+
+  Equations are set by KaTeX, `formulas/katex/`, with its fonts and its chemistry extension: Copyright (c) 2013-2020 Khan Academy and other contributors, under the MIT licence ([formulas/katex/LICENSE](formulas/katex/LICENSE)). The chemistry extension, `mhchem.min.js`, is KaTeX's adaptation of MathJax's mhchem, Copyright (c) 2011-2015 The MathJax Consortium and Copyright (c) 2015-2018 Martin Hensel, under the Apache License 2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)).
 
 [chat]: https://nostr-ecosystem.netlify.app/join/g/groups.0xchat.com/my-editor-public-talk?n=My+Editor+-+Public+Talk&a=A+community+for+users%2C+contributors%2C+and+anyone+interested+in+a+clean%2C+distraction-free+note-taking+editor+built+with+Python+and+PySide6.%0A%0AS&p=https%3A%2F%2Fblossom.primal.net%2F6173a8dc06038a1d67d6149755166fb48d74d92d41ef6af8b6cd863489eb3095

@@ -18,9 +18,7 @@ def owns_editor(editor) -> bool:
     """Existing routing/restoration state, independent of the active account."""
     if editor is None:
         return False
-    from .save_destination_dialog import SaveDestination
     return (getattr(editor, "_draft_binding", None) is not None
-            or getattr(editor, "_save_destination", None) is SaveDestination.NOSTR_DRAFT
             or (getattr(editor, "_published_article", None) is not None
                 and not getattr(editor, "_file_path", None)))
 

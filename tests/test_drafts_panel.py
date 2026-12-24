@@ -17,22 +17,24 @@ import os
 import pathlib
 import re
 import sys
+import time
 
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QItemSelectionModel, QPoint, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
-    QKeySequence,
     QPalette,
 )
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QLabel,
     QPushButton,
     QToolButton,
     QWidget,
@@ -118,7 +120,7 @@ def populated_store() -> DraftStore:
         store.upsert_skeleton(wrap_meta(f"d{i}", created_at=1700000000 + i))
     store.set_decrypted("d2", inner={"kind": 1, "content": "Pineapple notes", "tags": []})
     store.set_decrypted("d3", inner={"kind": 1, "content": "Second body", "tags": []})
-    store.set_failed("d1", "Your signer app couldn’t open it")
+    store.set_failed("d1", "Your key app couldn’t open it")
     return store
 
 
@@ -171,8 +173,8 @@ def test_panel_builds_with_no_profile_and_no_store():
     panel = DraftsPanel(is_dark=True)
     panel.set_active_profile(None)
     assert panel._body_stack.currentIndex() == 1
-    assert panel._empty_title.text() == "No Nostr account in use"
-    assert "connect your signer app" in panel._empty_body.text()
+    assert panel._empty.title.text() == "No account in use"
+    assert "Set up an account" in panel._empty.line.text()
     assert panel._status_label.full_text() == ""
     # An empty line collapses instead of leaving a blank strip of chrome.
     assert not panel._status_label.isVisibleTo(panel)
@@ -361,8 +363,8 @@ def test_a_note_shows_the_words_after_its_title_never_the_title_again():
     row = decrypted_row("Thinking about relays again\nWho keeps my drafts, and for how long?")
     assert row.title == "Thinking about relays again"
     assert row.detail == "Who keeps my drafts, and for how long?"
-    # A one-line note says so, as Notes does.
-    assert decrypted_row("gm").detail == "No additional text"
+    # A one-line note has its date alone: nothing more to say about it.
+    assert decrypted_row("gm").detail == ""
 
 
 def test_line_two_says_what_it_is_and_when():
@@ -430,7 +432,7 @@ def test_loading_and_failed_rows_are_told_apart():
     rows = {panel._list.item(i).data(Qt.UserRole): row_of(panel, i)
             for i in range(panel._list.count())}
     # d0 never decrypted, d1 failed, d2 is ready.
-    assert rows["d0"].state == "loading" and rows["d0"].title == "Decrypting…"
+    assert rows["d0"].state == "loading" and rows["d0"].title == "Loading…"
     assert rows["d1"].state == "failed" and rows["d1"].mark == "alert"
     assert rows["d2"].state == "ready" and rows["d2"].mark == ""
     assert "retry" in rows["d1"].detail.lower()
@@ -478,7 +480,7 @@ def test_white_text_reads_on_the_selection_in_both_themes():
             assert contrast("#FFFFFF", fill) >= 4.5, fill
 
 
-@pytest.mark.parametrize("control_name", ["_launcher", "_actions_btn", "_search_edit"])
+@pytest.mark.parametrize("control_name", ["_actions_btn", "_search_edit"])
 def test_focus_is_visible_on_every_keyboard_reachable_control(control_name):
     """Measured before this change: focusing changed zero pixels.
 
@@ -488,8 +490,6 @@ def test_focus_is_visible_on_every_keyboard_reachable_control(control_name):
     invisible to Full Keyboard Access.
     """
     panel = DraftsPanel(is_dark=True)
-    panel.set_imports_state(available=True, new_posts=2)
-    panel._launcher = panel._imports_row.button
     panel.resize(320, 400)
     panel.show()
     panel.layout().activate()
@@ -534,8 +534,7 @@ def test_menu_commands_use_title_style_capitalisation():
         / "nostr" / "ui" / "drafts_panel.py"
     ).read_text(encoding="utf-8")
     for command in (
-        "Retry Decryption", "Continue Editing", "Publish…",
-        "Copy Event ID", "Delete Draft",
+        "Try Again", "Continue Editing", "Publish…", "Delete Draft",
     ):
         assert f'QAction(_("{command}")' in source
 
@@ -545,7 +544,6 @@ def test_every_chrome_control_is_reachable_by_keyboard():
     panel.add_view("published", "Published", "", QWidget())
     for control in (
         *panel._view_switch.segments, panel._view_switch.popup, panel._actions_btn,
-        panel._imports_row.button, panel._imports_row.action,
         panel._search_edit, panel._list,
     ):
         assert control.focusPolicy() != Qt.NoFocus
@@ -565,15 +563,21 @@ def test_rebuilding_the_list_while_a_row_is_selected_does_not_crash():
 # Empty, loading and error states                                             #
 # --------------------------------------------------------------------------- #
 
-def test_an_empty_store_names_the_shortcut_in_platform_notation():
+def test_an_empty_list_leads_on_to_the_first_draft():
     panel = bound_panel(DraftStore())
-    assert panel._body_stack.currentIndex() == 1
-    assert panel._empty_symbol_name == "pages"
-    assert panel._empty_title.text() == "No Drafts"
-    native = QKeySequence("Ctrl+Shift+S").toString(QKeySequence.NativeText)
-    assert native in panel._empty_body.text()
-    # No action button: the panel does not own the remedy here.
-    assert not panel._empty_action.isVisibleTo(panel._empty_widget)
+    empty, heard = panel._empty, []
+    panel.keep_text_requested.connect(lambda: heard.append("keep"))
+    panel.bring_blog_requested.connect(lambda: heard.append("blog"))
+    assert (empty.symbol, empty.title.text(), empty.line.text()) == (
+        "pages", "Your drafts live here", "Private, and on all your devices.")
+    # Keeping a text is offered only while there is one to keep.
+    assert not empty.button.isVisibleTo(panel)
+    panel.set_text_in_front(True)
+    assert empty.button.text() == "Keep This Text Here" and empty.button.isVisibleTo(panel)
+    empty.button.click()
+    assert empty.link.text() == "Import Posts…"
+    empty.link.click()
+    assert heard == ["keep", "blog"]
 
 
 def test_a_search_with_no_matches_offers_a_way_out():
@@ -586,13 +590,13 @@ def test_a_search_with_no_matches_offers_a_way_out():
 
     assert panel._body_stack.currentIndex() == 1
     # Apple's own words for a search that found nothing.
-    assert panel._empty_title.text() == "No Results for “zzz-no-such-draft”"
-    assert panel._empty_body.text() == "Check the spelling or try a new search."
-    assert panel._empty_symbol_name == "search"            # Apple's empty state
-    assert panel._empty_action.text() == "Clear Search"
-    assert panel._empty_action.isVisibleTo(panel._empty_widget)
+    assert panel._empty.title.text() == "No Results for “zzz-no-such-draft”"
+    assert panel._empty.line.text() == "Check the spelling or try a new search."
+    assert panel._empty.symbol == "search"            # Apple's empty state
+    assert panel._empty.button.text() == "Clear Search"
+    assert panel._empty.button.isVisibleTo(panel)
 
-    panel._empty_action.click()
+    panel._empty.button.click()
     assert panel._search_edit.text() == ""
     assert panel._body_stack.currentIndex() == 0
     assert len(visible_identifiers(panel)) == 4
@@ -601,7 +605,7 @@ def test_a_search_with_no_matches_offers_a_way_out():
 def test_a_first_refresh_is_not_reported_as_an_empty_library():
     store = DraftStore()
     panel = bound_panel(store)
-    assert panel._empty_title.text() == "No Drafts"
+    assert panel._empty.title.text() == "Your drafts live here"
 
     store.set_loading(True)
     assert panel._body_stack.currentIndex() == 0
@@ -609,17 +613,17 @@ def test_a_first_refresh_is_not_reported_as_an_empty_library():
 
     store.set_loading(False)
     assert panel._body_stack.currentIndex() == 1
-    assert panel._empty_title.text() == "No Drafts"
+    assert panel._empty.title.text() == "Your drafts live here"
 
 
 def test_an_unsupported_signer_outranks_everything_else():
     store = populated_store()
     panel = bound_panel(store)
     panel.set_signer_unsupported(True)
-    assert panel._status_label.full_text() == "Your signer app can’t decrypt drafts"
+    assert panel._status_label.full_text() == "Your key app can’t open drafts"
     assert panel._status_label.property("error") == "true"
-    assert panel._empty_title.text() == "Your signer app can’t decrypt drafts"
-    assert "NIP" not in panel._empty_body.text()          # no protocol terms
+    assert panel._empty.title.text() == "Your key app can’t open drafts"
+    assert panel._empty.line.text() == "Connect one that can, such as Amber or nsec.app."
 
 
 def test_failed_drafts_are_one_quiet_line_never_a_count():
@@ -630,7 +634,7 @@ def test_failed_drafts_are_one_quiet_line_never_a_count():
     line = "Some drafts can’t be shown: each says why in the list."
     assert panel._status_label.full_text() == line
     assert panel._status_label.property("error") == "false"
-    store.set_failed("d0", "Your signer app couldn’t open it")
+    store.set_failed("d0", "Your key app couldn’t open it")
     assert panel._status_label.full_text() == line
 
 
@@ -653,7 +657,7 @@ def test_the_resting_status_returns_once_a_narration_expires():
     # The timer is what hands the line back; fire it directly rather
     # than sleeping for its whole lifetime.
     panel._on_status_expired()
-    assert panel._status_label.full_text() == "Decrypting 1 of 2"
+    assert panel._status_label.full_text() == "Loading 1 of 2"
 
 
 def test_a_long_banner_line_neither_clips_nor_widens_the_panel():
@@ -681,7 +685,7 @@ def test_a_long_banner_line_neither_clips_nor_widens_the_panel():
 def test_decrypt_progress_only_shows_while_work_is_outstanding():
     store = healthy_store()
     panel = bound_panel(store)
-    assert panel._status_label.full_text() == "Decrypting 1 of 2"
+    assert panel._status_label.full_text() == "Loading 1 of 2"
     store.set_decrypted("h1", inner={"kind": 1, "content": "Second body", "tags": []})
     # "2/2 decrypted" said nothing, and it said it for the whole time the
     # user was actually reading the list: with nothing left to do, the
@@ -706,7 +710,6 @@ def test_every_icon_only_control_has_an_accessible_name():
         segments[0]: "Drafts",
         segments[1]: "Published",
         panel._view_switch.popup: "View: Drafts",
-        panel._imports_row.button: "Imports",
     }
     for widget, expected in names.items():
         assert widget.accessibleName() == expected
@@ -738,7 +741,7 @@ def test_a_screen_reader_hears_the_row_and_not_a_blank():
 
     failed = panel._items["d1"]
     spoken = failed.data(Qt.AccessibleTextRole)
-    assert "Your signer app couldn’t open it" in spoken
+    assert "Your key app couldn’t open it" in spoken
     assert "Press Return to retry" in spoken
 
 
@@ -747,12 +750,12 @@ def test_the_announcement_tracks_the_row_through_a_state_change():
     store.bind_profile(PK)
     store.upsert_skeleton(wrap_meta("d0"))
     panel = bound_panel(store)
-    assert "Decrypting" in panel._items["d0"].data(Qt.AccessibleTextRole)
+    assert "Loading" in panel._items["d0"].data(Qt.AccessibleTextRole)
 
     store.set_decrypted("d0", inner={"kind": 1, "content": "Real title\n\nbody", "tags": []})
     spoken = panel._items["d0"].data(Qt.AccessibleTextRole)
     assert spoken.startswith("Real title")
-    assert "Decrypting" not in spoken
+    assert "Loading" not in spoken
 
 
 def test_row_announcements_are_composed_from_the_same_text_the_row_shows():
@@ -902,7 +905,6 @@ def test_switching_theme_repaints_existing_rows():
 def test_the_chrome_fits_at_the_minimum_width():
     store = populated_store()
     panel = bound_panel(store)
-    panel.set_imports_state(available=True, new_posts=14)
     panel.resize(MIN_PANEL_WIDTH, 600)
     panel.show()
     panel.layout().activate()
@@ -917,7 +919,6 @@ def test_the_chrome_fits_at_the_minimum_width():
         # accessibility.md: macOS default control size is 28x28 pt.
         assert panel._actions_btn.height() >= 28
         assert panel._actions_btn.width() >= 28
-        assert panel._imports_row.button.height() >= 28
     finally:
         panel.hide()
 
@@ -946,7 +947,7 @@ def with_views(labels, width: int) -> DraftsPanel:
     panel = DraftsPanel(is_dark=True)
     panel._views[0] = (panel.DRAFTS_VIEW, labels[0], "")
     panel._title.set_full_text(labels[0])
-    panel.add_view("published", labels[1], "Your published notes and articles", QWidget())
+    panel.add_view("published", labels[1], "What you published", QWidget())
     panel.resize(width, 600)
     panel.show()
     panel.layout().activate()
@@ -1126,92 +1127,12 @@ def test_the_whole_panel_paints_at_the_minimum_width():
         panel = DraftsPanel(is_dark=is_dark)
         panel.set_active_profile(make_profile())
         panel.bind_store(store)
-        panel.set_imports_state(available=True, new_posts=3, activity="Creating drafts, 1 of 3",
-                                action="pause")
         panel.resize(MIN_PANEL_WIDTH, 600)
         assert not panel.grab().isNull()
 
 
-# --------------------------------------------------------------------------- #
-# The Imports row (D-2)                                                       #
-# --------------------------------------------------------------------------- #
-
-def test_the_imports_row_waits_for_an_account():
-    panel = DraftsPanel(is_dark=True)
-    assert panel._imports_row.isHidden()
-    panel.set_imports_state(available=True, new_posts=0)
-    assert not panel._imports_row.isHidden()
-    assert panel._imports_row.button.accessibleName() == "Imports"
-    assert panel._imports_row.button.count_text() == ""
-
-
-def test_the_imports_row_says_how_many_and_opens_the_window():
-    panel = DraftsPanel(is_dark=True)
-    opened = []
-    panel.open_imports.connect(lambda: opened.append(True))
-    panel.set_imports_state(available=True, new_posts=14)
-    button = panel._imports_row.button
-    assert button.count_text() == "14 new"
-    assert button.accessibleName() == "Imports, 14 new posts"
-    button.click()
-    assert opened == [True]
-
-
-def test_the_imports_row_pauses_and_resumes():
-    panel = DraftsPanel(is_dark=True)
-    asked = []
-    panel.pause_import.connect(lambda: asked.append("pause"))
-    panel.resume_import.connect(lambda: asked.append("resume"))
-    row = panel._imports_row
-    panel.set_imports_state(available=True, new_posts=2,
-                            activity="Creating drafts, 1 of 3", action="pause")
-    assert row.activity.text() == "Creating drafts, 1 of 3"
-    assert row.action.text() == "Pause"
-    row.action.click()
-    panel.set_imports_state(available=True, activity="Import paused, 1 of 3",
-                            action="resume")
-    assert row.action.text() == "Resume"
-    row.action.click()
-    panel.set_imports_state(available=True, activity="1 post couldn't be imported",
-                            action="retry")
-    assert row.action.text() == "Try Again"
-    row.action.click()
-    assert asked == ["pause", "resume", "resume"]
-    panel.set_imports_state(available=True)
-    assert row._activity_line.isHidden()
-
-
-@pytest.mark.parametrize("scale", [1.0, 1.5, 2.0])
-def test_the_imports_row_reads_whole(sized, scale):
-    """The row that replaced the Feeds segment fits the narrowest panel
-    at up to 200 percent with its words whole (the Linux fonts made the
-    old switch clip here)."""
-    scaled(sized, scale)
-    panel = DraftsPanel(is_dark=True)
-    panel.set_imports_state(available=True, new_posts=148,
-                            activity="Creating drafts, 31 of 48", action="pause")
-    panel.resize(MIN_PANEL_WIDTH, 600)
-    panel.show()
-    try:
-        panel.layout().activate()
-        row = panel._imports_row
-        assert row.button.painted_title() == "Imports"
-        # The count stays whole too: under the title where it does not fit
-        # beside it, the button a line taller for it.
-        if row.button.is_stacked():
-            assert row.button.height() >= row.button.heightForWidth(row.button.width())
-        right = row.action.mapTo(panel, row.action.rect().topRight()).x()
-        assert right <= MIN_PANEL_WIDTH
-        assert row.action.width() >= row.action.sizeHint().width()
-        assert panel.minimumSizeHint().width() <= MIN_PANEL_WIDTH
-    finally:
-        panel.hide()
-
-
 def test_every_control_has_a_name():
     panel = DraftsPanel(is_dark=True)
-    panel.set_imports_state(available=True, new_posts=3, activity="Creating drafts, 1 of 3",
-                            action="pause")
     assert unnamed_controls(panel) == []
     two = with_views(GERMAN, MIN_PANEL_WIDTH)
     try:
@@ -1251,3 +1172,138 @@ def test_typing_a_drafts_first_letters_selects_it():
                                             letter))
     assert panel._list.currentItem() is titles["d2"]           # "Pineapple notes"
     panel.deleteLater()
+
+
+# --------------------------------------------------------------------------- #
+# Keep Writing, Earlier, Imported                                             #
+# --------------------------------------------------------------------------- #
+
+def library(*own: str, imported: int = 0) -> DraftStore:
+    """A store of ``own`` drafts saved just now, the last one newest, and
+    ``imported`` untouched ones."""
+    store, now = DraftStore(), int(time.time())
+    store.bind_profile(PK)
+    for n in range(imported):
+        name = f"rss-{n:03}"
+        store.upsert_skeleton(DraftWrapMeta(name, 30023, name + "e", PK, now - 500, now + 7_000_000,
+                                            "ciphertext"))
+        store.set_decrypted(name, inner={"kind": 30023, "content": f"Imported {n}", "tags": [
+            ["title", f"Post {n}"], ["published_at", str(now - 86_400 * (n + 1))]]})
+    for n, name in enumerate(own):
+        save_own(store, name, now - 100 + n)
+    return store
+
+
+def save_own(store: DraftStore, name: str, when: int) -> None:
+    store.upsert_from_inner(identifier=name, event_id=name + "e", created_at=when,
+                            inner={"kind": 1, "content": name, "tags": []}, expiration=None)
+
+
+def listing(panel: DraftsPanel) -> list:
+    """The list from the top: each row's title, and what a line that opens
+    is to a screen reader."""
+    items = [panel._list.item(row) for row in range(panel._list.count())]
+    return [item.data(Qt.UserRole) or item.data(Qt.AccessibleTextRole) for item in items]
+
+
+@pytest.fixture
+def on_screen():
+    def show(store: DraftStore) -> DraftsPanel:
+        panel = bound_panel(store)
+        panel.resize(320, 500)
+        panel.show()
+        QApplication.processEvents()
+        return panel
+    return show
+
+
+def test_imported_drafts_wait_behind_one_line_that_opens(on_screen):
+    panel = on_screen(library("mine", imported=48))
+    closed = ["mine", "Imported, 48, collapsed"]
+    assert listing(panel) == closed
+    assert row_of(panel, 0).section == "Keep Writing"
+    # Nothing out of sight is ever selected, and so never deleted.
+    panel._select_all_drafts()
+    assert panel.selected_identifiers() == ["mine"]
+    # Space opens it from the keyboard, though Space shows a draft's preview.
+    panel._list.setCurrentRow(1)
+    QTest.keyClick(panel._list, Qt.Key_Space)
+    assert listing(panel)[1:4] == ["Imported, 48, expanded", "rss-000", "rss-001"]
+    # A search shows what it finds; clearing it brings the line back as it was.
+    panel._search_edit.setText("Post 47")
+    assert listing(panel) == ["rss-047"]
+    panel._search_edit.clear()
+    assert len(listing(panel)) == 50
+    # A click closes it, also with the keyboard on a row inside.
+    panel._list.setCurrentRow(2)
+    line = panel._list.visualItemRect(panel._list.item(1)).center()
+    QTest.mouseClick(panel._list.viewport(), Qt.LeftButton, pos=line)
+    assert listing(panel) == closed and panel._list.currentRow() == 1
+
+
+def test_only_imported_drafts_are_there_to_see_at_once(on_screen):
+    panel = on_screen(library(imported=3))
+    assert listing(panel) == ["Imported, 3, expanded", "rss-000", "rss-001", "rss-002"]
+
+
+def test_an_imported_draft_changed_for_the_first_time_moves_up(on_screen):
+    store = library("mine", imported=3)
+    panel = on_screen(store)
+    save_own(store, "rss-001", int(time.time()))
+    assert listing(panel) == ["rss-001", "mine", "Imported, 2, collapsed"]
+
+
+def test_a_refresh_leaves_the_place_and_the_selection_alone(on_screen):
+    store = library(*(f"draft {n:02}" for n in range(40)))
+    panel = on_screen(store)
+    bar = panel._list.verticalScrollBar()
+    bar.setValue(bar.maximum() // 2)
+    first = panel._list.itemAt(100, 0)
+    row = panel._list.row(first)
+    panel._list.clearSelection()
+    for at in (row + 1, row + 3):
+        panel._list.item(at).setSelected(True)
+    panel._list.setCurrentRow(row + 3, QItemSelectionModel.NoUpdate)
+    chosen, current = panel.selected_identifiers(), panel._list.currentItem().data(Qt.UserRole)
+    top = panel._list.visualItemRect(first).bottom()
+    # From another computer: a new draft, one gone, and one saved anew.
+    now = int(time.time())
+    save_own(store, "new", now + 10)
+    store.remove("draft 39")
+    save_own(store, "draft 02", now + 20)
+    QApplication.processEvents()
+    assert listing(panel)[:2] == ["draft 02", "new"]
+    assert panel.selected_identifiers() == chosen
+    assert panel._list.currentItem().data(Qt.UserRole) == current
+    assert panel._list.visualItemRect(first).bottom() == top
+
+
+def test_after_an_import_the_panel_shows_what_came(on_screen):
+    panel = on_screen(library("mine", imported=48))
+    panel.add_view("other", "Other", "", QLabel("Other"))
+    panel._search_edit.setText("zzz")
+    panel.show_view("other")
+    panel.show_imported()
+    assert panel.current_view() == "drafts" and panel._search_edit.text() == ""
+    row = panel._list.visualItemRect(panel._items["rss-000"])
+    assert panel._list.viewport().rect().contains(row)
+
+
+def test_drafts_are_said_to_be_private_until_something_is_published(tmp_path):
+    from nostr.first_publications import FirstPublications
+    path = tmp_path / "published.json"
+    panel = bound_panel(library("mine"))
+    panel.set_publications(FirstPublications(path))
+    line = panel._private_line
+    assert line.isVisibleTo(panel) and line.label.text() == "Private. Only you see these."
+    assert line.focusPolicy() == Qt.NoFocus
+    panel._search_edit.setText("mine")
+    assert not line.isVisibleTo(panel)
+    panel._search_edit.clear()
+    panel.account_published()
+    assert not line.isVisibleTo(panel)
+    # For good, on this computer: known at the next launch.
+    again = bound_panel(library("mine"))
+    again.set_publications(FirstPublications(path))
+    assert not again._private_line.isVisibleTo(again)
+    assert not bound_panel(DraftStore())._private_line.isVisible()     # nor over an empty list

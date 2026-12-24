@@ -57,6 +57,7 @@ import photo_group_view
 import user_dirs
 from atomic_file import read_json, write_json
 from fonts import monospace_font
+from formulas import shown as formulas_shown
 from i18n import _
 from image_safety import ImageRootPolicy, decode_image_bytes
 
@@ -380,7 +381,7 @@ def _keep_groups_on_pages(clone, content_h: float) -> None:
 
 
 def paginate(doc, device, resolution: int, *, image_roots=(), asset_resolver=None,
-             remote_pictures=None) -> PagedDocument:
+             remote_pictures=None, formulas: bool = False) -> PagedDocument:
     """Lay ``doc`` out into pages for ``device`` (a QPdfWriter or a QPrinter).
 
     Works on a copy, so the editor's document is never touched; a copy
@@ -391,6 +392,8 @@ def paginate(doc, device, resolution: int, *, image_roots=(), asset_resolver=Non
     on a reader's screen the size of the page (on paper narrower than 600
     CSS pixels as on a phone, its strips unrolled); it stays on one page
     when it fits on one, and no page breaks through a picture.
+    ``formulas``: the document is one in which a dollar opens a formula (a
+    formatted one, not code or plain text), and they are set.
     """
     paint = device.pageLayout().paintRectPixels(resolution)
     page_w = float(paint.width())
@@ -431,6 +434,8 @@ def paginate(doc, device, resolution: int, *, image_roots=(), asset_resolver=Non
                      min(tallest * own, (content_h - line) * own
                          - margins.topMargin() - margins.bottomMargin()), images)
 
+    if formulas:
+        formulas_shown.show(clone, mark_wrong=False)
     if groups:
         photo_group_view.set_screen_height(clone, content_h)
     clone.setTextWidth(page_w)
@@ -481,12 +486,14 @@ def paint_pages(painter: QPainter, device, paged: PagedDocument, page_numbers) -
 
 
 def export_pdf(doc, path: str, title: str = "", page_setup: dict | None = None,
-               *, image_roots=(), asset_resolver=None, remote_pictures=None) -> None:
+               *, image_roots=(), asset_resolver=None, remote_pictures=None,
+               formulas: bool = False) -> None:
     """Write the document to ``path`` as a paginated PDF.
 
     ``image_roots`` are the directories a local image name may be read
     from; empty (the default) reads nothing. ``asset_resolver`` supplies
     bytes for images this app created and holds in its own cache.
+    ``formulas``: set the document's formulas (paginate).
 
     Raises OSError when the file cannot be written.
     """
@@ -499,7 +506,8 @@ def export_pdf(doc, path: str, title: str = "", page_setup: dict | None = None,
     writer.setPageLayout(make_page_layout(setup))
 
     paged = paginate(doc, writer, RESOLUTION, image_roots=image_roots,
-                     asset_resolver=asset_resolver, remote_pictures=remote_pictures)
+                     asset_resolver=asset_resolver, remote_pictures=remote_pictures,
+                     formulas=formulas)
     painter = QPainter(writer)
     if not painter.isActive():
         raise OSError(f"could not open {path!r} for writing")

@@ -15,7 +15,7 @@ import threading
 import time
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from send2trash import send2trash
 import shiboken6
@@ -78,6 +78,9 @@ import front_matter
 import tab_details
 import tab_row
 import multilingual_authoring
+from latex import source as latex_source
+from latex.pages import PagesPane
+from latex.window import LatexWindow
 import media_badge
 import media_files
 import slash_menu
@@ -94,6 +97,7 @@ from preview_pane import (
 from nostr import preview as preview_module
 from nostr.preview import Article as PreviewArticle
 from nostr.rss.urls import is_web
+from formulas import source as formula_source
 from doc_walk import image_positions, iter_block_runs, iter_blocks, iter_image_names
 from plain_writer import serialize_plain_with_images
 from markdown_writer import (
@@ -143,6 +147,7 @@ from update_dialog import UpdateDialog, WhatsNewDialog
 from settings_window import SettingsWindow
 from update_flow import AUTOMATIC, guide_url, plan_for
 import theme
+from nostr.ui.account_windows import PUBLISH
 from nostr.ui.context_widgets import ContextStatusBar, ContextTabBar
 from export_html import (
     MEDIA_EMBED_LIMIT, document_to_html, image_data_uri, open_page,
@@ -178,7 +183,7 @@ _PROSE_TEXT_EXTS = ('.txt', '.text')
 # .pdf opens read-only in the built-in PDF viewer, not in an editor. Any
 # other file a person drops opens too, in the tab its kind has
 # (open_path), unless it goes into the document (a picture, a film).
-_SUPPORTED_EXTS = {'.md', '.html', '.htm', '.txt', '.rmd', '.pdf'}
+_SUPPORTED_EXTS = {'.md', '.html', '.htm', '.txt', '.rmd', '.tex', '.pdf'}
 
 
 def _is_file_on_disk(path: str) -> bool:
@@ -212,7 +217,8 @@ _PASTE_UPLOAD_SETTING = "upload_pasted_images"
 _STYLE_MENU_SCALE = {1: 1.45, 2: 1.25, 3: 1.1}
 # Extensions the Save As dialog can produce; used to decide whether the
 # typed filename already carries one.
-_SAVE_EXTS = ('.txt', '.html', '.htm', '.md', '.rtf', '.pdf', '.rmd')
+_SAVE_EXTS = ('.txt', '.html', '.htm', '.md', '.rtf', '.pdf', '.rmd',
+              '.tex', '.ltx', '.sty', '.cls', '.bib')
 
 
 def _extension_from_filter(selected_filter: str) -> Optional[str]:
@@ -256,7 +262,7 @@ from nostr.profile_editing import ProfileEditing
 from nostr.relay import NOT_CHOSEN
 from nostr.relay_auth import AccountSignIn
 from nostr.state import NostrState
-from nostr.ui.cover_field import MediaServices
+from nostr.ui.cover_field import MediaServices, OwnCovers
 from nostr.ui.profile_window import ProfileWindow
 from nostr.blossom import BLOSSOM_MAX_FILE_SIZE
 from nostr.blossom.plan import get_effective_max_file
@@ -271,31 +277,32 @@ from nostr.draft_sync import DraftSync
 from nostr.imports.favicons import FaviconCache
 from nostr.imports.fetch import BlobFetcher
 from nostr.imports.remote_images import RemoteImages
-from nostr.ui.imports_badge import COMMAND_TITLE as IMPORTS_BADGE_TITLE
 from nostr.ui.imports_badge import SETTINGS_KEY as IMPORTS_BADGE_KEY
 from nostr.ui.imports_badge import AppIconBadge
 from nostr.imports_controller import ImportsController
-from nostr.ui.imports_activity import activity_line
-from nostr.ui.imports_window import SETTINGS_KEY as IMPORTS_SETTINGS_KEY
-from nostr.ui.imports_window import ImportsWindow
-from nostr.imports.constants import IDENTIFIER_PREFIX as IMPORT_IDENTIFIER_PREFIX
-from nostr.imports.constants import SOURCE_TAG as IMPORT_SOURCE_TAG
+from nostr.ui.imports_host import ImportsHost
 from nostr.article_details import (
     ArticleDetails, default_title, front_matter_with)
+from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
 from nostr.first_publications import FirstPublications
 from nostr.standup.link_names import LinkNameLock, SubmittedMarks
 from nostr.standup.servers import configured_server
+from nostr.draft_files import DRAFT_FILES, by_content, file_shown, files_named
 from nostr.drafts import (
     INNER_KIND_LONG_FORM,
     INNER_KIND_SHORT_NOTE,
     SUPPORTED_INNER_KINDS,
     build_inner_event,
+    derive_title_from_markdown,
+    new_note_identifier,
+    note_version,
     serialize_inner_event,
 )
 from nostr.known_people import KnownPeople, Person
 from nostr.media.assets import ASSET_SCHEME, AssetState, asset_key, parse_asset_key
 from nostr.imports.sources.nostr import RelayQueryAdapter
 from nostr.media.manager import MAX_MEDIA_BYTES, AssetManager
+from nostr.media.draft_copies import DraftCopies
 from nostr.media.media_visibility import PRIVATE, MediaVisibility
 from nostr.media.private_library import PrivateLibrary
 from nostr.media.upload_wait import UploadWait
@@ -320,17 +327,26 @@ from nostr.relay import RelayPool
 from nostr.search import Nip50SearchClient
 from nostr.signer_limits import size_detail
 from nostr.ui.connect_dialog import ConnectDialog
+from nostr.ui.draft_media import DraftMedia
+from nostr.ui.draft_saves import DraftSaves
 from nostr.ui.profile_chip import ProfileChip
 from nostr.ui.draft_conflict_banner import DraftConflictBanner
+from nostr.ui.drafts_common import is_imported
 from nostr.ui.drafts_panel import DraftsPanel
 from nostr.draft_relays import PrivateDraftRelays
+from nostr.listed_once import ListedOnce
 from nostr.published import PublishedList
+from nostr.reach import Published, Reach
 from nostr.ui.draft_relays_sheet import DraftRelaysSheet
 from nostr.ui.published_view import PANEL_VIEW as PUBLISHED_VIEW
 from nostr.ui.published_view import PublishedView, add_to_panel as add_published_view
 from nostr.membership_controller import MembershipController
 from nostr.key_vault import KeyVault
 from nostr.account_controller import AccountController
+from nostr.draft_choice import (
+    StashChoice, StashKind, free_link_name, loses_formatting, reads_as_article,
+    unlisted_link_name,
+)
 from nostr.ui.media_library_dialog import MediaLibraryDialog, format_size
 from nostr.ui.media_saver import MediaSaver, save_failure, saves_failure
 from nostr.ui.media_servers_dialog import MediaServersDialog
@@ -340,14 +356,17 @@ from nostr.ui.standup_submit import StandupWriter, thumbnail
 from nostr.ui.signer_approval import SignerApprovals
 from nostr.ui.standup_publications import PublicationLogos
 from nostr.ui.standup_submit_sheet import SubmitSheet
+from nostr.ui.reach_host import ReachHost
+from nostr.ui.reach_pill import PublishButton, ReachPill
 from nostr.ui.submission_pill import SubmissionPill
 from nostr.ui.submissions_host import Ports as SubmissionPorts, SubmissionsHost
 from nostr.ui.submissions_view import PANEL_VIEW as SUBMISSIONS_VIEW
 from nostr.ui.submissions_view import SubmissionsView, add_to_panel as add_submissions_view
 from nostr.ui.publish_copy_dialog import resolve_pick
 from nostr.ui.publish_note_dialog import PublishNoteDialog
+from nostr.ui.publish_window import AS_ARTICLE, AS_SHORT_POST, PublishWindow
+from nostr.ui.secret_key_check import slug_problem
 from nostr.ui.save_destination_dialog import SaveDestination, SaveDestinationDialog
-from nostr.ui.stash_kind_dialog import StashChoice, StashKind, StashKindDialog
 from nostr.ui.thumbnail_loader import ThumbnailLoader
 
 # Monotonic counter for clipboard / drop upload job names. Pairs with
@@ -412,7 +431,7 @@ QUIT_SYNC_WAIT_MS = 5_000
 
 def _text_field(widget):
     """``widget`` when it is a text field other than a document (a find
-    field, a sheet's or a dialog's field, the Imports window's article):
+    field, a sheet's or a dialog's field, the Import tab's article):
     while it has the focus, the Edit menu acts on it. Else None."""
     if isinstance(widget, (QLineEdit, QTextEdit, QPlainTextEdit)) and not isinstance(
             widget, HtmlEditor):
@@ -579,6 +598,12 @@ class MainWindow(QMainWindow):
         # The status of the article in front, where it is submitted by the
         # account in use (plan 10.4): beside the tabs, and only then.
         self.submission_pill = SubmissionPill(is_dark=self.is_dark_theme)
+        # Who can read any other text, and Publish (reach_pill.py).
+        self.reach_pill = ReachPill(is_dark=self.is_dark_theme)
+        self.publish_button = PublishButton(is_dark=self.is_dark_theme)
+        self._reach = ReachHost(self, self.reach_pill, self.publish_button)
+        self.submission_pill.changed.connect(self._reach.refresh)
+        _WidthWatcher(self.tabs, self._reach.fit)
         corner = QWidget()
         corner_row = QHBoxLayout(corner)
         corner_row.setContentsMargins(0, 0, 4, 0)
@@ -588,6 +613,8 @@ class MainWindow(QMainWindow):
         # The list of all open documents, right after the last tab.
         corner_row.insertWidget(0, self.tabs.tabBar().list_button)
         corner_row.addWidget(self.plus_btn)
+        corner_row.addWidget(self.reach_pill)
+        corner_row.addWidget(self.publish_button)
         corner_row.addWidget(self.profile_chip)
         self.tabs.setCornerWidget(corner, Qt.TopRightCorner)
         self.status = ContextStatusBar()
@@ -658,6 +685,7 @@ class MainWindow(QMainWindow):
         # alive for the lifetime of the editor.
         self._relay_pool = RelayPool(parent=self)
         self._profile_store = ProfileStore()
+        self._profile_store.on_chosen = lambda profile: self._on_nostr_select_profile(profile)
         # Whether Nostr is in use (an account is active): the one signal the
         # editor's Nostr features follow (nostr/state.py).
         self.nostr_state = NostrState(lambda: self._profile_store.default(), parent=self)
@@ -665,6 +693,7 @@ class MainWindow(QMainWindow):
         self.nostr_state.changed.connect(self.profile_chip.setVisible)
         # The preview shows what will be published only while Nostr is in use.
         self.nostr_state.changed.connect(lambda _active: self._redraw_preview())
+        self.nostr_state.changed.connect(lambda _active: self._reach.refresh())
         # Where everyone reads and writes (NIP-65): verified, cached, and the
         # user's own lists remembered across launches. Every job and panel
         # that touches relays asks it where to go.
@@ -697,6 +726,10 @@ class MainWindow(QMainWindow):
         self._relay_pool.sign_in_failed.connect(self._on_relay_sign_in_failed)
         # Creating, restoring, backing up and signing out of accounts, and
         # telling the network about a new one (nostr/account_controller.py).
+        # What an account was asked for, and the next window on the way to
+        # one (_ask_for_account).
+        self._after_account: Optional[Callable[[], None]] = None
+        self._next_account_window: Optional[Callable[[], None]] = None
         self._accounts = AccountController(
             relay_pool=self._relay_pool, directory=self._relay_directory,
             vault=self._key_vault, session_pool=self._session_pool,
@@ -777,10 +810,11 @@ class MainWindow(QMainWindow):
             entitled_relays=self._entitled_relays,
             parent=self,
         )
-        # Imports: the sources shared with STANDUP, the inbox, the checks
-        # while the app runs, the import jobs and the Imports window, for
-        # the account in use (nostr/imports_controller.py). It binds only
-        # while Nostr is in use (see _update_account_actions).
+        # Imports: the websites shared with STANDUP, the inbox, the checks
+        # while the app runs and the import jobs, for the account in use
+        # (nostr/imports_controller.py). It binds only while Nostr is in use
+        # (see _update_account_actions), or for a look without an account
+        # (nostr/ui/imports_host.py).
         self._imports = ImportsController(
             relay_pool=self._relay_pool,
             relay_directory=self._relay_directory,
@@ -788,12 +822,11 @@ class MainWindow(QMainWindow):
             draft_store=self._draft_store,
             entitled_relays=self._entitled_relays,
             blossom_primary=lambda: self._media_store.settings.primary,
-            window_factory=self._make_imports_window,
-            # The sources' site icons, found once and kept (C12).
+            # The websites' own icons, found once and kept (C12).
             icons=FaviconCache(parent=self),
             parent=self,
         )
-        # The Inbox count on the app icon, when the person wants it (Q-7).
+        # The number of new posts on the app icon, when the person wants it (Q-7).
         self._imports_badge = AppIconBadge(
             self._imports, load=lambda: load_settings().get(IMPORTS_BADGE_KEY),
             save=lambda value: save_setting(IMPORTS_BADGE_KEY, value), parent=self)
@@ -801,6 +834,11 @@ class MainWindow(QMainWindow):
         # central widget rather than ``self`` - keeps Qt's geometry
         # reasoning straightforward.
         self._drafts_panel: Optional[DraftsPanel] = None
+        # The import's place in this window, built with the sidebar.
+        self._imports_host: Optional[ImportsHost] = None
+        # What the document commands were before the Import tab dimmed them.
+        self._document_commands_dimmed = False
+        self._dimmed_were_enabled: Dict[str, bool] = {}
         # Maps each open editor → its conflict banner widget so we can
         # avoid stacking duplicate banners on the same tab.
         self._tab_conflict_banners: dict = {}
@@ -902,6 +940,20 @@ class MainWindow(QMainWindow):
         # What waits for files to be uploaded first, by document and
         # purpose (publishing, or saving a draft): _after_uploads.
         self._upload_waits = {}
+        # Drafts are private, their pictures, audio and video too: the
+        # encrypted copies of the account in use (nostr/ui/draft_media.py).
+        self._draft_media = DraftMedia(self, DraftCopies(
+            assets=self._asset_manager, store=self._media_store,
+            loader=self._media_image_loader, servers=self._server_list.recovery_servers,
+            decoder=image_safety.decode_image_bytes, parent=self), self._media_image_loader)
+        # The drafts being saved: closing a tab and quitting wait for them.
+        self._draft_saves = DraftSaves(self, self._save_in_the_account)
+        self._draft_store.record_changed.connect(self._draft_media.learn)
+        self._draft_store.record_removed.connect(self._draft_media.unlearn)
+        self._draft_store.cleared.connect(self._draft_media.copies.clear)
+        self._draft_media.copies.moved.connect(self._redraw_badges)
+        self._draft_media.copies.moved.connect(self._show_own_covers)
+        self._web_images.ready.connect(self._draft_media.picture_ready)
         # Audio and video uploading from a document show how far they have
         # got on their cards (the upload's own indicator), redrawn while
         # any is on its way so the bar keeps moving.
@@ -985,10 +1037,6 @@ class MainWindow(QMainWindow):
 
         self._build_actions()
         self._build_menu()
-        # The app icon setting as kept (not a choice made now), and as
-        # changed where Imports offers it.
-        self._on_imports_badge_changed(self._imports_badge.on)
-        self._imports_badge.changed.connect(self._on_imports_badge_changed)
         self._build_findbar()
         self.nostr_state.changed.connect(self._on_nostr_in_use_changed)
 
@@ -1020,9 +1068,8 @@ class MainWindow(QMainWindow):
 
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self._update_undo_redo_buttons()
-        # Edit > Undo follows the window in front (the Imports window has
-        # its own Undo Skip), and the document's own commands are dimmed
-        # while another window is in front.
+        # Edit > Undo follows the focus (the Import tab has its own Undo
+        # Skip), and Close Tab a sheet over that tab.
         QApplication.instance().focusChanged.connect(self._update_undo_redo_buttons)
         # Paste follows what is on the clipboard, as it follows the focus.
         QApplication.clipboard().dataChanged.connect(self._update_clipboard_commands)
@@ -1098,7 +1145,7 @@ class MainWindow(QMainWindow):
         border = DARK_BORDER if self.is_dark_theme else LIGHT_BORDER
         muted = DARK_MUTED_FG if self.is_dark_theme else LIGHT_MUTED_FG
         # A dimmed menu item is still read (it says what a command needs, as
-        # the Nostr menu's do without an account): dimmer than the rest, as
+        # the Publish menu's do without an account): dimmer than the rest, as
         # in the editor's context menu, not the border color it vanished in.
         dimmed = "#6A6A6A" if self.is_dark_theme else "#999999"
 
@@ -1256,14 +1303,16 @@ class MainWindow(QMainWindow):
 
     def _attach_highlighter(self, editor, path: str | None):
         """Detect language from path and attach / replace the highlighter:
-        syntax colors for a code file (while Syntax Highlighting is on),
+        syntax colors for a code file (while Syntax Highlighting is on) and
+        for a LaTeX document, whose commands stand among its words (always),
         the look of inline code and code blocks for a document with
         Markdown structure. One per document: two would undo each other."""
         lang = detect_language(path)
         editor._language = lang
         self._drop_highlighter(editor)
         # Only highlight plain-text source files, not rendered rich documents
-        if lang and path and not path.lower().endswith(_RICH_DOC_EXTS) and self.syntax_highlighting:
+        if lang and path and not path.lower().endswith(_RICH_DOC_EXTS) and (
+                self.syntax_highlighting or latex_source.is_latex(path)):
             editor._highlighter = SyntaxHighlighter(
                 editor.document(), lang, self.is_dark_theme
             )
@@ -1737,7 +1786,9 @@ class MainWindow(QMainWindow):
             from nostr.ui.language_chooser import language_name
             return f"{source['title']} · {language_name(own.language)}"
         if binding:
-            return _("Untitled draft")
+            # A draft without a title is named as its row in the list is.
+            return derive_title_from_markdown(ed.toPlainText(), max_len=60,
+                                              fallback=_("Untitled draft"))
         return _("Untitled")
 
     def _update_status_bar(self):
@@ -1781,6 +1832,8 @@ class MainWindow(QMainWindow):
             name, modified = sheet.document_title(), sheet.is_modified()
         elif viewer is not None:
             name, modified = os.path.basename(viewer._file_path.rstrip("/\\")), False
+        elif self._import_tab_shown():
+            name, modified = _("Import"), False
         else:
             self.setWindowModified(False)
             self.setWindowTitle(APP_DISPLAY_NAME)
@@ -1805,17 +1858,24 @@ class MainWindow(QMainWindow):
             target.setFocus(Qt.FocusReason.TabFocusReason)
 
     def _panes(self) -> list:
-        """The panes shown, in the order F6 visits them: the document,
-        Article Details, the Drafts panel."""
-        splitter = self._central_splitter
-        return [pane for pane in (splitter.widget(i) for i in range(splitter.count()))
-                if pane is self._editor_side or pane.isVisible()]
+        """The panes shown, in the order F6 visits them: the document, its
+        preview or pages beside it, Article Details, the Drafts panel."""
+        splitter, panes = self._central_splitter, []
+        for pane in (splitter.widget(i) for i in range(splitter.count())):
+            if pane is self._editor_side or pane.isVisible():
+                panes.append(pane)
+            if pane is self._editor_side:
+                beside = getattr(self.current_editor(), "_preview_pane", None)
+                if beside is not None and beside.isVisible():
+                    panes.append(beside)
+        return panes
 
     def _move_to_pane(self, step: int) -> None:
         """F6 (Shift+F6): the keyboard focus to the next (previous) pane."""
         panes = self._panes()
         focus = QApplication.focusWidget()
-        here = next((i for i, pane in enumerate(panes)
+        # (The last one: a preview is within the document's side.)
+        here = next((i for i, pane in reversed(list(enumerate(panes)))
                      if focus is not None and pane.isAncestorOf(focus)), 0)
         for offset in range(1, len(panes) + 1):
             target = self._pane_focus_target(panes[(here + step * offset) % len(panes)])
@@ -1830,10 +1890,14 @@ class MainWindow(QMainWindow):
             viewer = self.current_pdf_viewer()
             if viewer is not None:
                 return viewer.view
-            # A file viewer, or a sheet, takes the keys itself (a picture's
-            # its scroll area, through its focus proxy).
+            # A file viewer, a sheet or the import takes the keys itself (a
+            # picture's its scroll area, through its focus proxy).
+            if self._import_tab_shown():
+                return self._imports_host.tab
             other = self.current_reader() or self._sheet_from_widget(self.tabs.currentWidget())
             return other if other is not None else self.current_editor()
+        if pane is getattr(self.current_editor(), "_preview_pane", None):
+            return pane.view
         for view in pane.findChildren(QAbstractItemView):
             if view.isVisible() and view.focusPolicy() & Qt.FocusPolicy.TabFocus:
                 return view
@@ -1848,6 +1912,10 @@ class MainWindow(QMainWindow):
         return None
 
     def _on_tab_changed(self, index=None):
+        # The document's commands come back before what follows asks what
+        # each can do here, and are dimmed for the Import tab after it.
+        if not self._import_tab_shown():
+            self._update_window_commands()
         # Dictation writes into the tab it started in: another tab stops it.
         self._stop_dictation()
         if getattr(self, "_multilingual", None) is not None:
@@ -1867,6 +1935,7 @@ class MainWindow(QMainWindow):
         self._update_zoom_commands()
         self._update_submit_command()
         self._update_submission_pill()
+        self._reach.refresh()
         # The note a file viewer's Insert into Note goes to: the one in
         # front last.
         front = self.current_editor()
@@ -1890,6 +1959,7 @@ class MainWindow(QMainWindow):
             self._current_match_index = -1
             self._last_search_text = ""
             self._on_search_text_changed()
+        self._update_window_commands()
 
     # -- words --------------------------------------------------------------
 
@@ -1936,7 +2006,7 @@ class MainWindow(QMainWindow):
                 minutes=_number(minutes)))
 
     def _update_undo_redo_buttons(self, *_args):
-        """Undo and Redo for what has the focus: the Imports window when it
+        """Undo and Redo for what has the focus: the Import tab when it
         is in front (Undo Skip there), a text field (the find field, a
         dialog's field), or the document, unless only its preview shows
         (nothing edits the hidden text)."""
@@ -1946,7 +2016,7 @@ class MainWindow(QMainWindow):
         field = _text_field(QApplication.focusWidget())
         toolbar = getattr(self, "format_toolbar", None)
         if imports is not None:
-            # What Undo undoes in the window in front (Undo Skip there).
+            # What Undo undoes there (Undo Skip).
             self.act_undo.setText(imports.undo_text())
             self.act_redo.setText(redo_words())
             self.act_undo.setEnabled(imports.can_undo())
@@ -1990,7 +2060,7 @@ class MainWindow(QMainWindow):
         another, newest first, as the arrow beside the button opens it:
         choosing the third takes three steps, exactly as three Undos would.
         Only a document's steps have names; for a text field or the
-        Imports window, the list holds the one step the button takes, by
+        Import tab, the list holds the one step the button takes, by
         the Edit menu's words."""
         menu.clear()
         action = self.act_redo if redo else self.act_undo
@@ -2020,7 +2090,7 @@ class MainWindow(QMainWindow):
     def _update_clipboard_commands(self, *_args) -> None:
         """Cut, Copy, Paste and Delete for whatever has the focus, dimmed
         where they cannot act (as the HIG asks): a text field (the find
-        field, a sheet's or a dialog's), the Imports window, the PDF reader
+        field, a sheet's or a dialog's), the Import tab, the PDF reader
         (Copy) or the document. Cut, Copy and Delete need a selection,
         Paste a place that takes text and something on the clipboard (T2
         of the CP3 fixes review: it followed the kind of tab, not the
@@ -2048,7 +2118,7 @@ class MainWindow(QMainWindow):
             self.act_paste.setEnabled(False)
             self.act_paste_plain.setEnabled(False)
             return
-        elif self.current_reader() is not None:
+        elif self.current_reader() is not None or self._pdf_in_use() is not None:
             # Copy only: the PDF's selected text, a viewer's file.
             selected, editable, pastes, plain = True, False, False, False
         elif self.current_sheet() is not None:
@@ -2080,11 +2150,14 @@ class MainWindow(QMainWindow):
         self._follow_field(new)
         self._on_field_changed()
         self._update_editor_commands()
+        # Two readers of one key are none: beside LaTeX's text, its pages
+        # zoom with the same keys.
+        self._update_zoom_commands()
 
     def _follow_field(self, widget) -> None:
         """Cut, Copy, Delete, Undo and Redo follow the text field with the
         focus as it changes, as they follow the document: a find field, a
-        sheet's field, the Imports window's article (S4 of the CP3 fixes
+        sheet's field, the Import tab's article (S4 of the CP3 fixes
         review). The one place for every field; the document has its own
         connections."""
         old = getattr(self, "_followed_field", None)
@@ -2210,12 +2283,10 @@ class MainWindow(QMainWindow):
                             triggered=self.open_dialog)
         self.act_save = add(Command("file.save", _("Save"), FILE, QKeySequence.StandardKey.Save),
                             triggered=self.save)
-        # Contextual: behaves as classic Save As when no Nostr profile
-        # is connected; otherwise asks where to save (local file vs.
-        # encrypted Nostr draft) and remembers the per-tab choice. See
-        # ``_on_save_as_pressed`` for the full decision tree.
+        # Save As is the system's own dialog without an account; with one
+        # it asks where the text should live (_save_somewhere).
         self.act_save_as = add(Command("file.save_as", _("Save As…"), FILE, "Ctrl+Shift+S"),
-                               triggered=self._on_save_as_pressed)
+                               triggered=self._save_somewhere)
         # The version on disk in place of this one, asked first (a Mac's
         # File > Revert To): also the keyboard's way to a notice's Revert….
         self.act_revert = add(Command("file.revert", _("Revert to Saved…"), FILE),
@@ -2226,7 +2297,7 @@ class MainWindow(QMainWindow):
                                         keywords=(_("lock"), _("encrypt"), _("protect"))),
                                 triggered=self._choose_password)
         # Shift-Command-P on a Mac, the key Apple's guidelines give Page
-        # Setup (MyEditor 3.3's Publish as Note key moves off it there).
+        # Setup (where MyEditor 3.3 had publishing a note).
         self.act_page_setup = add(Command("file.page_setup", _("Page Setup…"), FILE,
                                           platform_keys("Ctrl+Shift+P", None)),
                                   triggered=self._on_page_setup)
@@ -2240,6 +2311,12 @@ class MainWindow(QMainWindow):
         self.act_print_preview = add(Command("file.print_preview", _("Print Preview\u2026"),
                                              FILE, platform_keys(None, "Ctrl+Shift+O")),
                                      triggered=self._on_print_preview)
+        # LaTeX Workshop's key on a Mac (Build), TeXworks' elsewhere
+        # (Typeset; TeXstudio's F5 reads the drafts again here).
+        self.act_make_pdf = add(Command("file.make_pdf", _("Make PDF"), FILE,
+                                        platform_keys("Ctrl+Alt+B", "Ctrl+T"),
+                                        listed_as=_("Make a PDF of a LaTeX document")),
+                                triggered=lambda: self._latex.make())
         # Knitting renders the on-disk .Rmd through the R toolchain, so the
         # actions only light up for .Rmd tabs (see _update_knit_actions).
         self.act_knit_html = add(Command("file.knit_html", _("Knit to HTML"), FILE,
@@ -2452,6 +2529,14 @@ class MainWindow(QMainWindow):
                                                     "fence"),
                                           slash_section=slash_menu.BLOCKS),
                                   triggered=self._insert_code_block)
+        # Equation: a formula in TeX (formulas.editing). Pages' key on a
+        # Mac, Word's elsewhere.
+        self.act_equation = add(Command("insert.equation", _("Equation"), INSERT,
+                                        platform_keys("Ctrl+Alt+E", "Alt+="),
+                                        keywords=(_("formula"), _("math"), "equation", "latex",
+                                                  "tex", "katex"),
+                                        slash_section=slash_menu.INSERT),
+                                triggered=lambda: self._editor_call("insert_equation"))
         # The language of the code block at the caret: Format > Code
         # Language, one choice of a group.
         self._code_language_group = QActionGroup(self)
@@ -2599,8 +2684,8 @@ class MainWindow(QMainWindow):
         self._rich_actions = [self.act_strike, self.act_code, *self.act_styles,
                               self.act_bullets, self.act_numbers, self.act_checklist,
                               self.act_quote, self.act_divider, self.act_link,
-                              self.act_code_block, self.act_table, self.act_footnote,
-                              self.act_insert_image]
+                              self.act_code_block, self.act_table, self.act_equation,
+                              self.act_footnote, self.act_insert_image]
         # Paragraph structure, which a table cell (one line of words in
         # Markdown) cannot hold: off in a table.
         self._block_actions = [*self.act_styles, self.act_bullets, self.act_numbers,
@@ -2611,7 +2696,7 @@ class MainWindow(QMainWindow):
         self._word_actions = [self.act_bold, self.act_italic, self.act_underline,
                               self.act_strike, self.act_code, self.act_link,
                               *self.act_colors, self.act_remove_color, self.act_reset_format,
-                              self.act_footnote, self.act_insert_image]
+                              self.act_equation, self.act_footnote, self.act_insert_image]
 
         self._search_matches = []
         self._current_match_index = -1
@@ -2807,12 +2892,11 @@ class MainWindow(QMainWindow):
                                           listed_as=_("Full screen")),
                                   triggered=self._toggle_fullscreen)
         # View > Show Sidebar (Control-Command-S, Finder's and Mail's key):
-        # the folder sidebar, or the Imports window's sidebar while that
-        # window is in front (it has the same key on its own action).
+        # the folders and the websites.
         self.act_window_sidebar = add(Command("view.sidebar", _("Show Sidebar"), VIEW,
                                               platform_keys("Meta+Ctrl+S", None),
                                               listed_as=_("Show or hide the sidebar")),
-                                      triggered=self._toggle_window_sidebar)
+                                      triggered=lambda: self._library_window.toggle_pane(SIDEBAR_PANEL))
         # View > Show File List: the column of files beside the sidebar.
         # Control-Command-L on a Mac, beside the sidebar's Control-Command-S.
         self.act_file_list = add(Command("view.file_list", _("Show File List"), VIEW,
@@ -2851,26 +2935,28 @@ class MainWindow(QMainWindow):
                                           keywords=(_("library"), _("location"))),
                                   triggered=lambda: self._library_window.add_folder())
 
-        # Nostr. Only the ones that need an account are marked: Create
-        # Account, Connect Signer, Restore and the membership window are
-        # how a person starts using Nostr. MyEditor 3.3's Ctrl+Shift family
-        # (P, A, M, I, D); on a Mac Publish as Note is Option-Command-P, as
+        # Publishing. Only the ones that need an account are marked. Those
+        # that begin with one (_BEGIN_AN_ACCOUNT) are offered without it too
+        # and ask for the name on the way. MyEditor 3.3's Ctrl+Shift family
+        # (P, A, M, I, D); on a Mac Publish as Short Post is Option-Command-P, as
         # Shift-Command-P is Page Setup there.
         self.act_nostr_publish_note = add(
-            Command("nostr.publish_note", _("Publish as Note…"), NOSTR,
+            Command("nostr.publish_note", _("Publish as Short Post…"), NOSTR,
                     platform_keys("Ctrl+Alt+P", "Ctrl+Shift+P"),
-                    nostr=True, listed_as=_("Publish as note"), keywords=("post", "kind 1")),
+                    nostr=True, listed_as=_("Publish as short post"),
+                    keywords=("note", "nostr", "kind 1")),
             triggered=self._on_nostr_publish_note)
         self.act_nostr_publish_article = add(
             Command("nostr.publish_article", _("Publish as Article…"), NOSTR,
-                    "Ctrl+Shift+A", nostr=True, listed_as=_("Publish as article"), keywords=("long", "blog")),
+                    "Ctrl+Shift+A", nostr=True, listed_as=_("Publish as article"),
+                    keywords=("long", "blog", "nostr")),
             triggered=self._on_nostr_publish_article)
         # The article, end to end encrypted, to a STANDUP publication's
         # editorial team: enabled for a written text (see _update_submit_command).
         self.act_nostr_submit = add(
-            Command("nostr.submit_publication", _("Submit to a Publication…"), NOSTR,
-                    nostr=True, listed_as=_("Submit to a publication"),
-                    keywords=("standup", "editorial", "redaktion")),
+            Command("nostr.submit_publication", _("Send to an Editorial Team…"), NOSTR,
+                    nostr=True, listed_as=_("Send to an editorial team"),
+                    keywords=("standup", "submit", "publication", "redaktion")),
             triggered=self._on_nostr_submit_publication)
         # Media (Blossom) - browse the user's uploaded blobs, upload new
         # ones, or insert one into the current document at the cursor.
@@ -2897,10 +2983,10 @@ class MainWindow(QMainWindow):
             triggered=lambda: self._ask_mention(self.current_editor(), -1))
         # A note or an article quoted in the text, as a paragraph of its own.
         self.act_insert_reference = add(
-            Command("nostr.insert_reference", _("Insert Note or Article…"), NOSTR,
+            Command("nostr.insert_reference", _("Insert Short Post or Article…"), NOSTR,
                     "Ctrl+Shift+R", nostr=True,
-                    keywords=(_("quote"), _("embed"), _("note"), _("article")),
-                    slash_section=slash_menu.INSERT, insert_title=_("Note or Article…")),
+                    keywords=(_("quote"), _("embed"), _("post"), _("note"), _("article")),
+                    slash_section=slash_menu.INSERT, insert_title=_("Short Post or Article…")),
             triggered=lambda: self._ask_reference(self.current_editor()))
         # Article Details: the inspector beside the document, as in Pages
         # (View > Inspector, Option-Command-I there); elsewhere Ctrl+F5,
@@ -2935,7 +3021,7 @@ class MainWindow(QMainWindow):
                                           _("film")), slash_section=slash_menu.INSERT,
                     insert_title=_("Audio or Video…")),
             triggered=self._ask_audio_or_video)
-        # Drafts surface - the side-docked panel, toggled from the Nostr
+        # Drafts surface - the side-docked panel, toggled from the Publish
         # menu or with MyEditor 3.3's Ctrl+Shift+D.
         self.act_nostr_drafts = add(
             Command("nostr.drafts", _("Drafts"), NOSTR, "Ctrl+Shift+D", checkable=True,
@@ -2952,58 +3038,49 @@ class MainWindow(QMainWindow):
         # is set, _offer_submitting). Y: no other letter of its name is
         # free with Shift-Command on a Mac and Ctrl+Shift elsewhere.
         self.act_nostr_submissions = add(
-            Command("nostr.submissions", _("Submissions"), NOSTR, "Ctrl+Shift+Y", nostr=True,
+            Command("nostr.submissions", _("Submitted"), NOSTR, "Ctrl+Shift+Y", nostr=True,
                     listed_as=_("Show what you submitted"),
-                    keywords=("standup", "editorial", "redaktion")),
+                    keywords=("standup", "submissions", "editorial", "redaktion")),
             triggered=self._on_show_submissions)
         # The Drafts panel's view reads again (its title follows the view
-        # shown). In the menu bar, where every command of the app is listed,
-        # and in the panel's action menu; each platform's own key for it.
+        # shown). In the View menu and in the panel's action menu; each
+        # platform's own key for it.
         self.act_refresh_drafts = add(
             Command("nostr.refresh_drafts", _("Refresh Drafts"), NOSTR,
                     QKeySequence.StandardKey.Refresh, nostr=True,
                     listed_as=_("Refresh the Drafts panel"), keywords=("reload", "sync")),
             triggered=self._refresh_drafts_panel, enabled=False)
-        # Where the account keeps its drafts: a sheet on this window. In the
-        # menu bar, where every command of the app is listed, and in the
-        # Drafts panel's action menu.
+        # Where the account keeps its drafts: a sheet on this window. Under
+        # Account, and in the Drafts panel's action menu.
         self.act_draft_relays = add(
-            Command("nostr.draft_relays", _("Draft Relays…"), NOSTR, nostr=True,
-                    keywords=("drafts", "private", "relays")),
+            Command("nostr.draft_relays", _("Where Drafts Are Kept…"), NOSTR, nostr=True,
+                    keywords=("drafts", "private", "relays", "server")),
             triggered=self._open_draft_relays)
-        # Imports: the window of sources, their posts and the open one.
+        # Import: a tab with the posts of the person's websites.
         # Ctrl+Shift+N, for the new posts it gathers.
         self.act_nostr_imports = add(
-            Command("nostr.imports", _("Imports\u2026"), NOSTR, "Ctrl+Shift+N", nostr=True,
-                    keywords=("rss", "feed", "import", "sources")),
-            triggered=self._open_imports_window)
-        # Q-7: off until turned on here, or where Imports offers it once.
-        self.act_imports_badge = add(
-            Command("nostr.imports_badge", IMPORTS_BADGE_TITLE, NOSTR, checkable=True,
-                    nostr=True, keywords=("dock", "badge", "taskbar", "new posts")),
-            toggled=self._on_imports_badge_toggled)
+            Command("nostr.imports", _("Import Posts\u2026"), NOSTR, "Ctrl+Shift+N", nostr=True,
+                    listed_as=_("Import posts"),
+                    keywords=("rss", "feed", "blog", "website", "wordpress", "medium",
+                              "substack", "ghost")),
+            triggered=lambda: self._imports_host.open())
         self.act_membership = add(
             Command("nostr.membership", _("EINUNDZWANZIG Membership\u2026"), NOSTR,
                     keywords=("einundzwanzig", "21", "join")),
             triggered=self._open_membership_window)
+        # The one way to an account: it asks for a name, and whoever has an
+        # account already says so there. Its title follows the state: Set Up
+        # Account…, or Add Account… beside the one in use.
         self.act_create_account = add(
-            Command("nostr.create_account", _("Create Account\u2026"), NOSTR,
-                    keywords=("new", "key", "sign up")),
+            Command("nostr.create_account", _("Set Up Account\u2026"), NOSTR,
+                    keywords=("new", "sign in", "log in", "nostr", "signer", "restore", "key")),
             triggered=self._on_create_account)
-        self.act_nostr_connect = add(
-            Command("nostr.connect", _("Connect Signer App\u2026"), NOSTR,
-                    keywords=("login", "bunker", "signer")),
-            triggered=self._on_nostr_connect)
-        self.act_restore_account = add(
-            Command("nostr.restore_account", _("Restore Account\u2026"), NOSTR,
-                    keywords=("backup", "import")),
-            triggered=self._on_restore_account)
         self._act_backup_account = add(
             Command("nostr.backup_account", _("Back Up Account\u2026"), NOSTR, nostr=True,
                     keywords=("export", "key")),
             triggered=self._on_backup_account)
         self.act_move_to_signer = add(
-            Command("nostr.move_to_signer", _("Move Key to Signer App\u2026"), NOSTR,
+            Command("nostr.move_to_signer", _("Move Key to an App\u2026"), NOSTR,
                     nostr=True, keywords=("amber", "phone", "key")),
             triggered=self._on_move_to_signer)
         self.act_edit_profile = add(
@@ -3139,6 +3216,9 @@ class MainWindow(QMainWindow):
             m_file.addAction(self.act_print_preview)
         m_file.addAction(self.act_print)
         m_file.addSeparator()
+        # In the menu of a LaTeX document only (LatexWindow.update): beside
+        # any other it would read as the way to save that one as a PDF.
+        m_file.addAction(self.act_make_pdf)
         # R Markdown is for the few who write it: one item in the File menu,
         # its commands (and Knit's key) inside.
         self.m_rmarkdown = m_file.addMenu(_("R Markdown"))
@@ -3199,9 +3279,10 @@ class MainWindow(QMainWindow):
         self.m_insert.addAction(self.act_table)
         self.m_insert.addAction(self.act_divider)
         self.m_insert.addAction(self.act_code_block)
+        self.m_insert.addAction(self.act_equation)
         self.m_insert.addAction(self.act_footnote)
-        # Nostr's own insertions, in the Insert menu only while a Nostr
-        # account is in use (decision D-1); always in the Nostr menu.
+        # Nostr's own insertions, only while an account is in use (decision
+        # D-1).
         self._insert_nostr_separator = self.m_insert.addSeparator()
         self._insert_nostr_actions = [self.act_insert_mention, self.act_insert_reference,
                                       self.act_nostr_insert_image, self.act_insert_audio_video]
@@ -3308,47 +3389,44 @@ class MainWindow(QMainWindow):
         m_language = m_view.addMenu(_("Language"))
         for action in self.act_languages:
             m_language.addAction(action)
-        # Article Details, while a Nostr account is in use (D-1).
+        # What stands beside the text, while an account is in use (D-1).
         self._view_nostr_separator = m_view.addSeparator()
         m_view.addAction(self.act_article_details)
+        m_view.addAction(self.act_language_reference)
+        m_view.addAction(self.act_refresh_drafts)
         m_view.aboutToShow.connect(self._fill_view_menu)
         m_view.addAction(self.act_fullscreen)
         self._m_background = m_background
 
-        m_nostr = self.menuBar().addMenu("&Nostr")
-        m_nostr.addAction(self.act_nostr_publish_note)
-        m_nostr.addAction(self.act_nostr_publish_article)
-        m_nostr.addAction(self.act_nostr_submit)
-        m_nostr.aboutToShow.connect(self._update_submit_command)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_nostr_media)
-        m_nostr.addAction(self.act_nostr_insert_image)
-        m_nostr.addAction(self.act_insert_mention)
-        m_nostr.addAction(self.act_insert_reference)
-        m_nostr.addAction(self.act_insert_audio_video)
-        m_nostr.addAction(self.act_article_details)
-        m_nostr.addAction(self.act_write_language)
-        m_nostr.addAction(self.act_language_reference)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_nostr_drafts)
-        m_nostr.addAction(self.act_nostr_published)
-        m_nostr.addAction(self.act_nostr_submissions)
-        m_nostr.addAction(self.act_refresh_drafts)
-        m_nostr.addAction(self.act_draft_relays)
-        m_nostr.addAction(self.act_nostr_imports)
-        m_nostr.addAction(self.act_imports_badge)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_membership)
-        # The ways to an account, then the account in use.
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_create_account)
-        m_nostr.addAction(self.act_nostr_connect)
-        m_nostr.addAction(self.act_restore_account)
-        m_nostr.addSeparator()
-        m_nostr.addAction(self.act_edit_profile)
-        m_nostr.addAction(self._act_backup_account)
-        m_nostr.addAction(self.act_move_to_signer)
-        m_nostr.addAction(self.act_nostr_sign_out)
+        # Named for what one does there, never for the network behind it
+        # (decision 2). What inserts something is in Insert, what shows
+        # something beside the text in View.
+        m_publish = self.menuBar().addMenu(_("&Publish"))
+        m_publish.addAction(self.act_nostr_publish_article)
+        m_publish.addAction(self.act_nostr_publish_note)
+        m_publish.addAction(self.act_nostr_submit)
+        m_publish.addAction(self.act_write_language)
+        m_publish.addSeparator()
+        m_publish.addAction(self.act_nostr_drafts)
+        m_publish.addAction(self.act_nostr_submissions)
+        m_publish.addAction(self.act_nostr_published)
+        m_publish.addSeparator()
+        m_publish.addAction(self.act_nostr_imports)
+        m_publish.addAction(self.act_nostr_media)
+        m_publish.addSeparator()
+        m_publish.addAction(self.act_membership)
+        # The account in use, or the way to one: one entry either way
+        # (_place_account_entry).
+        self.m_account = m_publish.addMenu(_("Account"))
+        self.m_account.addAction(self.act_edit_profile)
+        self.m_account.addAction(self._act_backup_account)
+        self.m_account.addAction(self.act_move_to_signer)
+        self.m_account.addAction(self.act_draft_relays)
+        self.m_account.addSeparator()
+        self.m_account.addAction(self.act_nostr_sign_out)
+        self.m_publish = m_publish
+        m_publish.addAction(self.act_create_account)
+        m_publish.aboutToShow.connect(self._update_submit_command)
         self._update_account_actions()
 
         if sys.platform == "darwin":
@@ -3448,6 +3526,8 @@ class MainWindow(QMainWindow):
         self.view_switch = ViewSwitch(
             (self.act_view_write, self.act_view_preview, self.act_view_split),
             dark=self.is_dark_theme)
+        self._latex = LatexWindow(self, self.act_make_pdf)
+        self.format_toolbar.add_trailing(self._latex.button)
         # The switch sits right of the toolbar, outside it, so a narrow
         # window never hides it in the toolbar's chevron.
         self._view_switch_holder = self.format_toolbar.add_trailing(self.view_switch)
@@ -3497,10 +3577,13 @@ class MainWindow(QMainWindow):
         self._drafts_panel.bind_store(self._draft_store)
         # The hover preview's hero images go through the loader the app
         # already owns, so there is one cache, one URL policy and one
-        # place where an image request can be made.
-        self._drafts_panel.set_preview_image_loader(self._media_image_loader)
-        self._drafts_panel.set_preview_pictures(self._text_picture, self._web_images.ready)
+        # place where an image request can be made. (A draft's own cover is
+        # one of its encrypted files: DraftMedia.load_url.)
+        self._drafts_panel.set_preview_image_loader(self._draft_media)
+        self._drafts_panel.set_preview_pictures(
+            self._text_picture, self._draft_media.picture_ready, self._play_media_url)
         self._drafts_panel.set_active_profile(self._profile_store.default())
+        self._drafts_panel.set_publications(self._first_publications)
         # The panel's outbound actions all route back through the host.
         self._drafts_panel.open_draft.connect(self._on_panel_open_draft)
         self._drafts_panel.publish_draft.connect(self._on_panel_publish_draft)
@@ -3514,18 +3597,22 @@ class MainWindow(QMainWindow):
         self._drafts_panel.hide_requested.connect(self._hide_drafts_panel)
         self._drafts_panel.draft_relays_requested.connect(self._open_draft_relays)
         # The second view: what the account published, to edit, open,
-        # share or delete. It reads the relays once it is shown
-        # (_follow_account_in_published), not when MyEditor starts.
+        # share or delete. It reads the relays once the panel is shown
+        # (_follow_account_in_published) or a text in front may be in it, not
+        # when MyEditor starts.
         # Where published posts open on the web (Settings), Standup Discover
         # unless another reading app was chosen; Discover is asked first
         # whether it has an article's page (nostr/web_readers.py).
         reader = load_settings().get("web_reader", web_readers.DISCOVER)
         self.web_reader = reader if web_readers.reader(reader) else web_readers.DISCOVER
         self._page_check = web_readers.PageCheck(self)
+        self._published = PublishedList(
+            relay_pool=self._relay_pool, relay_directory=self._relay_directory,
+            session_pool=self._session_pool, entitled_relays=self._entitled_relays, parent=self)
+        self._published.changed.connect(lambda: self._reach.refresh())
+        self._published.deletion_done.connect(lambda item, _results: self._reach.taken_back(item))
         self._published_view = PublishedView(
-            PublishedList(relay_pool=self._relay_pool, relay_directory=self._relay_directory,
-                          session_pool=self._session_pool,
-                          entitled_relays=self._entitled_relays, parent=self),
+            self._published,
             is_dark=self.is_dark_theme, page_check=self._page_check.first_found,
             reader_choice=lambda: self.web_reader)
         self._published_view.set_preview_image_loader(self._media_image_loader)
@@ -3555,17 +3642,24 @@ class MainWindow(QMainWindow):
         self._drafts_panel.view_changed.connect(self._follow_account_in_published)
         self._drafts_panel.view_changed.connect(self._update_refresh_command)
         self._published_view.open_requested.connect(self._on_published_open)
+        self._published_view.open_public_requested.connect(
+            lambda item: self._on_published_open(item, public_version=True))
+        # An article is listed once, with what was changed in its draft.
+        self._listed_once = ListedOnce(
+            self._draft_store, self._published, parent=self,
+            went_out_as=lambda event_id: getattr(
+                self._first_publications.version(event_id), "digest", ""))
+        self._listed_once.drafts_changed.connect(
+            lambda: self._drafts_panel.set_public_drafts(self._listed_once.public()))
+        self._published_view.set_changes(self._listed_once.changes_of,
+                                         self._listed_once.changes_changed)
+        # The one thing to do in a list that is still empty.
+        self._drafts_panel.keep_text_requested.connect(
+            lambda: self._save_in_the_account(self.current_editor()))
+        self._drafts_panel.bring_blog_requested.connect(
+            lambda: self._imports_host.open())
+        self._published_view.publish_requested.connect(self._on_nostr_publish_text)
         self._published_view.status_message.connect(self._on_published_status)
-        # The panel's one row about imports (D-2): new posts, how an
-        # import goes, and the Imports window.
-        self._drafts_panel.open_imports.connect(self._open_imports_window)
-        self._drafts_panel.pause_import.connect(self._imports.pause_import)
-        self._drafts_panel.resume_import.connect(self._resume_import)
-        for signal in (self._imports.bound_changed, self._imports.inbox_count_changed,
-                       self._imports.activity_changed):
-            signal.connect(self._update_imports_row)
-        self._update_imports_row()
-
         # The text in the middle, the side panels beside it, with thin
         # dividers people drag (side_panels.py).
         self._central_splitter = PanelSplitter(Qt.Horizontal)
@@ -3577,10 +3671,13 @@ class MainWindow(QMainWindow):
             self, self._central_splitter, editor_side, screen_room=self._screen_room,
             text_floor=self._min_text_width, parent=self)
         # The inspector beside the document, the drafts panel at the edge.
+        # A cover not published yet is one of this computer's files, as the
+        # pictures of its article are.
+        self._own_covers = OwnCovers(keep=self._keep_cover, picture=self._own_cover)
         self._article_details_panel = ArticleDetailsPanel(
             media_store=self._media_store, media_visibility=self._media_visibility,
             copy_maker=self._copy_maker, private_library=self._private_library,
-            media_saver=self._media_saver,
+            media_saver=self._media_saver, own_covers=self._own_covers,
             profile=self._profile_store.default, pick_person=self._pick_coauthor,
             name_of=self._person_name, can_receive_zaps=self._ask_can_receive_zaps,
             relay_hint=self._relay_directory.relay_hint, is_dark=self.is_dark_theme)
@@ -3597,6 +3694,7 @@ class MainWindow(QMainWindow):
             set_details=self._set_article_details, article_now=self._article_now,
             choose_cover=self._choose_cover_for,
             show_readiness=self._show_readiness_of, media_store=self._media_store,
+            own_covers=self._own_covers,
             is_dark=self.is_dark_theme, parent=self)
         # What the article takes from its text (the title it publishes with
         # while none is set), read again once typing pauses, as the preview.
@@ -3609,6 +3707,8 @@ class MainWindow(QMainWindow):
         library = self._library_window = LibraryWindow(self)
         self._library = library.library
         self._library_sidebar = library.sidebar
+        self._imports_host = ImportsHost(self, self._imports, library.sidebar,
+                                         badge=self._imports_badge)
         self._file_list = library.files
         self._side_panels.register(
             ARTICLE_DETAILS_PANEL, self._article_details_panel, side=RIGHT, collapse_rank=1,
@@ -3663,6 +3763,7 @@ class MainWindow(QMainWindow):
             row.addWidget(self._layout_holder)
             self._layout_holder.show()
         self._bar_leading.setVisible(host == "bar")
+        self._reach.fit()                       # beside the tabs, or no longer
 
     def _host_alone(self) -> str:
         """Where the layout control stands with nothing beside the
@@ -3839,6 +3940,7 @@ class MainWindow(QMainWindow):
             ed, backup.get("draft"), backup.get("article"), backup.get("article_author"),
             backup.get("details"), backup.get("front_matter"), backup.get("newline"),
             draft_type=DraftBinding, language_link=backup.get("language_link"))
+        self._reach.restore(ed, backup.get("short_post"))
         self._attach_highlighter(ed, ed._file_path)
 
         container, notice = self._editor_container(ed)
@@ -3924,6 +4026,8 @@ class MainWindow(QMainWindow):
         if idx < 0:
             return
         widget = self.tabs.widget(idx)
+        if widget is self._imports_host.tab:
+            return                          # no file, so nothing to do to it
         ed = self._editor_from_widget(widget)
         # A file viewer's file is on disk: it can be renamed and put in the
         # Trash from its tab as a document's can.
@@ -4054,8 +4158,7 @@ class MainWindow(QMainWindow):
         ed._file_path = new_path
         if hasattr(ed, '_backup'):
             ed._backup.update_file_path(new_path)
-        # Another extension is another kind of file, as after Save As.
-        self._attach_highlighter(ed, new_path)
+        self._follow_kind(ed, old_path, new_path)
         self.tabs.setTabText(idx, new_name)
         ed.setAccessibleName(self._document_name(ed))
         self._update_window_title()
@@ -4142,8 +4245,7 @@ class MainWindow(QMainWindow):
             ed._file_path = new_path
             if hasattr(ed, '_backup'):
                 ed._backup.update_file_path(new_path)
-            # Another extension is another kind of file, as after Save As.
-            self._attach_highlighter(ed, new_path)
+            self._follow_kind(ed, old_path, new_path)
             self.tabs.setTabText(index, self._compose_tab_title(ed))
             self.tabs.setTabToolTip(index, new_path)
             ed.setAccessibleName(self._document_name(ed))
@@ -4203,11 +4305,15 @@ class MainWindow(QMainWindow):
             if widget is kept:
                 continue
             self.close_tab(index)
-            if self.tabs.indexOf(widget) >= 0:
+            if self.tabs.indexOf(widget) >= 0 \
+                    and not self._draft_saves.is_followed(self._editor_from_widget(widget)):
                 return                      # not closed: asked, and kept open
 
     def close_tab(self, index: int):
         w = self.tabs.widget(index)
+        if w is self._imports_host.tab:
+            self._discard_tab(index)
+            return
 
         viewer = self._reader_from_widget(w)
         if viewer is not None:
@@ -4226,11 +4332,17 @@ class MainWindow(QMainWindow):
                 and not self._may_leave_uploads(uploading, quitting=False):
             return
         if editor and editor.document().isModified():
-            file_name = os.path.basename(editor._file_path) if getattr(editor, '_file_path', None) else _("Untitled")
+            if self._draft_saves.covers(editor) and not self._draft_saves.is_followed(editor):
+                # Being saved as it is: nothing to ask. Closed again while
+                # it waits, it asks, so nobody is kept waiting.
+                self._close_once_saved(editor)
+                return
             r = _ask_save_changes(
                 self, _("Do you want to save the changes you made to \u201c{name}\u201d?").format(
-                    name=file_name),
-                message=self._save_question_words(uploading, quitting=False))
+                    name=self._document_name(editor)),
+                message=self._save_question_words(
+                    uploading, quitting=False,
+                    public=self._reach.published_of(editor) is not None))
             if r == "cancel":
                 return
             if r == "save":
@@ -4238,14 +4350,29 @@ class MainWindow(QMainWindow):
                 # Not saved, and still unsaved: it stays. Reverted at the
                 # question instead, it has nothing left to lose.
                 if not self.save() and editor.document().isModified():
+                    if self._draft_saves.is_going(editor):
+                        self._close_once_saved(editor)
                     return
         self._discard_tab(index)
+
+    def _close_once_saved(self, ed) -> None:
+        """Close the tab of ``ed`` as soon as its draft is saved, so nothing
+        is lost: not saved, or changed meanwhile, it stays open."""
+        def over(saved: bool) -> None:
+            index = self._editor_widget_index(ed)
+            if saved and index >= 0 and not ed.document().isModified():
+                self._discard_tab(index)
+        self._draft_saves.then(ed, over)
 
     def _discard_tab(self, index: int) -> None:
         """Take a document's tab away for good, asking nothing (close_tab
         asks first; Move to Trash has, about the file): what it set going
         stops, and the tab is deleted with its editor and document."""
         w = self.tabs.widget(index)
+        if w is self._imports_host.tab:
+            self.tabs.removeTab(index)
+            self._imports_host.tab_closed()
+            return
         reader = self._reader_from_widget(w) or self._sheet_from_widget(w)
         if reader is not None and getattr(reader, "is_busy", lambda: False)():
             reader.after_job(lambda r=reader: self.tabs.indexOf(r) >= 0
@@ -4280,6 +4407,7 @@ class MainWindow(QMainWindow):
         if editor and hasattr(editor, '_backup'):
             editor._backup.delete()
         if editor:
+            self._draft_saves.drop(editor)
             path = getattr(editor, '_file_path', None)
             if path:
                 self._unwatch(path)
@@ -4298,6 +4426,8 @@ class MainWindow(QMainWindow):
             if active_job is not None:
                 active_job.cancel()
                 editor._active_stash_job = None
+            if isinstance(getattr(editor, "_preview_pane", None), PagesPane):
+                editor._preview_pane.release()
             # An export waiting for its pictures goes quietly.
             waiting = getattr(editor, "_export_waiting", None)
             if waiting is not None:
@@ -4308,18 +4438,17 @@ class MainWindow(QMainWindow):
             # running now has finished: a long session that opens and
             # closes many tabs does not keep growing.
             w.deleteLater()
+            self._draft_media.tab_closed()
 
     def _close_current_tab(self):
         # Command-W closes the window in front (Settings, Keyboard
-        # Shortcuts, Imports...), also from the menu: on a Mac the menu
+        # Shortcuts...), also from the menu: on a Mac the menu
         # bar takes the key before the window in front sees it. In this
         # window it closes the tab. A sheet is answered with its buttons:
         # neither it nor the window under it is closed (CP3 review M2).
         front = self._front_window()
         if front is not self:
-            imports = self._imports_in_front()
-            if (front.windowModality() == Qt.WindowModality.NonModal
-                    and not (imports is not None and imports.sheet_in_front())):
+            if front.windowModality() == Qt.WindowModality.NonModal:
                 front.close()
             return
         idx = self.tabs.currentIndex()
@@ -4350,33 +4479,42 @@ class MainWindow(QMainWindow):
 
     def _save_tabs(self, indexes) -> bool:
         """Save the tabs at ``indexes``, each as File > Save would; False
-        as soon as one is not saved (cancelled, or it failed)."""
+        as soon as one is not saved (cancelled, or it failed). A draft may
+        still be on its way then (DraftSaves.wait)."""
         widgets = [self.tabs.widget(i) for i in indexes]
         for widget in widgets:
             index = self.tabs.indexOf(widget)
             if index < 0:
                 continue
             self.tabs.setCurrentIndex(index)
-            if not self.save():
+            if not self.save() and not self._draft_saves.is_going(
+                    self._editor_from_widget(widget)):
                 return False
         return True
 
-    def _resolve_unsaved_before_closing(self) -> bool:
-        """Save, discard or keep unsaved documents. True means close."""
+    def _resolve_unsaved_before_closing(self, *, comes_back: bool = True) -> bool:
+        """Save, discard or keep unsaved documents. True means close, once
+        the drafts being saved are: unless the person won't wait, which is
+        offered while MyEditor ``comes_back`` with their text."""
         editors = [ed for i in range(self.tabs.count())
                    if (ed := self._editor_from_widget(self.tabs.widget(i))) is not None]
         # Quitting stops every upload, the documents' and the Media
         # Library's alike, and every Save As still downloading.
         uploading = self._uploading(*editors) + self._library_uploads()
         saving = self._media_saves()
-        unsaved = self._unsaved_tabs()
+        saved_soon = [ed for ed in editors if self._draft_saves.covers(ed)]
+        unsaved = [i for i in self._unsaved_tabs()
+                   if self._editor_from_widget(self.tabs.widget(i)) not in saved_soon]
         if not unsaved:
             # Nothing to save: what is still uploading or saving is the question.
-            return self._may_leave_uploads(uploading, quitting=True, saving=saving)
+            return self._may_leave_uploads(uploading, quitting=True, saving=saving) \
+                and self._draft_saves.wait(saved_soon, leave=comes_back)
         words = self._save_question_words(uploading, quitting=True, saving=saving)
         if len(unsaved) == 1:
-            path = self._tab_file_path(self.tabs.widget(unsaved[0]))
-            name = os.path.basename(path) if path else _("Untitled")
+            widget = self.tabs.widget(unsaved[0])
+            ed = self._editor_from_widget(widget)
+            name = (self._document_name(ed) if ed is not None
+                    else os.path.basename(self._tab_file_path(widget)))
             answer = _ask_save_changes(
                 self, _("Do you want to save the changes you made to \u201c{name}\u201d?").format(
                     name=name), message=words)
@@ -4390,8 +4528,9 @@ class MainWindow(QMainWindow):
         if answer == "cancel":
             return False
         if answer == "save":
-            return self._save_tabs(unsaved)
-        return True
+            return self._save_tabs(unsaved) and self._draft_saves.wait(
+                editors, leave=comes_back)
+        return self._draft_saves.wait(saved_soon, leave=comes_back)
 
     def _editor_from_widget(self, w) -> HtmlEditor | None:
         if isinstance(w, HtmlEditor):
@@ -4405,6 +4544,11 @@ class MainWindow(QMainWindow):
 
     def current_pdf_viewer(self) -> PdfViewerTab | None:
         return self._pdf_viewer_from_widget(self.tabs.currentWidget())
+
+    def _pdf_in_use(self) -> PdfViewerTab | None:
+        """The PDF Find, Copy and Zoom act on: the tab in front, or the
+        pages beside a LaTeX document while the keys go to them."""
+        return self.current_pdf_viewer() or self._latex.viewer_in_use()
 
     def _viewer_from_widget(self, w) -> FileViewerTab | None:
         """The file viewer a tab is (a picture, a film, sound, an office
@@ -4676,7 +4820,7 @@ class MainWindow(QMainWindow):
 
     def open_dialog(self):
         # Both .Rmd casings listed: some non-native dialogs glob case-sensitively.
-        notes = "*.md *.html *.htm *.txt *.Rmd *.rmd"
+        notes = "*.md *.html *.htm *.txt *.Rmd *.rmd *.tex"
         filters = ";;".join((
             _("Supported files ({patterns})").format(patterns=notes + " *.pdf"),
             _("Note files ({patterns})").format(patterns=notes),
@@ -5171,11 +5315,12 @@ class MainWindow(QMainWindow):
         """
         return any(True for _ in iter_image_names(ed.document()))
 
-    def _local_objects(self, ed) -> tuple:
+    def _local_objects(self, ed, *, cover: bool = True) -> tuple:
         """What of ``ed`` readers could not see yet: ``(assets, missing)``,
         the files on this computer only that publishing uploads first, and
         the names of pictures that cannot be (a file beside the document
-        that is gone). A picture or a file on the web already is neither."""
+        that is gone). A picture or a file on the web already is neither.
+        An article's ``cover`` is one of them; a note has none."""
         assets, missing = [], []
         for name in dict.fromkeys(iter_image_names(ed.document())):
             if parse_asset_key(name) is None and image_safety.is_portable_image_source(name):
@@ -5185,36 +5330,67 @@ class MainWindow(QMainWindow):
                 missing.append(name)
             elif not asset.is_uploaded:
                 assets.append(asset)
+        image = self._article_details_of(ed).image if cover else ""
+        if image and not image_safety.is_portable_image_source(image):
+            asset = self._asset_named(ed, image, adopt=True)
+            if asset is not None and not asset.is_uploaded and asset not in assets:
+                assets.append(asset)
         return assets, missing
 
-    def _after_uploads(self, ed, then, *, draft: bool = False) -> None:
+    def _after_uploads(self, ed, then, *, draft: bool = False, cover: bool = True) -> None:
         """Run ``then()`` (publishing ``ed``, or saving it as a ``draft``)
         once everything of it on this computer only is on the media
-        servers: asked once, uploaded, and then on by itself (UploadWait),
-        as Mail sends once its attachments are ready.
+        servers, and then on by itself (UploadWait), as Mail sends once its
+        attachments are ready.
 
-        Publishing is irreversible in a way that inserting is not, so this
-        is where a file leaves the computer, and only once the person said
-        so. Files already on their way (Upload Right Away) need no asking.
+        A draft's files go there encrypted, as its text does, and nothing
+        is asked (DraftMedia.send). Publishing is irreversible in a way
+        that inserting is not, so that is where a file leaves the computer
+        as it is, and only once the person said so. Files already on their
+        way (Upload Right Away) need no asking. ``cover``: the article's
+        cover goes out too (not with a note).
         """
         if ed is None:
             then()
             return
-        assets = self._uploads_needed(ed)
+        assets = self._uploads_needed(ed, cover=cover)
         if assets is None:
+            if draft:
+                self._draft_saves.end(ed, False)
             return
+        if draft:
+            private = [asset for asset in assets if asset.upload_state not in _UPLOADING
+                       and not self._draft_media.copies.is_there(asset.sha256)]
+            under_way = [asset for asset in assets if asset.upload_state in _UPLOADING]
+
+            def again() -> None:
+                # Whatever was put into the text meanwhile goes too.
+                self._after_uploads(ed, then, draft=True, cover=cover)
+            if private:
+                self._draft_media.send(ed, private, again)
+            elif under_way:
+                self._wait_for_uploads(ed, under_way, again, draft=True, cover=cover)
+            else:
+                then()
+            return
+
+        def publish() -> None:
+            if any(asset.upload_state not in _UPLOADING for asset in assets) \
+                    and not self._agree_to_upload(assets):
+                return
+            self._wait_for_uploads(ed, assets, then, cover=cover)
         if not assets:
             then()
             return
-        if any(asset.upload_state not in _UPLOADING for asset in assets) \
-                and not self._agree_to_upload(assets, draft=draft):
-            return
-        self._wait_for_uploads(ed, assets, then, draft=draft)
+        # A draft of another computer: its files are fetched and opened
+        # here first, then uploaded for everyone to see.
+        self._draft_media.bring(ed, [asset.sha256 for asset in assets], publish, purpose=False,
+                                consequence=_("Nothing was published."))
 
-    def _uploads_needed(self, ed):
+    def _uploads_needed(self, ed, *, cover: bool = True):
         """The files of ``ed`` to upload before it goes out, or None (said
         why) when a picture of it cannot be found."""
-        assets, missing = self._local_objects(ed)
+        assets, missing = self._local_objects(ed, cover=cover)
         if missing:
             self._say_pictures_missing(missing)
             return None
@@ -5227,47 +5403,43 @@ class MainWindow(QMainWindow):
                message=_("“{name}” is not on this computer any more. Insert it again, "
                          "or delete it, to go on.").format(name=missing[0]), nostr=True)
 
-    def _agree_to_upload(self, assets, *, draft: bool) -> bool:
+    def _agree_to_upload(self, assets, *, alone: bool = False) -> bool:
+        """Asked before a file leaves the computer for everyone to see: to
+        publish the text it is in, or ``alone``."""
         count = len(assets)
-        if draft:
-            title = ngettext("Upload {count} file to save the draft?",
-                             "Upload {count} files to save the draft?", count)
-            message = ngettext(
-                "“{name}” is on this computer only. Your draft is encrypted, the file "
-                "on your media servers is not: anyone with its link can view it.",
-                "{count} files are on this computer only. Your draft is encrypted, the "
-                "files on your media servers are not: anyone with a link can view them.",
-                count)
-            action = _("Upload and Save")
-        else:
-            title = ngettext("Upload {count} file to publish?",
-                             "Upload {count} files to publish?", count)
-            message = ngettext(
-                "“{name}” is on this computer only. Readers see it once it is on your "
-                "media servers, where anyone with its link can view it.",
-                "{count} files are on this computer only. Readers see them once they are "
-                "on your media servers, where anyone with a link can view them.", count)
-            action = _("Upload and Publish")
-        return ask(self, title=title.format(count=count),
-                   message=message.format(count=count, name=self._file_label(assets[0])),
+        if alone:
+            name = self._file_label(assets[0])
+            return ask(self, title=_("Upload “{name}”?").format(name=name),
+                       message=_("Until now only you can see it. On your media servers, anyone "
+                                 "with its link can view it."),
+                       buttons=(Button(_("Cancel"), False, CANCEL),
+                                Button(_("Upload"), True, DEFAULT)), nostr=True) is True
+        return ask(self,
+                   title=ngettext("Upload {count} file to publish?",
+                                  "Upload {count} files to publish?", count).format(count=count),
+                   message=ngettext(
+                       "Until now only you can see “{name}”. Readers see it once it is on your "
+                       "media servers, where anyone with its link can view it.",
+                       "Until now only you can see these {count} files. Readers see them once "
+                       "they are on your media servers, where anyone with a link can view them.",
+                       count).format(count=count, name=self._file_label(assets[0])),
                    buttons=(Button(_("Cancel"), False, CANCEL),
-                            Button(action, True, DEFAULT)), nostr=True) is True
+                            Button(_("Upload and Publish"), True, DEFAULT)), nostr=True) is True
 
     @staticmethod
-    def _file_label(asset) -> str:
-        return asset.alt or asset.sha256[:12]
+    def _file_label(asset, sha: str = "") -> str:
+        return (asset.alt or asset.sha256[:12]) if asset is not None else sha[:12]
 
-    def _wait_for_uploads(self, ed, assets, then, *, draft: bool = False) -> None:
-        """Upload ``assets`` and run ``then()`` once all are there, while
-        ``ed`` is still open. A failure stops it, saying why, with Try
-        Again. One wait per document and purpose: publishing again
-        replaces the earlier wait to publish, and leaves a draft being
-        saved alone."""
-        key = (ed, draft)
+    def _wait_on(self, ed, purpose, wait, said: str, then, failed) -> None:
+        """Say ``said`` while ``wait`` (an UploadWait, or one of its kind)
+        goes on for ``ed``, then ``then()``, or ``failed(sha256, code)``,
+        while ``ed`` (None: no document's) is still open. One wait per
+        document and purpose: publishing again replaces the earlier wait to
+        publish, and leaves a draft being saved alone."""
+        key = (ed, purpose)
         earlier = self._upload_waits.pop(key, None)
         if earlier is not None:
             earlier.cancel()
-        wait = UploadWait(self._asset_manager, [asset.sha256 for asset in assets])
         self._upload_waits[key] = wait
 
         def over() -> bool:
@@ -5276,44 +5448,53 @@ class MainWindow(QMainWindow):
                 return False
             del self._upload_waits[key]
             self.status.clearMessage()
-            return self._editor_widget_index(ed) >= 0
+            return ed is None or self._editor_widget_index(ed) >= 0
 
-        def done() -> None:
-            if over():
-                then()
+        wait.done.connect(lambda: over() and then())
+        wait.failed.connect(lambda sha, code: over() and failed(sha, code))
+        self.status.showMessage(said, nostr=True)
+        wait.start()
 
+    def _ask_upload_again(self, sha: str, code: str, consequence: str) -> bool:
+        """Say why a file did not upload, and what did not happen for it."""
+        name = self._file_label(self._asset_manager.get(sha), sha)
+        return ask(self, title=_("Couldn’t upload “{name}”").format(name=name),
+                   message=friendly_message(code) + " " + consequence,
+                   buttons=(Button(_("Cancel"), False, CANCEL),
+                            Button(_("Try Again"), True, DEFAULT)), nostr=True) is True
+
+    def _wait_for_uploads(self, ed, assets, then, *, draft: bool = False,
+                          cover: bool = True) -> None:
+        """Upload ``assets`` and run ``then()`` once all are there. A failure
+        stops it, saying why, with Try Again."""
         def failed(sha: str, code: str) -> None:
-            if not over():
-                return
-            asset = self._asset_manager.get(sha)
-            name = self._file_label(asset) if asset is not None else sha[:12]
-            again = ask(self, title=_("Couldn’t upload “{name}”").format(name=name),
-                        message=friendly_message(code) + " " + (
-                            _("The draft was not saved.") if draft else _("Nothing was published.")),
-                        buttons=(Button(_("Cancel"), False, CANCEL),
-                                 Button(_("Try Again"), True, DEFAULT)), nostr=True)
-            if again is not True or self._editor_widget_index(ed) < 0:
-                return
-            left = self._uploads_needed(ed)
+            left = self._uploads_needed(ed, cover=cover) \
+                if self._ask_upload_again(sha, code, _("The draft was not saved.") if draft
+                                          else _("Nothing was published.")) \
+                and self._editor_widget_index(ed) >= 0 else None
             if left is None:
+                if draft:
+                    self._draft_saves.end(ed, False)
                 return
+            if draft:
+                left = [asset for asset in left if asset in assets]
             if left:
-                self._wait_for_uploads(ed, left, then, draft=draft)
+                self._wait_for_uploads(ed, left, then, draft=draft, cover=cover)
             else:
                 then()
 
-        wait.done.connect(done)
-        wait.failed.connect(failed)
-        self.status.showMessage(ngettext("Uploading {count} file to your media servers…",
-                                         "Uploading {count} files to your media servers…",
-                                         len(assets)).format(count=len(assets)), nostr=True)
-        wait.start()
+        self._wait_on(ed, draft, UploadWait(self._asset_manager, [a.sha256 for a in assets]),
+                      ngettext("Uploading {count} file to your media servers…",
+                               "Uploading {count} files to your media servers…",
+                               len(assets)).format(count=len(assets)), then, failed)
 
     def _cancel_upload_waits(self) -> None:
         """Nothing goes out once its account is no longer in use."""
         waits, self._upload_waits = self._upload_waits, {}
-        for wait in waits.values():
+        for (ed, purpose), wait in waits.items():
             wait.cancel()
+            if purpose is True:
+                self._draft_saves.end(ed, False)
         if waits:
             self.status.clearMessage()
 
@@ -5554,6 +5735,8 @@ class MainWindow(QMainWindow):
         return ask(self, title=title, message=message, buttons=buttons, caution=True)
 
     def save(self) -> bool:
+        """File > Save, for the tab in front. True only once it is saved: a
+        draft is on its way then, and False (DraftSaves knows of it)."""
         if self.current_pdf_viewer() is not None:
             self.status.showMessage(_("PDFs open read-only; there is nothing to save."), 3000)
             return True
@@ -5566,37 +5749,14 @@ class MainWindow(QMainWindow):
             return self._sheet_window.save(sheet)
         path = self.current_path()
         if not path:
-            # No local file backs this tab. If it's a draft tab (opened
-            # from the drafts panel, or stashed and never disk-saved),
-            # the user pressing Ctrl+S means "save what I'm working on"
-            # - i.e. re-stash with the same kind + d-tag, no dialogs.
-            # Otherwise fall through to the standard "Save As" prompt.
+            # No local file backs this tab. A draft's tab saves its draft
+            # again, without a question; any other asks where to.
             ed = self.current_editor()
             binding = getattr(ed, "_draft_binding", None) if ed else None
             if binding is not None and self._has_active_nostr_profile():
-                if self._is_stash_in_flight_for(ed):
-                    self._stash_already_running_message()
-                    return True
-                # On Ctrl+S we never silently fork: if the binding
-                # belongs to a different profile, the user has to make
-                # an intentional choice. We don't offer "save a copy"
-                # here because Ctrl+S is meant to mean "save what I
-                # have" - silently changing identity violates that.
-                mismatch_pk = self._draft_binding_profile_mismatch(ed)
-                if mismatch_pk is not None:
-                    outcome = self._resolve_mismatch(ed, mismatch_pk, allow_fork=False)
-                    if outcome == "cancel":
-                        return False
-                    if outcome == "switch":
-                        if not self._switch_active_profile_to(mismatch_pk):
-                            inform(
-                                self, title=_("That account isn\u2019t signed in anymore"),
-                                message=_("Connect it again with Nostr > Connect Signer "
-                                          "App\u2026 to save here."))
-                            return False
-                self._restash_with_binding(ed, binding)
-                return True
-            return self.save_as()
+                self._save_in_the_account(ed)
+                return not ed.document().isModified()
+            return self._save_somewhere()
         ed = self.current_editor()
         result = self._ask_before_losing(ed, path) if ed else "save"
         if result == 'cancel':
@@ -5617,10 +5777,17 @@ class MainWindow(QMainWindow):
             return self._sheet_window.save_as(sheet)
         if self.current_reader() is not None:
             return False
+        kinds = (".txt (*.txt);; .html (*.html);; .pdf (*.pdf);; .md (*.md);; .rtf (*.rtf);; "
+                 ".Rmd (*.Rmd)")
+        ed = self.current_editor()
+        if self._latex.has_pages(ed):
+            # LaTeX's source stays LaTeX: its PDF is Make PDF's.
+            kinds = ".tex (*.tex);; .txt (*.txt)"
+        elif ed is not None and (self._editor_kind(ed) == "source" or ed.document().isEmpty()):
+            # (A formatted note is not turned into LaTeX.)
+            kinds += ";; .tex (*.tex)"
         path, selected_filter = QFileDialog.getSaveFileName(
-            self, _("Save As"), initial_path,
-            ".txt (*.txt);; .html (*.html);; .pdf (*.pdf);; .md (*.md);; .rtf (*.rtf);; .Rmd (*.Rmd)",
-            initial_filter
+            self, _("Save As"), initial_path, kinds, initial_filter
         )
         if not path:
             return False
@@ -5634,7 +5801,6 @@ class MainWindow(QMainWindow):
                 path += ext
 
         # Warn if saving to a format that loses formatting
-        ed = self.current_editor()
         result = self._ask_before_losing(ed, path) if ed else "save"
         if result == 'cancel':
             return False
@@ -5663,7 +5829,7 @@ class MainWindow(QMainWindow):
         self.set_current_path(path)
         ed = self.current_editor()
         if ed:
-            self._attach_highlighter(ed, path)
+            self._follow_kind(ed, old_path, path)
             self._update_status_bar()
             self._multilingual.file_saved(ed, path)
         if ed and hasattr(ed, '_backup'):
@@ -5671,6 +5837,20 @@ class MainWindow(QMainWindow):
         add_recent(path)
         self._populate_recent_menu()
         self._update_knit_actions()
+
+    def _follow_kind(self, ed, old_path: str, path: str) -> None:
+        """The document ``ed`` was at ``old_path`` ("" for a new one) and is
+        at ``path`` now (saved as, renamed or moved): another extension is
+        another kind of file, with its colors, its commands, and its preview
+        or its pages beside it."""
+        self._attach_highlighter(ed, path)
+        pane = ed._preview_pane
+        if pane is not None and isinstance(pane, PagesPane) != self._latex.has_pages(ed):
+            self._drop_preview(ed)
+        if ed is self.current_editor():
+            self._apply_view(ed)
+            self._update_knit_actions()
+        self._latex.moved(ed, old_path, path)
 
     def _save_to(self, path: str, *, asked: bool = False, then=None,
                  without_colors: bool = False) -> bool:
@@ -5701,6 +5881,11 @@ class MainWindow(QMainWindow):
                        message=_("Those files can’t be locked. Save it as Markdown, HTML or "
                                  "plain text to keep it locked, or remove its password "
                                  "first (File > Change Password…)."))
+                return False
+            if ext.endswith(('.md', '.rmd', '.rtf')) and not MainWindow._untouched(ed, path) \
+                    and not self._draft_media.all_here(
+                        ed, lambda: self._save_when_here(ed, path, then, without_colors),
+                        purpose="save", consequence=_("The document was not saved.")):
                 return False
             if ext.endswith('.pdf'):
                 return self._save_as_pdf(ed, path, then=then)
@@ -5737,7 +5922,7 @@ class MainWindow(QMainWindow):
                 # Details nothing set or read are the file's: it stays as is.
                 front = getattr(ed, "_front_matter", None)
                 if not tab_details.untouched(ed):
-                    front = front_matter_with(self._article_details_of(ed), front)
+                    front = front_matter_with(self._details_for_file(ed, target), front)
                 if not self._saving_without(ed, front, path):
                     return False
                 head = front_matter.head(front, content)
@@ -5752,9 +5937,17 @@ class MainWindow(QMainWindow):
                 # placeholder the old toPlainText call wrote out.
                 content = serialize_plain_with_images(ed.document(), lambda fmt: None)
 
+            encoding = "utf-8"
+            if latex_source.is_latex(path):
+                # (Its own file's, not that of one it is saved over. A locked
+                # file's bytes on the disk say nothing of its text's.)
+                encoding = latex_source.encoding_to_write(
+                    getattr(ed, "_file_path", None) or ""
+                    if getattr(ed, "_lock", None) is None else "", content)
+                latex_source.check_it_fits(content, encoding)
             MainWindow._write_document(self, ed, path, as_read.encode("utf-8")
                                        if as_read is not None else encode_text_document(
-                content, newline=getattr(ed, "_newline", None), head=head))
+                content, encoding=encoding, newline=getattr(ed, "_newline", None), head=head))
             if as_read is None:
                 ed._as_read = None          # the file is the writer's now
             if ext.endswith('.md'):
@@ -5783,6 +5976,27 @@ class MainWindow(QMainWindow):
             # (sealing a locked document takes a while): finding the file as
             # written here, _on_file_changed knows the change is this save.
             self._saved_stamps[path] = regular_files.file_stamp(path)
+
+    def _details_for_file(self, ed, target) -> ArticleDetails:
+        """The details of ``ed``'s article as its file holds them: a cover
+        that is one of this app's files goes beside it as its pictures do
+        (``target``, _image_target_for_file_save)."""
+        details = self._article_details_of(ed)
+        if parse_asset_key(details.image) is None:
+            return details
+        cover = QTextImageFormat()
+        cover.setName(details.image)
+        return details.with_changes(image=target(cover) or "")
+
+    def _save_when_here(self, ed, path: str, then, without_colors: bool) -> None:
+        """A save goes on once the files of a draft it writes are here, in
+        the tab it was asked for; the person may be in another by now."""
+        shown = self.tabs.currentWidget()
+        self.tabs.setCurrentIndex(self._editor_widget_index(ed))
+        if self._save_to(path, asked=True, then=then, without_colors=without_colors) and then:
+            then()
+        if self.tabs.indexOf(shown) >= 0:
+            self.tabs.setCurrentWidget(shown)
 
     @staticmethod
     def _untouched(ed, path: str) -> bool:
@@ -5831,7 +6045,14 @@ class MainWindow(QMainWindow):
         ``work`` runs once they are in, then ``then()`` when it said True.
         A sheet with Cancel shows only when that takes longer than a second
         (Apple's progress pattern); closing the tab drops the work quietly.
-        One at a time: a request while another waits is refused."""
+        One at a time: a request while another waits is refused. The files
+        of a draft that are not on this computer yet come first."""
+        def again() -> None:
+            if self._with_web_pictures(ed, work, then=then) and then:
+                then()
+        if not self._draft_media.all_here(ed, again, purpose="save",
+                                          consequence=_("The document was not saved.")):
+            return False
         doc = photo_group.copy_of(ed.document())
         # A picture's address standing bare is the picture, as on the page
         # (the editor keeps it as typed).
@@ -5903,6 +6124,7 @@ class MainWindow(QMainWindow):
                                  "Saved. {count} files go into the file once they are uploaded.",
                                  len(waiting)).format(name=waiting[0].alt, count=len(waiting)))
         self.status.showMessage(" ".join(said) or _("Saved: {path}").format(path=path))
+        self._latex.saved(path)
 
     def _on_media_uploaded(self, sha: str) -> None:
         """Audio or video a save had to leave out is uploaded: the documents
@@ -5958,14 +6180,16 @@ class MainWindow(QMainWindow):
         """The name Article Details gives a detail of the front matter
         (article_details._FRONT_KEYS)."""
         return {"title": _("Title"), "summary": _("Summary"), "image": _("Cover image"),
-                "tags": _("Hashtags"), "slug": _("Link name"),
+                "tags": _("Hashtags"), "slug": _("Web address"),
                 "date": _("Date"), "coauthors": _("Co-Authors"),
-                "zap_split": _("Share zaps equally with co-authors")}[detail]
+                "zap_split": _("Share zaps equally with co-authors"),
+                PUBLICATION_FIELD: _("Publication")}[detail]
 
     def _detail_names(self, details) -> str:
         """``details`` as their names, each in quotes, in the order Article
         Details shows them."""
-        order = ("title", "summary", "image", "tags", "slug", "date", "coauthors", "zap_split")
+        order = ("title", "summary", "image", "tags", "slug", "date", "coauthors", "zap_split",
+                 PUBLICATION_FIELD)
         return ", ".join(_("“{detail}”").format(detail=self._detail_label(detail))
                          for detail in order if detail in details)
 
@@ -6166,7 +6390,8 @@ class MainWindow(QMainWindow):
         when it has no password). A locked one opens with ``lock`` (the
         password it had when read before) or asks for its password (unless
         ``ask`` is False); None when it is not given. Raises OSError, and
-        ValueError for text that is not UTF-8. Only a regular file is read:
+        ValueError for text that is not UTF-8 (a LaTeX file may be in an
+        older encoding, latex.source). Only a regular file is read:
         a pipe or a device named like a note would never end."""
         with regular_files.open_regular_file(path) as f:
             data = f.read()
@@ -6177,7 +6402,8 @@ class MainWindow(QMainWindow):
             lock, data = opened
         else:
             lock = None
-        text, newline = decode_text_as_written(data)
+        text, newline = decode_text_as_written(data, encoding=latex_source.encoding_of(data)
+                                               if latex_source.is_latex(path) else "utf-8")
         return text, newline, lock
 
     def _unlock(self, name: str, data: bytes, lock: Optional[Lock], *, ask: bool = True):
@@ -6862,7 +7088,8 @@ class MainWindow(QMainWindow):
                        title=self._export_title_for(path),
                        image_roots=self._image_roots_for(editor),
                        asset_resolver=self._asset_manager.export_view,
-                       remote_pictures=pictures)
+                       remote_pictures=pictures,
+                       formulas=self._editor_kind(editor) == "rich")
             editor._recovered_title = ""
             if editor.document().revision() == revision:
                 editor.document().setModified(False)
@@ -6902,28 +7129,33 @@ class MainWindow(QMainWindow):
         ``paint(printer)`` prints and returns the page count. None when
         the tab has nothing to print. A document's tab prints ``doc`` (a
         copy of its document) with its web pictures ``pictures``, gathered
-        before (_print_document)."""
-        viewer = self.current_pdf_viewer()
+        before (_print_document). A LaTeX document prints its pages while
+        they show."""
+        viewer, ed = self.current_pdf_viewer(), self.current_editor()
         if viewer is not None:
             return viewer.document_title(), lambda printer: printing.print_pdf(
                 viewer.document, printer)
-        ed = self.current_editor()
         if ed is None:
             return None
         path = getattr(ed, "_file_path", None)
         title = self._export_title_for(path) if path else _("Untitled")
+        pages = self._latex.pages_shown()
+        if pages is not None:
+            return title, lambda printer: printing.print_pdf(pages.document, printer)
         roots = self._image_roots_for(ed)
         document = doc if doc is not None else ed.document()
         return title, lambda printer: printing.print_document(
             document, printer, image_roots=roots,
             asset_resolver=self._asset_manager.export_view,
-            remote_pictures=pictures or {})
+            remote_pictures=pictures or {},
+            formulas=self._editor_kind(ed) == "rich")
 
     def _print_document(self, show) -> None:
         """``show(job)`` for the current tab's print job, a document's once
         its web pictures are in (_with_web_pictures), so a preview that
         paints again on every change of its settings fetches nothing."""
-        ed = self.current_editor() if self.current_pdf_viewer() is None else None
+        pages = self.current_pdf_viewer() or self._latex.pages_shown()
+        ed = self.current_editor() if pages is None else None
         if ed is None:
             job = self._print_job()
             if job is not None:
@@ -6993,6 +7225,8 @@ class MainWindow(QMainWindow):
     def _update_knit_actions(self):
         if not hasattr(self, 'act_knit_html'):
             return
+        if hasattr(self, "_latex"):
+            self._latex.update()
         busy = hasattr(self, '_knit_runner') and self._knit_runner.busy
         available = self._current_rmd_path() is not None and not busy
         self.act_knit_html.setEnabled(available)
@@ -7077,13 +7311,12 @@ class MainWindow(QMainWindow):
     def _show_find(self, replace: bool = False):
         """Find… or Find and Replace…: the find bar, its field focused
         (Find and Replace adds the Replace row). In a PDF tab, the PDF
-        reader's own find bar. With the Imports window in front, its
-        search field."""
+        reader's own find bar. In the Import tab, its search field."""
         imports = self._imports_in_front()
         if imports is not None:
             imports.focus_search()
             return
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             if viewer.findbar.isVisible():
                 viewer.findbar.focusIn()
@@ -7200,7 +7433,7 @@ class MainWindow(QMainWindow):
     # -- a Mac's Window menu ----------------------------------------------------------
 
     def _front_window(self):
-        """The window in front: this one, Settings, the Imports window…"""
+        """The window in front: this one, Settings, Keyboard Shortcuts…"""
         return QApplication.activeWindow() or self
 
     def _zoom_front_window(self) -> None:
@@ -7239,6 +7472,8 @@ class MainWindow(QMainWindow):
                 choose_caret_style=self._set_caret_style,
                 web_reader=lambda: self.web_reader,
                 choose_web_reader=self._set_web_reader,
+                new_posts_badge=lambda: self._imports_badge.on,
+                choose_new_posts_badge=self._imports_badge.set_on,
                 dictation_ways=dictation.ways(),
                 dictation=lambda: self.dictation_prefs,
                 choose_dictation=self._set_dictation_prefs,
@@ -7269,7 +7504,7 @@ class MainWindow(QMainWindow):
     def _shortcut_groups(self):
         """The keys Help > Keyboard Shortcuts lists. Nostr shortcuts are
         listed while an account is in use; before that the editor shows
-        nothing of it beyond the Nostr menu."""
+        nothing of it beyond the Publish menu."""
         from shortcuts_dialog import OTHER_KEYS, groups_from
         return groups_from(self.commands.shortcut_groups(
             OTHER_KEYS, nostr=self.nostr_state.active))
@@ -7470,7 +7705,7 @@ class MainWindow(QMainWindow):
             else:
                 window.finished.connect(lambda _result: QTimer.singleShot(0, self._uninstall))
             return
-        if answer != "uninstall" or not self._resolve_unsaved_before_closing():
+        if answer != "uninstall" or not self._resolve_unsaved_before_closing(comes_back=False):
             return
         uninstaller = removal.Uninstaller(kind, self)
         uninstaller.removed.connect(self._close_after_removal)
@@ -7537,11 +7772,9 @@ class MainWindow(QMainWindow):
     def _ask_save_before_update(self, ed) -> str:
         """Save, Don't Save or Cancel for one document the update restart
         can't bring back by itself; the same question closing its tab asks."""
-        path = getattr(ed, "_file_path", None)
-        name = os.path.basename(path) if path else _("Untitled")
         return _ask_save_changes(
             self, _("Do you want to save the changes you made to “{name}” "
-                    "before updating?").format(name=name),
+                    "before updating?").format(name=self._document_name(ed)),
             message=_("MyEditor couldn’t keep a copy of this document for the restart. "
                       "Your changes will be lost if you don’t save them."))
 
@@ -7553,7 +7786,8 @@ class MainWindow(QMainWindow):
         if index < 0:
             return False
         self.tabs.setCurrentIndex(index)
-        return self.save()
+        ed = self._editor_from_widget(self.tabs.widget(index))
+        return self.save() or self._draft_saves.is_going(ed) and self._draft_saves.wait([ed])
 
     def _confirm_save_before_update(self):
         """The record of the tabs could not be written, so the restart brings
@@ -7568,7 +7802,8 @@ class MainWindow(QMainWindow):
         if r == "cancel":
             return False
         if r == "save":
-            return self._save_tabs(self._unsaved_tabs())
+            return self._save_tabs(self._unsaved_tabs()) \
+                and self._draft_saves.wait(self._all_editors())
         return True
 
     def _check_for_updates_manual(self):
@@ -7690,7 +7925,9 @@ class MainWindow(QMainWindow):
         needle = self.findbar.text()
         if not needle:
             return
-        if needle != self._last_search_text:
+        if needle != self._last_search_text or self._find_refresh.isActive():
+            # (Typed just now: the matches found before are not where they were.)
+            self._find_refresh.stop()
             self._update_search_matches(needle)
             self._last_search_text = needle
         if not self._search_matches:
@@ -7748,14 +7985,14 @@ class MainWindow(QMainWindow):
             current=current, total=total))
 
     def _find_next(self):
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             viewer.find_next()
             return
         self._find_once(True)
 
     def _find_prev(self):
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             viewer.find_prev()
             return
@@ -7780,8 +8017,8 @@ class MainWindow(QMainWindow):
             ed.reset_to_default()
             self._update_format_buttons()
 
-    # Commands that act on this window's document: dimmed while another
-    # window is in front, as a Mac app dims what the key window cannot do.
+    # Commands that act on a document: dimmed while the Import tab is in
+    # front, which holds none.
     _DOCUMENT_COMMANDS = frozenset({
         "file.save", "file.save_as", "file.page_setup", "file.print", "file.print_preview",
         "file.knit_html", "file.knit_pdf", "search.replace", "search.next",
@@ -7799,73 +8036,42 @@ class MainWindow(QMainWindow):
                 or command_id.startswith(self._DOCUMENT_PREFIXES))
 
     def _update_window_commands(self, *_args) -> None:
-        """Dim the document's commands while the Imports window is in front
-        (and View > Show Sidebar works for it); give them back after."""
+        """Dim the document's commands while the Import tab is in front, and
+        give them back after."""
         if not hasattr(self, "commands"):
             return
-        imports = self._imports_in_front()
-        in_front = imports is not None
-        if in_front != getattr(self, "_document_commands_dimmed", False):
-            self._document_commands_dimmed = in_front
-            kept = self.__dict__.setdefault("_dimmed_were_enabled", {})
+        shown = self._import_tab_shown()
+        if shown != self._document_commands_dimmed:
+            self._document_commands_dimmed = shown
+            kept = self._dimmed_were_enabled
             for command in self.commands.commands():
                 if not self._is_document_command(command.id):
                     continue
                 action = self.commands.action(command.id)
-                if in_front:
+                if shown:
                     kept[command.id] = action.isEnabled()
                     action.setEnabled(False)
                 else:
                     action.setEnabled(kept.pop(command.id, True))
             if hasattr(self, "_m_background"):
-                self._m_background.setEnabled(not in_front)
-            if not in_front:
-                # What changed meanwhile is asked again.
-                self._update_knit_actions()
-                self._update_format_buttons()
-        # The folder sidebar's, or the Imports window's: always there.
-        self.act_window_sidebar.setEnabled(True)
-        # File > Close names what it closes (HIG; Mail's Close Window): the
-        # Imports window has no tabs. A sheet blocks its window: it is not
-        # closed under it.
-        self.act_close_tab.setText(_("Close Window") if in_front else _("Close Tab"))
-        self.act_close_tab.setEnabled(not (in_front and imports.sheet_in_front()))
-        # Enter or Exit Full Screen, for the window now in front.
-        self._name_full_screen()
-        if in_front:
-            shown = imports.act_sidebar.isChecked()
-        else:
-            panels = getattr(self, "_side_panels", None)
-            shown = panels is not None and panels.is_open(SIDEBAR_PANEL)
-        self.act_window_sidebar.setText(_("Hide Sidebar") if shown else _("Show Sidebar"))
-
-    def _toggle_window_sidebar(self) -> None:
+                self._m_background.setEnabled(not shown)
+        # A sheet blocks its window: the tab is not closed under it.
         imports = self._imports_in_front()
-        if imports is not None:
-            imports.act_sidebar.trigger()
-            self._update_window_commands()
-            return
-        self._library_window.toggle_pane(SIDEBAR_PANEL)
+        self.act_close_tab.setEnabled(not (imports is not None and imports.sheet_in_front()))
+
+    def _import_tab_shown(self) -> bool:
+        tab = self._imports_host.tab if self._imports_host is not None else None
+        return tab is not None and self.tabs.currentWidget() is tab
 
     def _imports_in_front(self):
-        """The Imports window while it is the window in front, or one of its
-        sheets or alerts is (CP2 review L-a: with a sheet up, Edit > Undo
-        undid text in the document behind). It has no menu bar of its
-        own: the app's Edit commands act on it then, as a Mac app's menu
-        bar acts on its key window."""
-        imports = getattr(self, "_imports", None)
-        window = imports.window() if imports is not None else None
-        if window is None:
-            return None
-        active = QApplication.activeWindow()
-        while active is not None:
-            if active is window:
-                return window
-            active = active.parentWidget()
-        return None
+        """The Import tab while it is in front, also under one of its sheets
+        or alerts (CP2 review L-a: with a sheet up, Edit > Undo undid text
+        in the document behind): the Edit commands act on it then."""
+        host = self._imports_host
+        return host.in_front() if host is not None else None
 
     def _undo(self):
-        """Edit > Undo, for what has the focus: the Imports window when it
+        """Edit > Undo, for what has the focus: the Import tab when it
         is in front (Undo Skip there), a text field (the find field, a
         dialog's About field: each takes its own, as its keys do), or the
         document."""
@@ -8200,8 +8406,8 @@ class MainWindow(QMainWindow):
 
     def _update_zoom_commands(self) -> None:
         """Zoom In, Zoom Out and Actual Size size a document's text; a PDF
-        tab zooms with its own keys, the same ones."""
-        text = self.current_editor() is not None and self.current_pdf_viewer() is None
+        zooms with its own keys, the same ones."""
+        text = self.current_editor() is not None and self._pdf_in_use() is None
         size = text_size()
         self.act_zoom_in.setEnabled(text and size.can_grow())
         self.act_zoom_out.setEnabled(text and size.can_shrink())
@@ -8259,7 +8465,7 @@ class MainWindow(QMainWindow):
         if imports is not None:
             imports.edit(name)
             return
-        viewer = self.current_pdf_viewer()
+        viewer = self._pdf_in_use()
         if viewer is not None:
             if name == "copy":
                 viewer.view.copy_selection()
@@ -8365,8 +8571,9 @@ class MainWindow(QMainWindow):
             action.setEnabled(bool(kind) and not reading)
         for action in self._rich_actions:
             action.setEnabled(kind == "rich" and not reading)
-        # In a code block, words have no styles: the text is code.
-        if in_code:
+        # In a code block, and in LaTeX, words have no styles: the text is code.
+        latex = latex_source.is_latex(getattr(self.current_editor(), "_file_path", None))
+        if in_code or latex:
             for action in self._word_actions:
                 action.setEnabled(False)
         for action in self.act_code_languages:
@@ -8379,7 +8586,8 @@ class MainWindow(QMainWindow):
         for action in self.act_table_commands:
             action.setEnabled(in_table or sheet is not None
                               and not action.objectName().endswith("delete_table"))
-        self.act_select_all.setEnabled(bool(kind) or sheet is not None)
+        self.act_select_all.setEnabled(bool(kind or sheet is not None
+                                            or self._import_tab_shown()))
         self._update_photo_commands()
         # A sheet takes the Edit menu's commands (Undo and Redo by its steps,
         # Cut, Copy, Paste and Delete by its cells) and Format > Sheet.
@@ -8390,14 +8598,17 @@ class MainWindow(QMainWindow):
                     and not sheet.book.is_text_table)
         for action in getattr(self, "act_sheet_commands", ()):
             action.setEnabled(workbook)
-        # Code files only: a document's code blocks are always colored.
-        self.act_toggle_syntax_hl.setEnabled(kind != "rich")
+        # Code files only: a document's code blocks, and LaTeX, are always
+        # colored.
+        self.act_toggle_syntax_hl.setEnabled(kind != "rich" and not latex)
         # Find acts on a document's text, and on a PDF (its own find bar);
         # Replace on a document's only. A picture, a file shown as a card
         # and a sheet have nothing Find reaches.
-        pdf = self.current_pdf_viewer() is not None
+        pdf = self._pdf_in_use() is not None
         for action in (self.act_find, self.act_find_next, self.act_find_prev):
             action.setEnabled(bool(kind) and not reading or pdf)
+        if self._import_tab_shown():
+            self.act_find.setEnabled(True)              # its search field
         self.act_replace.setEnabled(bool(kind) and not reading)
         # Save As makes a copy of what is edited here: a document or a sheet.
         self.act_save_as.setEnabled(bool(kind) or sheet is not None)
@@ -8626,7 +8837,7 @@ class MainWindow(QMainWindow):
             address = _published_address(self._asset_named(editor, name))
             # Named apart from a link around the picture (Copy Link).
             menu.addAction(_("Copy Media Link"), lambda: self._copy_link(address))
-        elif badge.place in (media_badge.LOCAL, media_badge.FAILED):
+        elif badge.place in (media_badge.LOCAL, media_badge.PRIVATE, media_badge.FAILED):
             menu.addAction(_("Upload to Media Servers"),
                            lambda: self._upload_object(editor, name))
         else:
@@ -8634,11 +8845,19 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
 
     def _upload_object(self, editor, name: str) -> None:
+        """Put one file on the media servers as it is, for anyone with its
+        link: asked as publishing asks, once (one that failed was agreed
+        to). A draft's file that is not here yet is fetched first."""
         asset = self._asset_named(editor, name, adopt=True)
         if asset is None:
             self.status.showMessage(_("That file is not on this computer any more."), 5000)
             return
-        self._asset_manager.request_upload(asset.sha256)
+        sha = asset.sha256
+
+        def here() -> None:
+            if asset.upload_state is AssetState.FAILED or self._agree_to_upload([asset], alone=True):
+                self._asset_manager.request_upload(sha)
+        self._draft_media.bring(editor, [sha], here, purpose=sha)
 
 
     # ----------------------------------------------------------------------
@@ -8700,6 +8919,8 @@ class MainWindow(QMainWindow):
         self._paint_paper_toggle()
         if hasattr(self, 'update_button'):
             self.update_button.update_theme(self.is_dark_theme)
+        if hasattr(self, '_reach'):
+            self._reach.apply_theme(self.is_dark_theme)
         for i in range(self.tabs.count()):
             widget = self.tabs.widget(i)
             notice = self._notice_from_widget(widget)
@@ -8730,9 +8951,8 @@ class MainWindow(QMainWindow):
         self._redraw_media_cards()
         for banner in getattr(self, "_tab_conflict_banners", {}).values():
             banner.apply_theme(self.is_dark_theme)
-        imports_window = getattr(self, "_imports", None) and self._imports.window()
-        if imports_window is not None:
-            imports_window.apply_theme(self.is_dark_theme)
+        if self._imports_host is not None:
+            self._imports_host.apply_theme(self.is_dark_theme)
         for name in ("_settings_window", "_shortcuts_window"):
             window = getattr(self, name, None)
             if window is not None:
@@ -8754,20 +8974,17 @@ class MainWindow(QMainWindow):
         self._set_theme(scheme != Qt.ColorScheme.Light)
 
     def _toggle_fullscreen(self, *_args):
-        """The window in front goes full screen, as View > Enter Full Screen
-        does in every Mac app (with the Imports window in front, that one:
-        CP2 review L-a), or back to the size it had (a maximized window
-        comes back maximized)."""
-        window = self._imports_in_front() or self
-        window.setWindowState(window.windowState() ^ Qt.WindowState.WindowFullScreen)
+        """The window goes full screen, as View > Enter Full Screen does in
+        every Mac app, or back to the size it had (a maximized window comes
+        back maximized)."""
+        self.setWindowState(self.windowState() ^ Qt.WindowState.WindowFullScreen)
         self._name_full_screen()
 
     def _name_full_screen(self, *_args) -> None:
-        """Enter Full Screen or Exit Full Screen, for the window in front."""
+        """Enter Full Screen or Exit Full Screen."""
         if hasattr(self, "act_fullscreen"):
-            window = self._imports_in_front() or self
             self.act_fullscreen.setText(
-                _("Exit Full Screen") if window.isFullScreen() else _("Enter Full Screen"))
+                _("Exit Full Screen") if self.isFullScreen() else _("Enter Full Screen"))
 
     def changeEvent(self, event):  # noqa: N802, Qt's name
         super().changeEvent(event)
@@ -8837,10 +9054,12 @@ class MainWindow(QMainWindow):
     def _previewable(self, ed) -> bool:
         """Whether a tab has a preview: a document with Markdown structure,
         or Markdown opened as its text (published as it is written, so a
-        reader draws it the same way). Plain text, code and R Markdown
-        have none."""
+        reader draws it the same way), or a LaTeX document, whose preview is
+        its pages (latex/pages.py). Plain text, code and R Markdown have
+        none."""
         return (ed is not None and getattr(ed, "_view_splitter", None) is not None
-                and (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)))
+                and (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)
+                     or self._latex.has_pages(ed)))
 
     def _view_choice(self, ed) -> str:
         """The view chosen for a tab: its own while it has one
@@ -8855,7 +9074,10 @@ class MainWindow(QMainWindow):
         tab's own view until one is chosen (_choose_view). Only while the
         window shows the text alone, and while nothing is to be published:
         then the preview is what an article's readers get, its HTML as
-        text."""
+        text. A LaTeX document, the other way round, opens as its text while
+        it has no pages to read yet."""
+        if self._latex.has_pages(ed) and self.view_mode == PREVIEW:
+            ed._own_view = WRITE
         if (getattr(ed, "_markdown_source", False) and self.view_mode == WRITE
                 and not self.nostr_state.active):
             ed._own_view = SPLIT
@@ -9041,15 +9263,26 @@ class MainWindow(QMainWindow):
                 if getattr(widget, "_view_splitter", None) is not None:
                     widget._view_side = WRITE
                 return
-            if isinstance(widget, PreviewPane):
+            if isinstance(widget, (PreviewPane, PagesPane)):
                 ed = self._editor_from_widget(widget.parentWidget())
                 if ed is not None:
                     ed._view_side = PREVIEW
                 return
             widget = widget.parentWidget()
 
-    def _preview_pane_for(self, ed) -> PreviewPane:
+    @staticmethod
+    def _drop_preview(ed) -> None:
+        pane, ed._preview_pane = ed._preview_pane, None
+        if isinstance(pane, PagesPane):
+            pane.release()
+        pane.hide()
+        pane.setParent(None)
+        pane.deleteLater()
+
+    def _preview_pane_for(self, ed) -> PreviewPane | PagesPane:
         """The tab's preview, made the first time it shows."""
+        if self._latex.has_pages(ed):
+            return self._latex.pane_for(ed)
         if ed._preview_pane is None:
             binding = getattr(ed, "_draft_binding", None)
             pane = PreviewPane(
@@ -9096,22 +9329,27 @@ class MainWindow(QMainWindow):
         profile = self._profile_store.default()
         author = (profile.display_name or profile.npub_short()) if profile is not None else ""
         checks = []
-        local = self._not_uploaded(ed)
-        if local:
+        beside = self._only_beside(ed)
+        if beside:
             checks.append(ngettext(
                 "A file is not on your media servers yet: it shows here once publishing "
                 "has uploaded it.",
                 "{count} files are not on your media servers yet: they show here once "
-                "publishing has uploaded them.", local).format(count=local))
+                "publishing has uploaded them.", beside).format(count=beside))
         if colors:
             checks.append(_("Colors, highlights and underlines don’t reach readers."))
         if kind == NOTE:
-            text = self._publish_payload(ed, "note")[0]
+            text = self._draft_media.for_showing(
+                self._publish_payload(ed, "note", keep_local=True)[0], plain=True)
             return PreviewContent(NOTE, text, author=author, names=names, checks=tuple(checks))
-        markdown = self._publish_payload(ed, "markdown")[0]
+        # A file of this app shows before it is uploaded, as readers see it.
+        markdown = self._draft_media.for_showing(
+            self._publish_payload(ed, "markdown", keep_local=True)[0])
         if rich_text.footnote_marks(ed.document()):
             checks.append(_("Some apps (Amethyst, Coracle, Damus) show footnotes as typed: "
                             "the marks in brackets and the notes at the end."))
+        if any(formula_source.in_block(block) for block in iter_blocks(ed.document())):
+            checks.append(_("Some apps show equations as typed, with their dollar signs."))
         if rich_text.orphan_notes(ed.document()):
             checks.append(_("A note no mark refers to: most apps leave it out."))
         details = self._article_details_of(ed)
@@ -9121,7 +9359,8 @@ class MainWindow(QMainWindow):
             # Said only for a title set on purpose: without one, the title
             # is that first heading, and nothing better can be done yet.
             checks.append(_("The first heading repeats the title, so readers see it twice."))
-        article = PreviewArticle(title=title, summary=details.summary, image=details.image,
+        article = PreviewArticle(title=title, summary=details.summary,
+                                 image=self._draft_media.for_showing(details.image),
                                  tags=tuple(details.hashtags), author=author,
                                  published_at=details.published_at or 0)
         return PreviewContent(ARTICLE, markdown, article, author, names, tuple(checks))
@@ -9136,17 +9375,14 @@ class MainWindow(QMainWindow):
         person = self._known_people.get(pubkey)
         return person.display_name if person is not None and person.display_name else None
 
-    def _not_uploaded(self, ed) -> int:
-        """How many pictures, audio and video files of the document are not
-        on the media servers yet: on this computer only, or on their way."""
-        count = 0
-        for name in dict.fromkeys(iter_image_names(ed.document())):
-            if parse_asset_key(name) is None and image_safety.is_portable_image_source(name):
-                continue
-            asset = self._asset_named(ed, name)
-            if asset is None or not asset.is_uploaded:
-                count += 1
-        return count
+    def _only_beside(self, ed) -> int:
+        """How many pictures of the document are files beside it that this
+        app has not taken in yet (publishing does): the preview has no
+        address for them."""
+        return sum(1 for name in dict.fromkeys(iter_image_names(ed.document()))
+                   if parse_asset_key(name) is None
+                   and not image_safety.is_portable_image_source(name)
+                   and self._asset_named(ed, name) is None)
 
     def _preview_image(self, ed, name: str):
         """A picture the preview names: from this app's own media (also by
@@ -9154,6 +9390,8 @@ class MainWindow(QMainWindow):
         web (_resolve_web_image)."""
         if parse_asset_key(name) is not None:
             return self._asset_manager.resolve_image(name)
+        if file_shown(name):
+            return self._draft_media.copies.image(file_shown(name))
         played = preview_module.player_card_address(name)
         if played:
             return self._player_card(played)
@@ -9443,6 +9681,8 @@ class MainWindow(QMainWindow):
             self._drop_media_reads(self._editor_from_widget(self.tabs.widget(i)))
         if hasattr(self, "_knit_runner"):
             self._knit_runner.kill()
+        if hasattr(self, "_latex"):
+            self._latex.close()
         self._asset_manager.flush()
         update_ws = getattr(self, "_update_workspace", None) if closing_for_update else None
         if update_ws is None:
@@ -9454,14 +9694,15 @@ class MainWindow(QMainWindow):
         for i in range(self.tabs.count()):
             ed = self._editor_from_widget(self.tabs.widget(i))
             if ed and hasattr(ed, '_backup'):
-                if os.path.abspath(ed._backup.path) in claimed:
+                if os.path.abspath(ed._backup.path) in claimed \
+                        or self._draft_saves.was_left(ed):
                     ed._backup.release()
                 else:
                     ed._backup.delete()
             viewer = self._reader_from_widget(self.tabs.widget(i))
             if viewer is not None:
                 viewer.save_view_state()
-        # Publish any pending changes to the list of sources before the
+        # Publish any pending changes to the list of websites before the
         # signer and the relay sockets go away, waiting a few seconds at
         # most: a key kept here signs on a later turn of the event loop,
         # and what does not arrive in time is sent on the next launch.
@@ -9473,7 +9714,7 @@ class MainWindow(QMainWindow):
                 # typed now could be kept, so the window takes no more
                 # input while it says what it finishes (engine review M2).
                 self.setEnabled(False)
-                self.status.showMessage(_("Saving your list of sources…"), nostr=True)
+                self.status.showMessage(_("Saving your list of websites…"), nostr=True)
                 imports.subscriptions.wait_until_settled(QUIT_SYNC_WAIT_MS)
             # The inbox closes and its lock goes, so the next start (or a
             # second MyEditor) finds it free.
@@ -9539,12 +9780,8 @@ class MainWindow(QMainWindow):
 
         profiles = self._profile_store.list()
         if not profiles:
-            act = menu.addAction(_("Create Account\u2026"))
+            act = menu.addAction(_("Set Up Account\u2026"))
             act.triggered.connect(self._on_create_account)
-            act = menu.addAction(_("Connect Signer App\u2026"))
-            act.triggered.connect(self._on_nostr_connect)
-            act = menu.addAction(_("Restore Account\u2026"))
-            act.triggered.connect(self._on_restore_account)
             return
 
         active = self._profile_store.default()
@@ -9567,11 +9804,10 @@ class MainWindow(QMainWindow):
         if active is not None and active.is_local:
             act_backup = menu.addAction(_("Back Up Account\u2026"))
             act_backup.triggered.connect(self._on_backup_account)
-            act_move = menu.addAction(_("Move Key to Signer App\u2026"))
+            act_move = menu.addAction(_("Move Key to an App\u2026"))
             act_move.triggered.connect(self._on_move_to_signer)
-        # Connecting offers creating and restoring an account too.
         act_add = menu.addAction(_("Add Account\u2026"))
-        act_add.triggered.connect(self._on_nostr_connect)
+        act_add.triggered.connect(self._on_create_account)
         menu.addSeparator()
         act_signout = menu.addAction(_("Sign Out"))
         act_signout.triggered.connect(self._on_nostr_sign_out)
@@ -9605,20 +9841,24 @@ class MainWindow(QMainWindow):
 
     # The account's own commands that need its key kept on this computer.
     _LOCAL_KEY_COMMANDS = frozenset({"nostr.backup_account", "nostr.move_to_signer"})
+    # What a person may choose without an account: it asks for the name on
+    # the way, and goes on (_with_account).
+    _BEGIN_AN_ACCOUNT = frozenset({"nostr.publish_note", "nostr.publish_article",
+                                   "nostr.imports"})
 
     def _update_nostr_commands(self) -> None:
-        """The Nostr menu's commands that act for an account are dimmed while
-        none is in use, as the HIG asks of a command that cannot act; the
-        ways to an account (create, connect, restore) and the membership
-        stay available next to them. Back Up and Move Key also need the
-        key on this computer. A document command dimmed while the Imports
-        window is in front gets its new state when that window goes."""
+        """The Publish menu's commands that act for an account are dimmed
+        while none is in use, as the HIG asks of a command that cannot act;
+        publishing and importing, which begin with an account, stay
+        available, and so do the way to one and the membership. Back Up and
+        Move Key also need the key on this computer. A document command
+        dimmed while the Import tab is in front gets its new state when
+        another tab comes."""
         if not hasattr(self, "commands"):
             return
         current = self._profile_store.default()
         active = self.nostr_state.active
-        dimmed = getattr(self, "_document_commands_dimmed", False)
-        kept = self.__dict__.setdefault("_dimmed_were_enabled", {})
+        dimmed, kept = self._document_commands_dimmed, self._dimmed_were_enabled
         for command in self.commands.commands(NOSTR):
             if not command.nostr:
                 continue
@@ -9627,14 +9867,32 @@ class MainWindow(QMainWindow):
                 enabled = active and current is not None and current.is_local
             elif command.id == "nostr.submit_publication":
                 enabled = active and bool(self._can_be_an_article(self.current_editor()))
+            elif command.id in self._BEGIN_AN_ACCOUNT:
+                enabled = True
             if dimmed and self._is_document_command(command.id):
                 kept[command.id] = enabled
             else:
                 self.commands.action(command.id).setEnabled(enabled)
+        self._place_account_entry(active)
         # Refresh Drafts also needs the panel shown.
         self._update_refresh_command()
         if getattr(self, "_multilingual", None) is not None:
             self._multilingual.refresh()
+
+    def _place_account_entry(self, active: bool) -> None:
+        """The Publish menu's last entry: Account, with what belongs to the
+        one in use, or Set Up Account… while there is none."""
+        menu = getattr(self, "m_account", None)
+        if menu is None:
+            return
+        menu.menuAction().setVisible(active)
+        self.act_create_account.setText(_("Add Account…") if active else _("Set Up Account…"))
+        self.m_publish.removeAction(self.act_create_account)
+        menu.removeAction(self.act_create_account)
+        if active:
+            menu.insertAction(self.act_nostr_sign_out, self.act_create_account)
+        else:
+            self.m_publish.addAction(self.act_create_account)
 
     def _on_nostr_in_use_changed(self, active: bool) -> None:
         """Nothing of Nostr stays on screen once no account is in use."""
@@ -9645,6 +9903,7 @@ class MainWindow(QMainWindow):
         self._redraw_badges()
         if not active:
             self._cancel_upload_waits()
+            self._draft_media.copies.clear()
             self._hide_drafts_panel()
             details = getattr(self, "act_article_details", None)
             if details is not None:
@@ -9660,34 +9919,49 @@ class MainWindow(QMainWindow):
     # through ``_on_nostr_profile_connected``.
 
     def _on_create_account(self) -> None:
-        self._accounts.create_account()
+        self._ask_for_account()
 
-    def _offer_publishing_account(self) -> None:
-        self._offer_account(
-            title=_("Publishing needs a Nostr account"),
-            message=_("Notes and articles are published from your Nostr account."))
+    def _with_account(self, then: Callable[[], None], *, purpose: str = "") -> None:
+        """``then``, once an account is in use: now, or after the person gave
+        a name (or signed in to the account they have). Leaving any of the
+        windows on the way leaves it at that."""
+        if self._profile_store.default() is not None:
+            then()
+        else:
+            self._ask_for_account(then, purpose=purpose)
 
-    def _offer_media_account(self) -> None:
-        self._offer_account(
-            title=_("The media library needs a Nostr account"),
-            message=_("Images you upload are kept for your Nostr account."))
+    def _ask_for_account(self, then: Optional[Callable[[], None]] = None, *,
+                         purpose: str = "") -> None:
+        """The one way to an account: the question for the name, and from
+        there, for whoever has an account, signing in and restoring."""
+        self._after_account = then
+        window = self._accounts.create_account(purpose)
+        window.have_account.connect(lambda: self._account_window_next(self._on_nostr_connect))
+        self._account_window_opened(window)
 
-    def _offer_account(self, *, title: str, message: str) -> None:
-        """A Nostr command without an account in use: say what it needs and
-        offer the ways in, the Nostr menu's own first two commands (Restore
-        Account is there too). Creating an account is the default: it needs
-        nothing but this app."""
-        choice = ask(self, title=title, message=message, is_dark=self.is_dark_theme,
-                     buttons=(Button(_("Create Account\u2026"), "create", DEFAULT),
-                              Button(_("Connect Signer App\u2026"), "connect", NORMAL),
-                              Button(_("Cancel"), None, CANCEL)), nostr=True)
-        if choice == "create":
-            self._on_create_account()
-        elif choice == "connect":
-            self._on_nostr_connect()
+    def _account_window_next(self, open_it: Callable[[], None]) -> None:
+        """Another window on the way to an account opens once the one in
+        front is closed."""
+        self._next_account_window = open_it
+
+    def _account_window_opened(self, window) -> None:
+        self._next_account_window = None
+        window.finished.connect(
+            lambda _result: QTimer.singleShot(0, self, self._account_window_closed))
+
+    def _account_window_closed(self) -> None:
+        """The next window on the way to an account, or, after the last one,
+        what the account was wanted for."""
+        open_it, self._next_account_window = self._next_account_window, None
+        if open_it is not None:
+            open_it()
+            return
+        then, self._after_account = self._after_account, None
+        if then is not None and self._profile_store.default() is not None:
+            then()
 
     def _on_restore_account(self) -> None:
-        self._accounts.restore_account()
+        self._account_window_opened(self._accounts.restore_account())
 
     def _on_backup_account(self) -> None:
         self._accounts.backup_account()
@@ -9700,9 +9974,7 @@ class MainWindow(QMainWindow):
         profile fresh before anything can be changed (nostr/ui/profile_window.py)."""
         active = self._profile_store.default()
         if active is None:
-            self._offer_account(
-                title=_("Your profile needs a Nostr account"),
-                message=_("The name and picture people see belong to your Nostr account."))
+            self._ask_for_account()
             return
         editing = ProfileEditing(profile=active, pool=self._relay_pool,
                                  session_pool=self._session_pool,
@@ -9749,9 +10021,12 @@ class MainWindow(QMainWindow):
         # an account connected from a signer app may have no relay list yet.
         dialog.profile_connected.connect(
             lambda profile: QTimer.singleShot(0, lambda: self._accounts.signer_paired(profile)))
-        # No signer app yet: the dialog offers the other two ways in.
-        dialog.create_requested.connect(lambda: QTimer.singleShot(0, self._on_create_account))
-        dialog.restore_requested.connect(lambda: QTimer.singleShot(0, self._on_restore_account))
+        # No app for it: the dialog offers the other two ways in.
+        dialog.create_requested.connect(lambda: self._account_window_next(
+            lambda: self._ask_for_account(self._after_account)))
+        dialog.restore_requested.connect(
+            lambda: self._account_window_next(self._on_restore_account))
+        self._account_window_opened(dialog)
         dialog.exec()
 
     # -- relays that ask for a sign-in (NIP-42) -------------------------------
@@ -9833,9 +10108,9 @@ class MainWindow(QMainWindow):
                           for tag in server_list_tags(servers, None))
         parent = parent or self._visible_media_library() or self
         choice = ask(parent, title=_("Tell Other Apps Where Your Media Is?"),
-                     message=_("Other Nostr apps then look on {hosts} for your pictures, "
-                               "in this order. This replaces the list they use now, if "
-                               "you shared one before.").format(hosts=hosts),
+                     message=_("Other apps for Nostr then look on {hosts} for your "
+                               "pictures, in this order. This replaces the list they use "
+                               "now, if you shared one before.").format(hosts=hosts),
                      buttons=(Button(_("Cancel"), False, CANCEL),
                               Button(_("Share List"), True, DEFAULT)),
                      is_dark=self.is_dark_theme, nostr=True)
@@ -9960,76 +10235,14 @@ class MainWindow(QMainWindow):
             self.status.currentMessage() == self._media_save_said
 
     def _open_membership_window(self) -> None:
-        """Nostr > EINUNDZWANZIG Membership."""
+        """Publish > EINUNDZWANZIG Membership."""
         self._membership.open_window()
 
-    def _open_imports_window(self) -> None:
-        """Nostr > Imports: sources, their posts, and the open one. Without
-        an account, or when imports cannot be kept here, it says so; after
-        such a problem it tries once more first, so whatever the message
-        asked to fix (a folder, a full disk, another program) counts."""
-        imports = self._imports
-        if not imports.bound and imports.problem:
-            imports.retry()
-        if imports.bound:
-            imports.open_window()
-        elif imports.problem:
-            inform(self, title=_("Imports aren't available"), message=imports.problem,
-                   is_dark=self.is_dark_theme, nostr=True)
-        else:
-            self._offer_account(
-                title=_("Imports need a Nostr account"),
-                message=_("Imported posts become drafts in your Nostr account."))
-
-    def _update_imports_row(self, *_args) -> None:
-        """What the Drafts panel's Imports row says."""
-        imports = self._imports
-        job = imports.activity()
-        action = ""
-        if job is not None and not imports.read_only:
-            if job.status == "running":
-                action = "pause"
-            elif job.status == "paused":
-                action = "resume"
-            elif job.status == "partial":
-                action = "retry"
-        self._drafts_panel.set_imports_state(
-            available=imports.bound, new_posts=imports.counts().inbox,
-            activity=activity_line(job), action=action)
-
-    def _resume_import(self) -> None:
-        job = self._imports.activity()
-        if job is not None:
-            self._imports.resume_import(job.id)
-
-    def _make_imports_window(self, controller):
-        """The Imports window, remembered in settings.json between runs."""
-        window = ImportsWindow(
-            controller, dark=self.is_dark_theme,
-            load_settings=lambda: load_settings().get(IMPORTS_SETTINGS_KEY) or {},
-            save_settings=lambda value: save_setting(IMPORTS_SETTINGS_KEY, value),
-            open_url=lambda url: self._open_external(url.toString()),
-            show_drafts=self._show_drafts_from_imports, badge=self._imports_badge)
-        # The Edit menu says what it acts on there (Undo Skip, a sheet's field).
-        window.edit_changed.connect(self._update_undo_redo_buttons)
-        window.edit_changed.connect(self._update_clipboard_commands)
-        return window
-
-    def _on_imports_badge_toggled(self, on: bool) -> None:
-        """Nostr > Show New Posts on the App Icon, chosen (Q-7)."""
-        self._imports_badge.set_on(on)
-
-    def _on_imports_badge_changed(self, on: bool) -> None:
-        """Turned on where Imports offered it: the menu item follows."""
-        blocked = self.act_imports_badge.blockSignals(True)
-        self.act_imports_badge.setChecked(on)
-        self.act_imports_badge.blockSignals(blocked)
-
-    def _show_drafts_from_imports(self) -> None:
-        """Show Drafts, after an import: this window and its Drafts panel."""
+    def _show_drafts_arriving(self) -> None:
+        """The drafts an import makes: the Drafts panel beside its tab,
+        with what was imported open and in sight."""
         self._show_drafts_panel()
-        self.raise_()
-        self.activateWindow()
+        self._drafts_panel.show_imported()
 
     def _on_nostr_profile_connected(self, profile: Profile):
         # New (or re-connected) profile becomes the active one.
@@ -10052,7 +10265,7 @@ class MainWindow(QMainWindow):
         self._update_profile_chip()
         self._refresh_profile_chip_menu()
         self.status.showMessage(
-            _("Connected as {name}").format(name=profile.display_name or profile.npub_short()),
+            _("Signed in as {name}").format(name=profile.display_name or profile.npub_short()),
             5000, nostr=True
         )
         # Kick off metadata + avatar fetch in the background. The chip will
@@ -10243,27 +10456,69 @@ class MainWindow(QMainWindow):
 
     # -- publish ----------------------------------------------------------
 
-    def _on_nostr_publish_note(self):
-        if self._profile_store.default() is None:
-            self._offer_publishing_account()
-            return
+    def _begin_publishing(self, go_on: Callable[[object], None]) -> None:
+        """``go_on(editor)`` for the document in front, once there is
+        something to publish and a name to publish it under. The words come
+        first: nobody is asked for a name to publish nothing."""
         ed = self.current_editor()
-        self._after_uploads(ed, lambda: self._open_publish_note(ed))
-
-    def _open_publish_note(self, ed) -> None:
-        active = self._profile_store.default()
-        if active is None:
-            return
-        content, media = self._publish_payload(ed, "note") if ed is not None else ("", [])
-        content = content.strip()
-        if not content:
-            inform(self, title=_("Nothing to publish"),
-                   message=_("The current document is empty."), nostr=True)
+        if ed is None or is_pristine_welcome(ed) or not ed.toPlainText().strip():
+            self._say_nothing_to_publish()
             return
 
+        def under_a_name() -> None:
+            if shiboken6.isValid(ed) and self._editor_widget_index(ed) >= 0:
+                go_on(ed)
+        self._with_account(under_a_name, purpose=PUBLISH)
+
+    def _say_nothing_to_publish(self) -> None:
+        inform(self, title=_("There is nothing to publish yet"),
+               message=_("Write something first."), nostr=True)
+
+    def _on_nostr_publish_note(self):
+        self._begin_publishing(lambda ed: self._ready_to_publish(
+            ed, AS_SHORT_POST, lambda: self._open_publish_window(ed, AS_SHORT_POST)))
+
+    def _on_nostr_publish_article(self):
+        self._begin_publishing(lambda ed: self._ready_to_publish(
+            ed, AS_ARTICLE, lambda: self._open_publish_window(ed, AS_ARTICLE)))
+
+    def _ready_to_publish(self, ed, kind: str, go_on: Callable[[], None]) -> None:
+        """``go_on()`` once everything ``ed`` goes out with as ``kind`` is
+        where readers can see it. The cover stays private with a short
+        post, which has none."""
+        if kind == AS_ARTICLE:
+            self._multilingual.prepare_source(
+                ed, lambda ready: self._after_uploads(ed, go_on) if ready else None)
+        else:
+            self._after_uploads(ed, go_on, cover=False)
+
+    def _on_nostr_publish_text(self) -> None:
+        """Publish what is in front, as what it reads as; the sheet says
+        so at its head and lets it be changed there."""
+        self._begin_publishing(lambda ed: self._on_nostr_publish_article()
+                               if self._is_article(ed) else self._on_nostr_publish_note())
+
+    def _open_publish_window(self, ed, kind: str) -> None:
+        """The publish sheet on ``ed``'s text, with ``kind`` shown first."""
+        if self._profile_store.default() is None:
+            return
+        if not self._publish_payload(ed, "note")[0].strip():
+            self._say_nothing_to_publish()
+            return
+        window = PublishWindow(
+            lambda kind: (self._article_page if kind == AS_ARTICLE else self._note_page)(ed),
+            kind, ready=lambda kind, go_on: self._ready_to_publish(ed, kind, go_on),
+            is_dark=self.is_dark_theme, parent=self)
+        window.finished.connect(lambda _result: self._publish_window_closed(window, ed))
+        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._publish_sheet = window
+        window.open()
+
+    def _note_page(self, ed) -> PublishNoteDialog:
+        content, media = self._publish_payload(ed, "note")
         dialog = PublishNoteDialog(
-            content=content,
-            active_profile=active,
+            content=content.strip(),
+            active_profile=self._profile_store.default(),
             store=self._profile_store,
             relay_pool=self._relay_pool,
             relay_directory=self._relay_directory,
@@ -10274,15 +10529,15 @@ class MainWindow(QMainWindow):
             avatars=self._avatars,
             address_check=self._address_check,
             media=media,
+            loses_formatting=loses_formatting(self._publish_text(ed, "markdown"), content),
             parent=self,
             is_dark=self.is_dark_theme,
         )
-        dialog.published.connect(self._on_nostr_note_published)
         # Composed for sharing, as a share sheet is: the document is not
-        # changed by what is changed in it.
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self._publish_sheet = dialog
-        dialog.open()
+        # changed by what is changed in it. What it was as the page opened
+        # is what goes out, whatever comes to it from another device since.
+        dialog.text_shown = self._reach.text_of(ed)
+        return dialog
 
     def _toggle_ticks(self) -> None:
         ed = self.current_editor()
@@ -10306,11 +10561,13 @@ class MainWindow(QMainWindow):
             self.m_insert.addActions(self._insert_nostr_actions)
 
     def _fill_view_menu(self) -> None:
-        """The View menu as it opens: Article Details only while a Nostr
-        account is in use (D-1)."""
+        """The View menu as it opens: Article Details and Refresh Drafts
+        only while an account is in use (D-1). Show Reference shows and
+        hides itself (multilingual_authoring)."""
         active = bool(self.nostr_state.active)
         self._view_nostr_separator.setVisible(active)
         self.act_article_details.setVisible(active)
+        self.act_refresh_drafts.setVisible(active)
 
     # -- Article Details ----------------------------------------------------------
 
@@ -10351,8 +10608,8 @@ class MainWindow(QMainWindow):
         if ed is None:
             panel.show_no_article(_("Article details belong to a document written here."))
         elif binding is not None and binding.inner_kind == INNER_KIND_SHORT_NOTE:
-            panel.show_no_article(_("This is a note. Notes have no title, summary or cover; "
-                                    "save it as an article to give it some."))
+            panel.show_no_article(_("This is a short post. It has no title, summary or "
+                                    "cover; publish it as an article to give it some."))
         else:
             fixed = (binding is not None and binding.inner_kind == INNER_KIND_LONG_FORM) or \
                 self._published_article_of(ed) is not None
@@ -10402,6 +10659,7 @@ class MainWindow(QMainWindow):
     def _on_document_changed_for_article(self, ed) -> None:
         if ed is self.current_editor():
             self._update_submission_pill(typing=True)
+            self._reach.refresh(typing=True)
         panel = self._article_details_panel
         shown = (panel.isVisible() and panel.shows_article()
                  or self._article_headers.header_of(ed) is not None)
@@ -10431,6 +10689,8 @@ class MainWindow(QMainWindow):
         # summary, cover, hashtags, source, and when it first went out (a
         # new version keeps that date).
         details = self._multilingual.publication_details(ed)
+        if details.image:
+            details = details.with_changes(image=self._cover_sent(ed, details.image))
         title = details.title or default_title(body, self._preview_name)
         slug, file_name = details.identifier, ""
         if not slug:
@@ -10452,12 +10712,22 @@ class MainWindow(QMainWindow):
         uploading = (ed is self.current_editor() and panel.shows_article()
                      and panel.cover.uploading())
         return check_article(
-            body=body, title=title, summary=details.summary, image=details.image,
+            body=body, title=title, summary=details.summary,
+            image=self._cover_checked(ed, details.image),
             hashtags=details.hashtags, link_name=slug or None,
             published_at=details.published_at or None, media=media,
             extra_tags=details.published_tags(body, author=(pubkey, "")) or None,
             pubkey=pubkey, outcome=outcome_for(self._handed_in_to_standup(ed)),
             uploading=uploading, descriptions=descriptions)
+
+    def _cover_checked(self, ed, image: str) -> str:
+        """A cover still on this computer as the check reads it: publishing
+        gives it a web address."""
+        if image and parse_asset_key(image) is None \
+                and not image_safety.is_portable_image_source(image) \
+                and self._has_local_image(ed, image, MainWindow._picture_roots(self)):
+            image = asset_key("0" * 64)
+        return self._draft_media.for_showing(image)
 
     def _handed_in_to_standup(self, ed) -> bool:
         """Whether the text in ``ed`` was handed in to a publication on
@@ -10507,12 +10777,16 @@ class MainWindow(QMainWindow):
         an article, while a Nostr account is in use: a written document
         that is not a note's draft. Code never. Submit to a Publication is
         offered for it."""
-        if ed is None or not self.nostr_state.active:
-            return False
-        if not (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)):
+        if ed is None or not self.nostr_state.active or not self._is_a_text(ed):
             return False
         binding = getattr(ed, "_draft_binding", None)
         return binding is None or binding.inner_kind == INNER_KIND_LONG_FORM
+
+    def _is_a_text(self, ed) -> bool:
+        """Whether ``ed`` holds words someone wrote to be read: never code,
+        nor the welcome page as MyEditor opened it."""
+        return ((self._editor_kind(ed) == "rich" or bool(getattr(ed, "_markdown_source", False)))
+                and not is_pristine_welcome(ed))
 
     def _update_article_headers(self) -> None:
         """Every tab's article head, shown or taken away as it is wanted."""
@@ -10532,6 +10806,42 @@ class MainWindow(QMainWindow):
         article is uploaded, with another tab in front now: ``ed``'s cover."""
         if ed is not None and shiboken6.isValid(ed):
             self._set_article_details(ed, self._article_details_of(ed).with_changes(image=url))
+
+    def _keep_cover(self, data: bytes, mime: str, name: str) -> str:
+        """A picture dropped in Article Details as a cover: a file of this
+        app, private until its article is published. "" when it is none."""
+        asset = self._asset_manager.adopt_bytes(data, alt=os.path.splitext(name)[0])
+        if asset is None:
+            return ""
+        if self._upload_choice() == "now":
+            self._asset_manager.request_upload(asset.sha256)
+        return asset.key
+
+    def _own_cover(self, key: str) -> Tuple[QPixmap, str]:
+        """The picture of a cover not published yet, or what its place says
+        until it is here, as a picture in the text does (_media_badge)."""
+        image = self._asset_manager.resolve_image(key)
+        if image is not None:
+            return QPixmap.fromImage(image), ""
+        copies, sha = self._draft_media.copies, parse_asset_key(key)
+        return QPixmap(), _("Loading…") if copies.is_coming(sha) else _("Couldn’t Load")
+
+    def _show_own_covers(self) -> None:
+        """Pictures come from the media servers, or do not: articles whose
+        cover is not published yet show it as it is now."""
+        self._article_details_panel.cover.show_own()
+        for ed in self._all_editors():
+            self._article_headers.show_own_cover(ed)
+
+    def _cover_sent(self, ed, image: str) -> str:
+        """How the cover ``image`` of ``ed``'s article goes out: a file of
+        this app, or beside the document, by its public address once it is
+        on the media servers. Until then by its asset key, which only what
+        is encrypted, or shown here, may hold. Any other as it is."""
+        asset = self._asset_named(ed, image) if image else None
+        if asset is None or image_safety.is_portable_image_source(image):
+            return image
+        return _published_address(asset) if asset.is_uploaded else asset.key
 
     def _pick_coauthor(self, anchor, chosen) -> None:
         """Who writes the article with its author, asked under ``anchor`` the
@@ -10817,13 +11127,15 @@ class MainWindow(QMainWindow):
             action=_("Quit Anyway") if quitting else _("Close Anyway"))
 
     def _save_question_words(self, uploading: list, *, quitting: bool,
-                             saving: list = ()) -> str:
+                             saving: list = (), public: bool = False) -> str:
         """The save question's words: with audio or video still uploading
         (or, quitting, a Save As downloading), what leaving does to it
-        first, so it is one question, not two."""
+        first, so it is one question, not two; of a ``public`` text, that
+        readers keep theirs."""
         saving = saving if quitting else []
         if not uploading and not saving:
-            return ""
+            return _("Everyone still reads the published version. Your changes will be lost "
+                     "if you don’t save them.") if public else ""
         return " ".join((self._still_uploading(uploading, saving),
                          self._what_leaving_does(uploading, quitting=quitting, saving=saving),
                          _("Your changes will be lost if you don’t save them.")))
@@ -10836,7 +11148,8 @@ class MainWindow(QMainWindow):
         asset = self._asset_manager.get(sha) if sha else None
         if asset is not None and asset.is_media and asset.alt:
             return asset.alt
-        return (self._media_store.name_of(sha) or None) if sha else None
+        return (self._draft_media.copies.name_of(sha) or self._media_store.name_of(sha)
+                or None) if sha else None
 
     def _outside_of(self, name: str) -> Optional[paste.Outside]:
         """How one of this app's objects (an asset) goes to another app on
@@ -10908,6 +11221,18 @@ class MainWindow(QMainWindow):
         if state in _UPLOADING:
             return media_badge.Badge(media_badge.UPLOADING, _("Uploading…"),
                                      _("On its way to your media servers."))
+        copies = self._draft_media.copies
+        if asset is not None and not asset.is_media and copies.away([asset.sha256]):
+            if copies.is_coming(asset.sha256):
+                return media_badge.Badge(media_badge.LOADING, _("Loading…"),
+                                         _("On its way from your media servers."))
+            return media_badge.Badge(media_badge.FAILED, _("Couldn’t Load"),
+                                     _("It did not come from your media servers. Open the "
+                                       "draft again to try once more."))
+        if asset is not None and copies.has(asset.sha256):
+            return media_badge.Badge(media_badge.PRIVATE, _("Private"),
+                                     _("Only you can see it. Publishing shows it to your "
+                                       "readers."))
         if asset is not None and not self._asset_manager.has_bytes(asset.sha256):
             return None                        # its bytes are gone from here
         if state is AssetState.FAILED:
@@ -10947,13 +11272,15 @@ class MainWindow(QMainWindow):
         if asset.is_uploaded:
             words = ""
         elif state is AssetState.FAILED:
-            words = _("Couldn’t upload. Publishing or saving as a draft tries again.")
+            words = _("Couldn’t upload. Publishing tries again.")
         elif uploading:
             meter = self._upload_meter(asset)
             words = meter.words() if meter is not None else _("Preparing…")
             fraction = meter.fraction() if meter is not None else None
+        elif self._draft_media.copies.has(asset.sha256):
+            words = ""                  # its badge says it is private
         else:
-            words = _("Not uploaded yet. Publishing or saving as a draft uploads it.")
+            words = _("Not uploaded yet. Publishing uploads it.")
         self._want_poster(self._media_file_of(asset), asset.mime)
         return media_card.render(title, words, dark=self.is_dark_theme, mime=asset.mime,
                                  poster=self._poster_frames.get(asset.sha256),
@@ -11029,7 +11356,7 @@ class MainWindow(QMainWindow):
         line to its copy beside the document (a save of one on this
         computer only), back as the card it was written from: it reads,
         plays and publishes as it did. Nothing of the document counts as
-        edited for it."""
+        edited for it. (Those of a draft: DraftMedia.show.)"""
         if not self._may_insert_audio_video(ed):
             return
         doc = ed.document()
@@ -11117,7 +11444,8 @@ class MainWindow(QMainWindow):
 
     def _want_poster(self, media: MediaFile, mime: str) -> None:
         """Find a file's first frame and length, once."""
-        if media.hash in self._posters_asked or media_files.kind_of(mime) is None:
+        if media.hash in self._posters_asked or media_files.kind_of(mime) is None \
+                or self._draft_media.copies.away([media.hash]):
             return
         self._posters_asked.add(media.hash)
         self._media_posters.request(media, mime)
@@ -11147,7 +11475,7 @@ class MainWindow(QMainWindow):
     def _player_card(self, url: str):
         """The card the preview shows for the audio or video at ``url``,
         as wide as its column."""
-        found = self._media_file_at(url)
+        found = self._draft_media.play_card(url) or self._media_file_at(url)
         mime = (found[1] if found else "") or media_files.type_of(url) or "video/mp4"
         sha = found[0].hash if found else ""
         if found:
@@ -11171,7 +11499,7 @@ class MainWindow(QMainWindow):
     def _play_media_url(self, url: str) -> None:
         """A player card in the preview clicked: it plays here; an address
         that names no file this app can check opens in the browser."""
-        found = self._media_file_at(url)
+        found = self._draft_media.play_card(url) or self._media_file_at(url)
         if found is None:
             if url_safety.is_safe_media_url(url):
                 QDesktopServices.openUrl(QUrl(url))
@@ -11179,6 +11507,13 @@ class MainWindow(QMainWindow):
         self._play_media(*found, nostr=True)
 
     def _play_media(self, media: MediaFile, mime: str, name: str, *, nostr: bool = False) -> None:
+        if self._draft_media.copies.away([media.hash]):
+            # A draft's, still only on the media servers: fetched whole and
+            # opened here first, as no player can read it there.
+            self._draft_media.bring(
+                None, [media.hash], lambda: self._play_media(media, mime, name, nostr=nostr),
+                purpose="play")
+            return
         if self._media_viewer is None:
             self._media_viewer = MediaViewer(loader=self._media_image_loader,
                                              visibility=self._media_visibility,
@@ -11292,23 +11627,10 @@ class MainWindow(QMainWindow):
                    message=_("Anyone who has it can publish as its owner and read their "
                              "private messages, and once published it can never be taken "
                              "back. MyEditor did not paste it. Keep it in a password "
-                             "manager or a signer app."), nostr=True)
+                             "manager or a key app."), nostr=True)
 
-    def _on_nostr_note_published(self, _event_id_hex: str, results):
-        self._say_published(results, article=False)
-
-    def _on_nostr_publish_article(self):
-        if self._profile_store.default() is None:
-            self._offer_publishing_account()
-            return
-        ed = self.current_editor()
-        self._multilingual.prepare_source(ed, lambda ready: self._after_uploads(
-            ed, lambda: self._open_publish_article(ed)) if ready else None)
-
-    def _open_publish_article(self, ed) -> None:
+    def _article_page(self, ed) -> PublishArticleDialog:
         active = self._profile_store.default()
-        if active is None:
-            return
         # Pre-fill metadata. Precedence:
         #   1. Draft binding (so a published article inherits the exact
         #      ``d`` and title from its draft, preserving the addressable
@@ -11318,10 +11640,6 @@ class MainWindow(QMainWindow):
         #      a title (article_details.default_title).
         body, media, details, title, default_slug, file_name = self._publish_start(
             ed, active.user_pubkey)
-        if not body:
-            inform(self, title=_("Nothing to publish"),
-                   message=_("The current document is empty."), nostr=True)
-            return
         first_published = details.published_at
 
         dialog = PublishArticleDialog(
@@ -11360,11 +11678,7 @@ class MainWindow(QMainWindow):
         )
         dialog.version_published.connect(lambda event, target=ed: self._language_version_published(target, event))
         dialog.open_original.connect(lambda target=ed: self._open_language_original(target))
-        dialog.published.connect(self._on_nostr_article_published)
-        dialog.finished.connect(lambda _result, d=dialog, e=ed: self._article_sheet_closed(d, e))
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self._publish_sheet = dialog
-        dialog.open()
+        return dialog
 
     def _language_version_published(self, target, event):
         if target is None or not shiboken6.isValid(target):
@@ -11373,6 +11687,7 @@ class MainWindow(QMainWindow):
         signer = event.get("pubkey", "")
         if link and link.get("owner") and link["owner"] != signer:
             return
+        self._published.add(event)
         self._multilingual.source_published(target, event)
         d = next((tag[1] for tag in event.get("tags", []) if len(tag) > 1 and tag[0] == "d"), "")
         source_id = (link or {}).get("source", {}).get("dTag")
@@ -11383,7 +11698,8 @@ class MainWindow(QMainWindow):
                 own = multilingual_authoring.private_link(getattr(ed, "_language_link", None))
                 if (own and own["groupId"] == link["groupId"] and (own.get("owner") or signer) == signer
                         and self._article_details_of(ed).identifier == d):
-                    self._multilingual.published(ed, event)
+                    self._multilingual.published(ed, event, paired_source=True)
+                    self._reach.reads_as_published(ed)
                     return
         else:
             # The active version is the editor that opened this sheet, even
@@ -11422,7 +11738,7 @@ class MainWindow(QMainWindow):
         action = getattr(self, "act_nostr_submit", None)
         state = getattr(self, "nostr_state", None)
         if action is not None and state is not None \
-                and not getattr(self, "_document_commands_dimmed", False):
+                and not self._document_commands_dimmed:
             action.setEnabled(bool(state.active
                                    and self._can_be_an_article(self.current_editor())))
 
@@ -11459,9 +11775,13 @@ class MainWindow(QMainWindow):
         if not self._can_be_an_article(ed):
             # Asked for from Einreichungen with no text in front (the menu's
             # command is dimmed then): said, never answered with nothing.
-            inform(self, title=_("Nothing to submit"),
-                   message=_("Open the text you want to submit, then choose Submit to a "
-                             "Publication again."), nostr=True)
+            inform(self, title=_("There is nothing to send yet"),
+                   message=_("Open the text you want to send, then choose Send to an "
+                             "Editorial Team again."), nostr=True)
+            return
+        if not self._draft_media.all_here(ed, lambda: self._open_submit_publication(ed),
+                                          purpose=False,
+                                          consequence=_("Nothing was submitted.")):
             return
         made = self._submission_for_sheet(ed, active)
         if made is None:
@@ -11520,8 +11840,8 @@ class MainWindow(QMainWindow):
             self._say_pictures_missing(unreadable)
             return None
         if not draft.content.strip():
-            inform(self, title=_("Nothing to submit"),
-                   message=_("The current document is empty."), nostr=True)
+            inform(self, title=_("There is nothing to send yet"),
+                   message=_("Write something first."), nostr=True)
             return None
         name = active.display_name or active.npub_short()
         byline = " · ".join([name, _("Article")] + ([ngettext(
@@ -11589,7 +11909,7 @@ class MainWindow(QMainWindow):
             avatar_of=self._avatars.get, request_logo=self._publication_logos.request,
             logo_of=self._publication_logos.get,
             is_dark=lambda: self.is_dark_theme, window=lambda: self,
-            open_article=self._open_article_named,
+            open_article=self._open_article_named, published=self._published.add,
             zap_address=lambda pubkey, answer: zap_address(
                 self._relay_pool, self._relay_directory, pubkey, "", answer, parent=self),
             edit_profile=self._on_edit_profile)
@@ -11690,18 +12010,10 @@ class MainWindow(QMainWindow):
                        if cover_asset is not None else None) or b""
         cover = QPixmap()
         cover.loadFromData(cover_bytes)
-        if cover_asset is not None and not cover_asset.is_uploaded:
-            image = cover_asset.key
-        elif cover_asset is not None and parse_asset_key(details.image) is None \
-                and not image_safety.is_portable_image_source(details.image):
-            # A file beside the document already on the media servers:
-            # by its address, as a body picture of it goes (_publish_payload).
-            image = _published_address(cover_asset)
-        else:
-            image = details.image
         draft = drafting.ArticleDraft(
             d=d, title=title, summary=details.summary, content=content.rstrip(),
-            tags=tuple(details.hashtags), image=image, authors=tuple(details.coauthors),
+            tags=tuple(details.hashtags), image=self._cover_sent(ed, details.image),
+            authors=tuple(details.coauthors),
             pictures=pictures, thumb=thumbnail(cover_bytes) if cover_bytes else None,
             lang=details.language, published_at=details.published_at,
             zaps=tuple(tuple(tag) for tag in details.zaps),
@@ -11731,21 +12043,76 @@ class MainWindow(QMainWindow):
         return slugify(name)
 
     def _article_sheet_closed(self, dialog, ed) -> None:
-        """Publish as Article closed, published or not: what was changed
-        there is the article's, as in Article Details."""
-        if ed is not None and shiboken6.isValid(ed) and dialog.details_changed():
+        """The publish sheet closed, published or not: what was changed on
+        its article page (``dialog``, None when it was never shown) is the
+        article's, as in Article Details."""
+        if dialog is not None and ed is not None and shiboken6.isValid(ed) and dialog.details_changed():
             self._set_article_details(ed, dialog.details())
 
-    def _on_nostr_article_published(self, _naddr: str, results):
-        self._say_published(results, article=True)
+    def _publish_window_closed(self, window, ed) -> None:
+        """What the article's page changed goes to the document, and what
+        went out is said at the tab, with its link at hand; in the status
+        bar where there is no room for that. Never how many relays took
+        it (lessons 36: a relay that did not is said by nobody)."""
+        self._article_sheet_closed(window.pages.get(AS_ARTICLE), ed)
+        if window.result() != QDialog.Accepted or not shiboken6.isValid(ed):
+            return
+        short_post, posted = None, window.page.posted
+        if posted is not None:
+            self._published.add(posted.event, posted.relays)
+        if window.page is window.pages.get(AS_SHORT_POST):
+            now = int(posted.event["created_at"])
+            short_post = Published(posted.event["pubkey"], posted.event["id"], "", now, now,
+                                   window.page.text_shown)
+            ed._short_post_is_all = posted.as_written
+        self._drafts_panel.account_published()
+        changes = short_post is None and window.page.posted_changes
+        if not self._reach.went_out(ed, short_post, changes=changes):
+            self.status.showMessage(_("Your changes are public now.") if changes else
+                                    _("Your text is public now."), 8000, nostr=True)
+        if short_post is None:
+            self._save_published_draft(ed)
+        else:
+            self._drop_short_post_draft(ed)
 
-    def _say_published(self, results, *, article: bool) -> None:
-        """That it went out, in the status bar: never how many relays took
-        it (lessons 36: a relay that did not is said by nobody). No event
-        id, which the person has nothing to do with: the Published list
-        and the dialog itself say more."""
-        message = _("Your article is published.") if article else _("Your note is published.")
-        self.status.showMessage(message, 8000, nostr=True)
+    def _save_published_draft(self, ed) -> None:
+        """An article published from its draft: the draft is saved as it
+        went out, so the tab is not left with something to save. Quietly,
+        and only with the key on this computer: a key app would ask."""
+        binding = getattr(ed, "_draft_binding", None)
+        profile = self._profile_store.default()
+        if (profile is None or binding is None or not ed.document().isModified()
+                or binding.inner_kind != INNER_KIND_LONG_FORM
+                or binding.profile_pubkey.lower() != profile.user_pubkey.lower()
+                or not self._key_vault.has(profile.user_pubkey)
+                or self._is_stash_in_flight_for(ed) or self._uploads_needed(ed)):
+            return
+        self._save_draft(ed, profile, self._draft_choice(ed, profile), quiet=True)
+
+    def _drop_short_post_draft(self, ed) -> None:
+        """A short post that went out as it was written needs no draft any
+        more: it cannot be changed, so it is listed once, as published. An
+        article keeps its draft, to be changed in, and so does a text that
+        holds anything the post does not: formatting, a title, words that
+        came since. While the draft is being saved this waits for it
+        (_on_draft_stashed). A file is saved or not as before."""
+        profile = self._profile_store.default()
+        binding = getattr(ed, "_draft_binding", None)
+        post = getattr(ed, "_short_post", None)
+        if (profile is None or binding is None or binding.inner_kind == INNER_KIND_LONG_FORM
+                or binding.profile_pubkey.lower() != profile.user_pubkey.lower()
+                or self._is_stash_in_flight_for(ed)
+                or post is None or not getattr(ed, "_short_post_is_all", False)
+                or post.digest != self._reach.text_of(ed)
+                or self._article_details_of(ed) != ArticleDetails()
+                or loses_formatting(self._publish_text(ed, "markdown"),
+                                    self._publish_text(ed, "note"))):
+            return
+        ed._draft_binding = None
+        if not getattr(ed, "_file_path", None):
+            ed.document().setModified(False)
+        self._update_tab_title(ed)
+        self._run_draft_deletion(profile, [(binding.identifier, binding.inner_kind)], quiet=True)
 
     # -- media (Blossom) --------------------------------------------------
 
@@ -11754,7 +12121,7 @@ class MainWindow(QMainWindow):
         editing while uploads run in the background."""
         active = self._profile_store.default()
         if active is None:
-            self._offer_media_account()
+            self._with_account(self._on_nostr_media_library)
             return
         # Reading the private library is where the signer prompts are, so
         # it happens when the user opens their media and not before.
@@ -11788,7 +12155,7 @@ class MainWindow(QMainWindow):
         file chosen put in at the caret (_insert_media_at_cursor)."""
         active = self._profile_store.default()
         if active is None:
-            self._offer_media_account()
+            self._with_account(self._on_nostr_insert_image)
             return
         ed = self.current_editor()
         if ed is None:
@@ -11972,9 +12339,13 @@ class MainWindow(QMainWindow):
             if ed is None:
                 continue
             doc = ed.document()
-            if key not in set(iter_image_names(doc)):
+            # By each name it has here: its key, and its key with #wide.
+            names = [name for name in set(iter_image_names(doc))
+                     if photo_group.without_wide(name) == key]
+            if not names:
                 continue
-            ed.add_picture_resource(key, payload)
+            for name in names:
+                ed.add_picture_resource(name, payload)
             doc.markContentsDirty(0, doc.characterCount())
             # Its preview drew a frame where the picture was not here yet.
             pane = getattr(ed, "_preview_pane", None)
@@ -12064,13 +12435,13 @@ class MainWindow(QMainWindow):
             self.activateWindow()
 
     def _on_show_published(self) -> None:
-        """Nostr > Published: the panel on its Published view, or the
+        """Publish > Published: the panel on its Published view, or the
         panel put away when that is what it shows."""
         if self._drafts_panel is not None:
             self._show_or_hide_panel_view(PUBLISHED_VIEW)
 
     def _on_show_submissions(self) -> None:
-        """Nostr > Submissions: the panel on its Einreichungen view, or the
+        """Publish > Submitted: the panel on its Einreichungen view, or the
         panel put away when that is what it shows. Only where the view
         is (a server's address is set)."""
         panel = self._drafts_panel
@@ -12169,7 +12540,7 @@ class MainWindow(QMainWindow):
         self._update_refresh_command()
 
     def _refresh_drafts_panel(self) -> None:
-        """Nostr > Refresh Drafts: the panel's view shown reads again."""
+        """View > Refresh Drafts: the panel's view shown reads again."""
         if self._drafts_panel is not None and self._drafts_panel.isVisible():
             self._drafts_panel.refresh_shown_view()
 
@@ -12189,18 +12560,18 @@ class MainWindow(QMainWindow):
 
     def _follow_account_in_published(self, *_view) -> None:
         """The Published view shows the account in use. It reads the
-        relays only while it is shown: shown, it gets the account now;
-        hidden, it lets go of another account's items at once and reads
-        when it is shown next."""
+        relays only while the panel is shown, in Drafts too, which leaves
+        out what is public (nostr/listed_once.py), and once the text in
+        front may be public (reach_host.py): then it gets the account now;
+        else it lets go of another account's items at once and reads when
+        it is needed next."""
         self._follow_submissions()
         view = getattr(self, "_published_view", None)
         if view is None:
             return
         profile = self._profile_store.default()
-        shown = (self._drafts_panel.isVisible()
-                 and self._drafts_panel.current_view() == PUBLISHED_VIEW)
         held = view.model.account
-        if shown:
+        if self._drafts_panel.isVisible() or self._reach.wants_published_list():
             view.set_account(profile)
         elif held is not None and (profile is None or profile.user_pubkey.lower()
                                    != held.user_pubkey.lower()):
@@ -12212,7 +12583,7 @@ class MainWindow(QMainWindow):
         else:
             self.status.clearMessage()
 
-    def _on_published_open(self, item) -> None:
+    def _on_published_open(self, item, *, public_version: bool = False) -> None:
         """Edit a published article in a tab bound to it: publishing the
         tab replaces the article (same identifier) and keeps the date it
         first went out, with its summary, cover and hashtags; saving it
@@ -12221,33 +12592,38 @@ class MainWindow(QMainWindow):
 
         An article published from here keeps its draft under the same
         identifier, often with changes not published yet: that draft is
-        what opens when it holds the published text, and otherwise the
-        person chooses (Open Draft is the default), so the unpublished
-        words are never hidden behind the published ones."""
+        what opens when it holds the published text or the changes the
+        list speaks of (``public_version``: readers' version all the
+        same). Where it holds other words, saved before the article was
+        changed elsewhere, the person chooses (Open Draft is the default),
+        so nothing is hidden behind the published words."""
         if not item.is_article:
             return
         author = str(item.event.get("pubkey") or "").lower()
         for i in range(self.tabs.count()):
             ed = self._editor_from_widget(self.tabs.widget(i))
-            if ed is not None and self._edits_article(ed, item.identifier, author):
+            if (ed is not None and self._edits_article(ed, item.identifier, author)
+                    and not (public_version and self._reach.reach_of(ed) is not Reach.PUBLIC)):
                 self.tabs.setCurrentIndex(i)
                 return
-        draft = self._draft_of_published(item)
-        if draft is not None:
+        draft = self._listed_once.draft_of(item)
+        if draft is not None and not public_version:
             if draft.state is not DraftState.READY:
                 # Its words are not known yet (still being decrypted, or
                 # the signer app did not answer): nothing to compare, and
                 # nothing to open as the draft.
                 choice = ask(
                     self, title=_("This article has a draft that can’t be shown yet."),
-                    message=_("Its draft couldn’t be decrypted: double-click it in the Drafts "
-                              "panel to try again, or open the version that is published now.")
+                    message=_("Its draft couldn’t be opened: double-click it in the Drafts "
+                              "panel to try again, or open the version that is published "
+                              "now.")
                     if draft.state is DraftState.FAILED else
-                    _("Its draft is still being decrypted: choose Edit again once its title "
-                      "shows in the Drafts panel, or open the version that is published now."),
+                    _("Its draft is still loading: choose Edit again once its title shows "
+                      "in the Drafts panel, or open the version that is published now."),
                     buttons=(Button(_("Open Published Version"), "published", NORMAL),
                              Button(_("Cancel"), None, DEFAULT)), nostr=True)
-            elif draft.content == str(item.event.get("content") or ""):
+            elif (by_content(draft.content) == by_content(str(item.event.get("content") or ""))
+                  or self._listed_once.changes_of(item) is not None):
                 choice = "draft"
             else:
                 choice = ask(
@@ -12268,24 +12644,15 @@ class MainWindow(QMainWindow):
             return
         self._load_markdown(ed, str(item.event.get("content") or ""))
         ed.document().setModified(False)
-        details = ArticleDetails.from_tags(item.event.get("tags") or [],
-                                           signer=str(item.event.get("pubkey") or ""))
+        details = ArticleDetails.from_published_event(item.event, first_published=item.first_published)
         ed._published_article = details.with_changes(
-            identifier=item.identifier, title=details.title or item.title,
-            published_at=item.first_published)
+            identifier=item.identifier, title=details.title or item.title)
         ed._published_author = str(item.event.get("pubkey") or "").lower()
         ed._published_event = dict(item.event)
+        self._reach.reads_as_published(ed)
+        self._reach.refresh()
         self._multilingual.note_public(ed._published_event)
         self._update_tab_title()
-
-    def _draft_of_published(self, item):
-        """The account's article draft with the published article's
-        identifier, or None (drafts are known for the account in use only)."""
-        author = str(item.event.get("pubkey") or "").lower()
-        if author != (self._draft_store.profile_pubkey or "").lower():
-            return None
-        record = self._draft_store.get(item.identifier)
-        return record if record is not None and record.is_article else None
 
     def _edits_article(self, ed, identifier: str, author: str) -> bool:
         """Whether a tab holds ``author``'s article ``identifier``: a draft
@@ -12342,7 +12709,7 @@ class MainWindow(QMainWindow):
         record = self._draft_store.get(identifier)
         if record is None or record.state is not DraftState.READY:
             self.status.showMessage(
-                _("Draft isn't ready to open yet - still decrypting."), 4000, nostr=True
+                _("This draft is still loading."), 4000, nostr=True
             )
             return
 
@@ -12363,7 +12730,7 @@ class MainWindow(QMainWindow):
         ed = self.current_editor()
         if ed is None:
             return
-        self._load_draft_content(ed, record)
+        self._show_draft(ed, record)
         ed.document().setModified(False)
         active = self._profile_store.default()
         ed._draft_binding = DraftBinding(
@@ -12374,11 +12741,8 @@ class MainWindow(QMainWindow):
             title=record.title,
             profile_pubkey=active.user_pubkey.lower() if active else "",
         )
-        # Deliberately NOT pre-setting ``_save_destination`` - the
-        # destination dialog should still appear on first Ctrl+Shift+S
-        # so the user can save the draft locally if they want. Silent
-        # re-stashes go through Ctrl+S, which respects the binding via
-        # ``_restash_with_binding``.
+        # An article shows its cover and title at once, as its text.
+        self._on_article_changed(ed)
         self._update_tab_title()
         cursor = ed.textCursor()
         cursor.movePosition(QTextCursor.MoveOperation.End)
@@ -12412,8 +12776,7 @@ class MainWindow(QMainWindow):
         signer round-trip - no relay re-fetch.
         """
         self._draft_sync.retry_decrypt(identifier)
-        self.status.showMessage(_("Trying again. Approve the request in your signer "
-                                  "app\u2026"), 6000, nostr=True)
+        self.status.showMessage(_("Trying again. Approve the request in your key app…"), 6000, nostr=True)
 
     def _on_panel_delete_drafts(self, identifiers: list) -> None:
         """Delete one draft or twenty, through one question and one run.
@@ -12452,13 +12815,11 @@ class MainWindow(QMainWindow):
         count = len(skipped)
         inform(
             self,
-            title=ngettext("This draft was created by another Nostr client",
-                           "These {count} drafts were created by other Nostr clients",
+            title=ngettext("This draft was made in another app",
+                           "These {count} drafts were made in other apps",
                            count).format(count=count),
-            message=_("They use a draft format this editor doesn't recognise, so "
-                      "removing them from here might leave them visible in the other "
-                      "client.\n\nTo remove them cleanly, open them in the app that "
-                      "created them and delete them there."),
+            message=_("MyEditor can’t read it well enough to delete it. Delete it in the "
+                      "app that made it."),
             details="\n".join(skipped), nostr=True)
 
     def _confirm_draft_deletion(
@@ -12468,41 +12829,30 @@ class MainWindow(QMainWindow):
         if count == 1:
             record = self._draft_store.get(deletable[0][0])
             if record and record.title:
-                heading = _("Delete \u201c{name}\u201d from your Nostr drafts?").format(
+                heading = _("Delete the draft “{name}”?").format(
                     name=record.title)
             else:
-                heading = _("Delete \u201cthis draft\u201d from your Nostr drafts?")
+                heading = _("Delete this draft?")
             action = _("Delete")
         else:
-            heading = ngettext("Delete {count} draft from your Nostr drafts?",
-                               "Delete {count} drafts from your Nostr drafts?",
+            heading = ngettext("Delete {count} draft?", "Delete {count} drafts?",
                                count).format(count=count)
             action = ngettext("Delete {count} Draft", "Delete {count} Drafts",
                               count).format(count=count)
 
-        # A draft whose slug holds a secret key is deleted by a request, not
-        # by a replacement (DraftDeleteJob), so the key isn't sent again.
+        # A draft whose web address holds a secret key is deleted by a
+        # request, not by a replacement (DraftDeleteJob), so the key isn't
+        # sent again; an app that doesn't follow such requests keeps it.
         keyed = sum(1 for identifier, _kind in deletable if refs.secret_keys_in(identifier))
-        replaced = count - keyed
-        lines = []
-        if replaced:
-            lines.append(ngettext(
-                "A blank-content replacement will be published to your relays. "
-                "Other clients (and your other devices) will treat the draft as removed. "
-                "This action can't be undone.",
-                "A blank-content replacement will be published to your relays. "
-                "Other clients (and your other devices) will treat them as removed. "
-                "This action can't be undone.", replaced))
+        lines = [ngettext("It is deleted on all your devices. This can’t be undone.",
+                          "They are deleted on all your devices. This can’t be undone.",
+                          count)]
         if keyed:
             lines.append(ngettext(
-                "A draft whose link name holds a secret key is deleted by a request instead, "
-                "which doesn't send the key again. Your other devices, and apps that "
-                "follow such requests, will treat it as removed. This action can't be "
-                "undone.",
-                "Drafts whose link names hold a secret key are deleted by a request each "
-                "instead, which doesn't send the keys again. Your other devices, and apps "
-                "that follow such requests, will treat them as removed. This action can't "
-                "be undone.", keyed))
+                "The web address of {count} draft holds a secret key. Another app may still "
+                "show that draft.",
+                "The web addresses of {count} drafts hold a secret key. Another app may "
+                "still show those drafts.", keyed).format(count=keyed))
         # Said before the first prompt appears rather than discovered at
         # the fourth: each deletion is separately signed, and an imported
         # draft's takes a second request that tells other apps it is gone
@@ -12515,10 +12865,10 @@ class MainWindow(QMainWindow):
         signs_here = profile is not None and getattr(profile, "is_local", False)
         if requests > 1 and not signs_here:
             lines.append(ngettext(
-                "Your signer app will ask you to approve each one, so expect "
-                "{count} request. You can stop partway through.",
-                "Your signer app will ask you to approve each one, so expect "
-                "{count} requests. You can stop partway through.",
+                "Your key app will ask you to approve each one, so expect {count} request. "
+                "You can stop partway through.",
+                "Your key app will ask you to approve each one, so expect {count} "
+                "requests. You can stop partway through.",
                 requests).format(count=requests))
             if imported:
                 lines.append(ngettext(
@@ -12529,10 +12879,9 @@ class MainWindow(QMainWindow):
         if skipped:
             n = len(skipped)
             lines.append(ngettext(
-                "{count} draft from another Nostr client is not included, and will be "
-                "left alone.",
-                "{count} drafts from another Nostr client are not included, and will be "
-                "left alone.", n).format(count=n))
+                "{count} draft from another app is not included, and will be left alone.",
+                "{count} drafts from another app are not included, and will be left alone.",
+                n).format(count=n))
         return confirm_destructive(
             self, title=heading, message="\n\n".join(lines),
             action=action,
@@ -12540,8 +12889,10 @@ class MainWindow(QMainWindow):
             details=(_("Not included:") + "\n" + "\n".join(skipped)) if skipped else "", nostr=True)
 
     def _run_draft_deletion(
-        self, profile, deletable: List[Tuple[str, int]],
+        self, profile, deletable: List[Tuple[str, int]], *, quiet: bool = False,
     ) -> None:
+        """Delete these drafts. ``quiet``: one the person didn't ask to
+        delete (it was saved anew as something else), so nothing is said."""
         try:
             job = DraftBulkDeleteJob(
                 relay_pool=self._relay_pool,
@@ -12583,12 +12934,15 @@ class MainWindow(QMainWindow):
                 progress.setValue(done)
 
         job.progress.connect(on_progress)
+        self._draft_media.follow_deletion(job, [identifier for identifier, _kind in deletable],
+                                          profile)
         job.tombstoned.connect(self._on_draft_tombstoned)
-        job.finished.connect(
-            lambda deleted, failures: self._on_draft_deletion_finished(
-                deleted, failures, total, progress, job, profile, deletable,
+        if not quiet:
+            job.finished.connect(
+                lambda deleted, failures: self._on_draft_deletion_finished(
+                    deleted, failures, total, progress, job, profile, deletable,
+                )
             )
-        )
         job.start()
 
     @staticmethod
@@ -12618,8 +12972,7 @@ class MainWindow(QMainWindow):
             record = self._draft_store.get(identifier)
             if record is None:
                 continue
-            if identifier.startswith(IMPORT_IDENTIFIER_PREFIX) or any(
-                    tag and tag[0] == IMPORT_SOURCE_TAG for tag in record.inner_tags):
+            if is_imported(record):
                 found[identifier] = record.event_id
         return found
 
@@ -12694,148 +13047,173 @@ class MainWindow(QMainWindow):
     def _has_active_nostr_profile(self) -> bool:
         return self._profile_store.default() is not None
 
-    def _on_save_as_pressed(self) -> None:
-        """Handler for ``Ctrl+Shift+S``.
+    def _save_somewhere(self) -> bool:
+        """Save As, and Save for a text saved nowhere yet: the system's own
+        dialog; while an account is in use, first where the text should
+        live (SaveDestinationDialog). True only once it is saved (save).
 
-        Three-way decision:
-          1. No Nostr profile connected → behave as classic ``Save As``.
-          2. Nostr connected + this tab already chose a destination →
-             use that destination silently.
-          3. Otherwise → open the chooser dialog; optionally remember
-             the choice for this tab.
-
-        Two safety guards run before any dialog opens:
-          - **Debounce**: if a stash is already in flight for this tab,
-            we surface a status message and bail. Prevents rapid-fire
-            shortcut presses from stacking up signer prompts.
-          - **Profile mismatch**: if the tab is bound to a draft from a
-            different identity, the user picks between switching back,
-            saving a copy under the active profile, or cancelling.
-        """
+        Two guards come first: a draft being saved is not saved twice, and a
+        draft of another account is that account's (switch to it, or save a
+        copy under the one in use)."""
         ed = self.current_editor()
-        if ed is None:
-            return
+        if ed is None or not self._has_active_nostr_profile():
+            return self.save_as()
         if self._is_stash_in_flight_for(ed):
             self._stash_already_running_message()
-            return
-        if not self._has_active_nostr_profile():
-            self.save_as()
-            return
+            return False
 
-        # Profile mismatch handling. On the Save-As path we allow
-        # forking because the user has explicitly asked "save somewhere"
-        # rather than the silent "save what I have" that Ctrl+S means.
-        mismatch_pk = self._draft_binding_profile_mismatch(ed)
-        if mismatch_pk is not None:
-            outcome = self._resolve_mismatch(ed, mismatch_pk, allow_fork=True)
-            if outcome == "cancel":
-                return
-            if outcome == "switch":
-                if not self._switch_active_profile_to(mismatch_pk):
-                    # Profile was removed between detection and
-                    # confirmation - surface and bail rather than fall
-                    # through to a save under the wrong identity.
-                    inform(
-                        self, title=_("That account isn\u2019t signed in anymore"),
-                        message=_("Connect it again with Nostr > Connect Signer "
-                                  "App\u2026 to save here."))
-                    return
-                # After the switch, the binding now matches active, so
-                # we proceed normally below.
-            elif outcome == "fork":
-                self._fork_draft_binding(ed)
-
-        remembered = getattr(ed, "_save_destination", None)
-        if remembered is SaveDestination.LOCAL:
-            self.save_as()
-            return
-        if remembered is SaveDestination.NOSTR_DRAFT:
-            self._stash_current_tab_as_draft()
-            return
-
-        # Default the chooser to the option that matches the tab's
-        # current identity: if it's a draft tab, pre-select "Save as
-        # Nostr draft" - but still show the dialog so the user can
-        # change their mind. Otherwise default to the safer disk option.
-        is_draft_tab = getattr(ed, "_draft_binding", None) is not None
-        default = (
-            SaveDestination.NOSTR_DRAFT if is_draft_tab else SaveDestination.LOCAL
-        )
+        if not self._in_the_drafts_account(ed, allow_fork=True):
+            return False
+        in_the_account = (getattr(ed, "_draft_binding", None) is not None
+                          or self._published_article_of(ed) is not None)
         dlg = SaveDestinationDialog(
-            default=default,
-            is_dark=self.is_dark_theme,
-            parent=self,
-        )
+            is_public=self._reach.published_of(ed) is not None,
+            default=SaveDestination.NOSTR_DRAFT if in_the_account else SaveDestination.LOCAL,
+            is_dark=self.is_dark_theme, parent=self)
         if dlg.exec() != QDialog.Accepted:
-            return
-        if dlg.remember:
-            ed._save_destination = dlg.destination
+            return False
         if dlg.destination is SaveDestination.LOCAL:
-            self.save_as()
-        else:
-            self._stash_current_tab_as_draft()
+            return self.save_as()
+        self._save_in_the_account(ed)
+        return not ed.document().isModified()
 
-    def _stash_current_tab_as_draft(self) -> None:
-        """Open the kind picker and, on accept, fire a ``DraftPublishJob``.
+    def _in_the_drafts_account(self, ed, *, allow_fork: bool = False) -> bool:
+        """Whether the draft of ``ed`` can be saved by the account in use:
+        the one it is a draft of, switched to when the person says so, or
+        with ``allow_fork`` (Save As) any other, which gets a copy. Never
+        silently another: it would be a second draft."""
+        other = self._draft_binding_profile_mismatch(ed)
+        if other is None:
+            return True
+        outcome = self._resolve_mismatch(ed, other, allow_fork=allow_fork)
+        if outcome == "fork":
+            self._fork_draft_binding(ed)
+        elif outcome == "switch" and not self._switch_active_profile_to(other):
+            # It was signed out between the question and its answer.
+            inform(self, title=_("That account isn\u2019t signed in anymore"),
+                   message=_("Add it again in Publish > Account to save here."))
+            return False
+        return outcome in ("fork", "switch")
 
-        Per the product spec we ask for the kind on every Save-As stash
-        - the prior binding (if any) is pre-selected so the common path
-        is two clicks: open dialog → confirm.
-
-        For a silent re-save of an already-bound tab (the ``Ctrl+S``
-        path) see ``_restash_with_binding`` instead.
-        """
-        ed = self.current_editor()
+    def _save_in_the_account(self, ed) -> None:
+        """Save the text as a draft of the account in use: as what it is
+        already, or as what it reads as (_draft_choice). Asked only before
+        it replaces another draft. It is saved once ``_draft_saves`` says
+        so; saved again before that, what was typed since follows."""
+        if ed is None or self._profile_store.default() is None \
+                or not self._in_the_drafts_account(ed):
+            return
+        if self._draft_saves.is_going(ed):
+            self._draft_saves.once_more(ed)
+            self.status.showMessage(_("Saving the draft…"), 4000, nostr=True)
+            return
+        if not ed.toPlainText().strip():
+            self._say_nothing_to_save()
+            return
         profile = self._profile_store.default()
-        if ed is None or profile is None:
-            return
+        choice = self._choice_to_save(ed, profile)
+        if choice is not None:
+            self._draft_saves.begin(ed)
+            self._send_draft(ed, profile, choice)
 
+    def _choice_to_save(self, ed, profile: Profile, agreed: str = "") -> Optional[StashChoice]:
+        """What ``ed`` is saved as, or None when it can't be, said why, or
+        the person won't have it replace the draft it would. ``agreed``:
+        the address that was settled already."""
+        choice = self._draft_choice(ed, profile)
+        problem = slug_problem(choice.identifier)
+        if problem:
+            inform(self, title=_("This text contains a secret key"), message=problem,
+                   caution=True, nostr=True)
+            return None
+        if choice.identifier != agreed and not self._may_replace_draft(
+                getattr(ed, "_draft_binding", None), choice.identifier):
+            return None
+        return choice
+
+    def _send_draft(self, ed, profile: Profile, first: StashChoice) -> None:
+        """Upload what the draft needs, then save the text as it is by then:
+        its title may have been changed meanwhile, or a short post have
+        become an article, which has a cover to send too."""
+        article = first.kind is StashKind.ARTICLE
+
+        def uploaded() -> None:
+            choice = self._choice_to_save(ed, profile, first.identifier)
+            if choice is None:
+                self._draft_saves.end(ed, False)
+            elif choice.kind is StashKind.ARTICLE and not article:
+                self._send_draft(ed, profile, choice)
+            else:
+                self._save_draft(ed, profile, choice)
+        self._after_uploads(ed, uploaded, draft=True, cover=article)
+
+    def _say_nothing_to_save(self) -> None:
+        inform(self, title=_("There is nothing to save yet"),
+               message=_("Write something first."), nostr=True)
+
+    def _is_article(self, ed) -> bool:
+        """Whether the text is an article: one already (its draft, the
+        published article it edits, one with details or in another
+        language), or one as soon as a short post would lose something of
+        it (draft_choice), also a draft that began as a short post."""
+        binding = getattr(ed, "_draft_binding", None)
+        return bool((binding is not None and binding.inner_kind == INNER_KIND_LONG_FORM)
+                    or self._article_details_of(ed) != ArticleDetails()
+                    or getattr(ed, "_language_link", None) is not None
+                    or reads_as_article(self._publish_text(ed, "markdown"),
+                                        self._publish_text(ed, "note")))
+
+    def _draft_choice(self, ed, profile: Profile) -> StashChoice:
+        """What the text is saved as (_is_article), and where. A new
+        article's address is made of its title, a free one: while not all
+        drafts are known, one that can't be another's."""
         prior: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
-        published = self._published_article_of(ed)
-        default_kind = (
-            StashKind.ARTICLE
-            if (prior is not None and prior.inner_kind == INNER_KIND_LONG_FORM)
-            or (prior is None and published is not None)
-            or getattr(ed, "_language_link", None) is not None
-            else StashKind.NOTE
-        )
-        title_hint, slug_hint, summary_hint, existing_note_id = (
-            self._stash_defaults_for(ed, prior)
-        )
+        was_article = prior is not None and prior.inner_kind == INNER_KIND_LONG_FORM
+        details = self._article_details_of(ed)
+        if not self._is_article(ed):
+            return StashChoice(StashKind.NOTE,
+                               prior.identifier if prior is not None else new_note_identifier())
+        identifier = prior.identifier if was_article else details.identifier
+        if not identifier:
+            author = profile.user_pubkey
+            title = details.title or default_title(self._publish_text(ed, "markdown"))
+            made = self._link_name_for_file(getattr(ed, "_file_path", None), author)
+            if made and self._first_publications.get(author, made):
+                identifier = made
+            else:
+                name = slugify(title) or made or slugify(_("Untitled"))
+                identifier = free_link_name(
+                    name if self._draft_store.is_whole else unlisted_link_name(name),
+                    lambda taken: taken in self._draft_store
+                    or bool(self._first_publications.get(author, taken)))
+        return StashChoice(StashKind.ARTICLE, identifier,
+                           details.title or (prior.title if was_article else ""),
+                           details.summary)
 
-        dlg = StashKindDialog(
-            default=default_kind,
-            suggested_title=title_hint,
-            suggested_slug=slug_hint,
-            suggested_summary=summary_hint,
-            existing_note_identifier=existing_note_id,
-            kept=self._article_details_of(ed).kept_fields,
-            is_dark=self.is_dark_theme,
-            parent=self,
-        )
-        if dlg.exec() != QDialog.Accepted or dlg.choice is None:
-            return
-
-        choice: StashChoice = dlg.choice
-        if not self._may_replace_draft(prior, choice.identifier):
-            return
-        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True)
-
-    def _save_draft(self, ed, profile: Profile, choice: StashChoice) -> None:
+    def _save_draft(self, ed, profile: Profile, choice: StashChoice, *,
+                    quiet: bool = False) -> None:
         """``ed`` saved as the draft ``choice`` names, its files uploaded
         (_after_uploads): under ``profile`` only, while it is the account
-        in use (another may have been chosen while the files went up)."""
+        in use (another may have been chosen while the files went up).
+        ``quiet``: nobody asked for it, so nothing is said, and a draft
+        that can't be saved leaves the tab as it was."""
         current = self._profile_store.default()
         if current is None or current.user_pubkey != profile.user_pubkey:
             self.status.showMessage(_("The draft was not saved: another account is in use."), nostr=True)
+            self._draft_saves.end(ed, False)
             return
         flavor = "markdown" if choice.kind is StashKind.ARTICLE else "note"
-        inner = self._build_inner_for_choice(
-            profile, choice, self._publish_text(ed, flavor),
-            details=self._article_details_of(ed),
-        )
+        content = self._publish_payload(ed, flavor, keep_local=True)[0]
+        details = self._article_details_of(ed)
+        if details.image:
+            details = details.with_changes(image=self._cover_sent(ed, details.image))
+        inner = self._build_inner_for_choice(profile, choice, content, details=details)
         if inner is None:
+            self._draft_saves.end(ed, False)
             return
+        # What opens its files on the person's other devices: written into
+        # the text as it is encrypted, and nowhere else (nostr/draft_files.py).
+        inner[DRAFT_FILES] = self._draft_media.copies.of(files_named((content, details.image)))
         field = multilingual_authoring.PRIVATE_DRAFT_FIELD
 
         def fits(link) -> bool:
@@ -12848,6 +13226,13 @@ class MainWindow(QMainWindow):
         private = multilingual_authoring.draft_link(getattr(ed, "_language_link", None), fits)
         if private is not None:
             inner[field] = private
+        # The text as it is now; typed on meanwhile, it is not saved yet
+        # (_on_draft_stashed).
+        ed._saving = (inner, ed.document().revision(), self._article_details_of(ed))
+        if quiet:
+            if not draft_size_problem(inner, profile):
+                self._draft_job(ed, profile, choice, inner, quiet=True).start()
+            return
         self._fire_draft_publish_job(ed, profile, choice, inner)
 
     def _may_replace_draft(self, prior: Optional[DraftBinding], identifier: str) -> bool:
@@ -12866,40 +13251,6 @@ class MainWindow(QMainWindow):
             message=_("Replacing it overwrites its text on all your devices."),
             action=_("Replace"), nostr=True)
 
-    def _restash_with_binding(self, ed, binding: DraftBinding) -> None:
-        """Silent re-save of a draft-bound tab - no dialogs.
-
-        Triggered by ``Ctrl+S`` when the tab has a draft binding but no
-        local file path. The kind, identifier, and metadata are taken
-        from the binding (and from the store for the cached summary),
-        so the user gets the standard "save without asking" experience
-        familiar from every editor.
-
-        If the user wants to change the kind or move the draft to disk,
-        they use ``Ctrl+Shift+S`` (the chooser dialog).
-        """
-        profile = self._profile_store.default()
-        if profile is None:
-            return
-
-        # Every detail the draft holds goes into the new version (review
-        # F4: an imported draft lost its cover, hashtags, first
-        # publication date and source here). The title is the binding's.
-        details = self._article_details_of(ed)
-
-        kind = (
-            StashKind.ARTICLE
-            if binding.inner_kind == INNER_KIND_LONG_FORM
-            else StashKind.NOTE
-        )
-        choice = StashChoice(
-            kind=kind,
-            identifier=binding.identifier,
-            title=details.title or binding.title,
-            summary=details.summary,
-        )
-        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True)
-
     def _fire_draft_publish_job(
         self,
         ed,
@@ -12909,9 +13260,7 @@ class MainWindow(QMainWindow):
     ) -> None:
         """Validate size, fire ``DraftPublishJob``, wire the callbacks.
 
-        Shared by the explicit-kind-picker path and the silent-restash
-        path so both behave identically once the kind + identifier are
-        decided.
+        Shared by every way a draft is saved, a first time and again.
         """
         # Final debounce check - the entry points (Ctrl+S, Ctrl+Shift+S)
         # also guard, but defense-in-depth here protects any future
@@ -12923,8 +13272,8 @@ class MainWindow(QMainWindow):
         # ask the signer to encrypt nothing. Matches the same guard the
         # publish-note and publish-article flows already use.
         if not str(inner.get("content", "")).strip():
-            inform(self, title=_("Nothing to save as a draft"),
-                   message=_("The current document is empty. Add some content first."), nostr=True)
+            self._say_nothing_to_save()
+            self._draft_saves.end(ed, False)
             return
         # Pre-flight the plaintext cap with a friendly message rather
         # than letting the publish job fail mid-pipeline. The job also
@@ -12935,19 +13284,31 @@ class MainWindow(QMainWindow):
         except (KeyError, TypeError, ValueError):
             inform(self, title=_("Couldn't prepare the draft"),
                    message=_("Its contents could not be prepared for encryption."), nostr=True)
+            self._draft_saves.end(ed, False)
             return
         if too_large:
             # Saving it again would meet the same limit: OK only, the
             # numbers in Details (lessons 26, 36).
             inform(self, title=_(DRAFT_NOT_SAVED), message=too_large,
                    details=size_detail(profile, draft=serialize_inner_event(inner)), nostr=True)
+            self._draft_saves.end(ed, False)
             return
 
         job = self._draft_job(ed, profile, choice, inner)
         job.start()
 
+    def _note_versions(self, pubkey: str, identifier: str) -> None:
+        """What is saved now comes after the draft and the article as they
+        are known, whatever the clock of the computer they came from."""
+        draft = self._draft_store.get(identifier)
+        known = [draft] if draft is not None else []
+        known += [item for item in self._published.items()
+                  if item.is_article and item.identifier == identifier and item.pubkey == pubkey]
+        for version in known:
+            note_version(pubkey, identifier, version.created_at)
+
     def _draft_job(self, ed, profile: Profile, choice: StashChoice, inner: dict,
-                   signed: Optional[dict] = None) -> DraftPublishJob:
+                   signed: Optional[dict] = None, *, quiet: bool = False) -> DraftPublishJob:
         """A job that saves ``inner`` as the tab's draft, watched.
 
         The draft is saved once a relay keeps it, never before (lessons
@@ -12956,7 +13317,8 @@ class MainWindow(QMainWindow):
         sent, is said once: what did not happen, its cause in one
         sentence, what was said behind Details, and Try Again, which
         sends a draft signed before as it is (lessons 36). ``signed``:
-        the wrap signed for it before, for a job that sends it again."""
+        the wrap signed for it before, for a job that sends it again.
+        ``quiet``: see _save_draft."""
         job = DraftPublishJob(
             relay_pool=self._relay_pool,
             relay_directory=self._relay_directory,
@@ -12971,28 +13333,45 @@ class MainWindow(QMainWindow):
         # again; and before starting, so a synchronous failure path can't
         # leave the tab thinking nothing is in flight.
         self._attach_active_stash(ed, job)
+        self._note_versions(profile.user_pubkey.lower(), choice.identifier)
+        self._draft_saves.begin(ed, quiet=quiet)
         sent = {"signed": signed}
-        job.status_changed.connect(lambda s: self.status.showMessage(s, 5000, nostr=True))
+        was: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
+        if not quiet:
+            job.status_changed.connect(lambda s: self.status.showMessage(s, 5000, nostr=True))
         job.signed.connect(lambda event: sent.update(signed=event))
         job.stashed.connect(lambda _ident, eid, ts: sent.update(eid=eid, ts=ts))
 
         def completed(results) -> None:
             if any(kept_by_relay(ok, message) for _url, ok, message in results):
                 self._on_draft_stashed(ed, choice, sent["eid"], sent["ts"], inner)
-                self.status.showMessage(_("Draft saved."), 5000, nostr=True)
-                return
-            if ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=not_taken_words(results),
-                             details=answers_detail(results), nostr=True):
+                if not quiet:
+                    self.status.showMessage(_("Draft saved."), 5000, nostr=True)
+                if (was is not None and was.inner_kind == INNER_KIND_SHORT_NOTE
+                        and was.identifier != choice.identifier
+                        and was.profile_pubkey == profile.user_pubkey.lower()):
+                    # It began as a short post and is an article now: one
+                    # text, so its first draft goes.
+                    self._run_draft_deletion(profile, [(was.identifier, was.inner_kind)],
+                                             quiet=True)
+                self._draft_saves.end(ed, True)
+            elif not quiet and ask_try_again(
+                    self, title=_(DRAFT_NOT_SAVED), message=not_taken_words(results),
+                    details=answers_detail(results), nostr=True):
                 again = self._draft_job(ed, profile, choice, inner, sent["signed"])
                 again.send_signed(sent["signed"])
+            else:
+                self._draft_saves.end(ed, False)
 
         def failed(reason: str) -> None:
-            if not job.can_retry:
+            if not quiet and not job.can_retry:
                 inform(self, title=_(DRAFT_NOT_SAVED), message=job.words, details=reason,
                        nostr=True)
-            elif ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=job.words,
-                               details=reason, nostr=True):
+            elif not quiet and ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=job.words,
+                                             details=reason, nostr=True):
                 self._fire_draft_publish_job(ed, profile, choice, inner)
+                return
+            self._draft_saves.end(ed, False)
 
         job.completed.connect(completed)
         job.failed.connect(failed)
@@ -13038,7 +13417,10 @@ class MainWindow(QMainWindow):
         details = (ArticleDetails.from_tags(record.inner_tags, signer=binding.profile_pubkey)
                    if record is not None
                    else ArticleDetails())
-        details = details.with_changes(identifier=binding.identifier,
+        publication = getattr(record, "publication", None)
+        if publication and not publication.matches(binding.profile_pubkey, binding.identifier):
+            publication = None
+        details = details.with_changes(identifier=binding.identifier, publication=publication,
                                        title=binding.title or details.title)
         first_publications = getattr(self, "_first_publications", None)
         profile = (self._profile_store.default()
@@ -13088,57 +13470,9 @@ class MainWindow(QMainWindow):
         if ed is self.current_editor():
             self._fill_article_details_panel(now)
             self._update_submission_pill()
+            self._reach.refresh()
             if getattr(self, "_multilingual", None) is not None:
                 self._multilingual.refresh()
-
-    def _stash_defaults_for(
-        self,
-        ed,
-        prior: Optional[DraftBinding],
-    ) -> tuple[str, str, str, str]:
-        """Compute title / slug / summary defaults for the kind dialog.
-
-        Priority: prior draft binding → store metadata → file basename.
-        Returns ``(title, slug, summary, existing_note_identifier)``.
-        """
-        title = ""
-        slug = ""
-        summary = ""
-        existing_note_id = ""
-
-        if prior is not None and prior.inner_kind == INNER_KIND_SHORT_NOTE:
-            existing_note_id = prior.identifier
-
-        if prior is not None:
-            title = prior.title or ""
-            if prior.inner_kind == INNER_KIND_LONG_FORM:
-                slug = prior.identifier
-            # Pull the cached summary off the store if available.
-            record = self._draft_store.get(prior.identifier)
-            if record is not None:
-                for tag in record.inner_tags:
-                    if len(tag) >= 2 and tag[0] == "summary" and not summary:
-                        summary = tag[1]
-
-        published = self._published_article_of(ed)
-        if prior is None and published is not None:
-            # An article opened from the Published view: the same article.
-            title, slug, summary = published.title, published.identifier, published.summary
-        own = tab_details.details_of(ed)
-        if own is not None:
-            # As set in Article Details (or a file's front matter).
-            title = own.title or title
-            summary = own.summary or summary
-            slug = slug or own.identifier
-
-        if not title:
-            # Fall back to the file basename without extension.
-            path = getattr(ed, "_file_path", None)
-            if path:
-                base = os.path.splitext(os.path.basename(path))[0]
-                # Underscores/hyphens to spaces; title-case for a humane default.
-                title = base.replace("_", " ").replace("-", " ").strip()
-        return title, slug, summary, existing_note_id
 
     def _build_inner_for_choice(
         self,
@@ -13148,7 +13482,7 @@ class MainWindow(QMainWindow):
         *,
         details: Optional[ArticleDetails] = None,
     ) -> Optional[dict]:
-        """Compose the inner unsigned event from the kind-picker choice.
+        """Compose the inner unsigned event from what the text is saved as.
 
         An article draft carries all of the article's details (d, title,
         summary, cover, hashtags, first publication date, source), so
@@ -13158,16 +13492,21 @@ class MainWindow(QMainWindow):
         publication of its own.
         """
         tags: list[list[str]] = []
+        publication = None
         if choice.kind is StashKind.ARTICLE:
-            tags = _details_saved_as(details, choice).draft_tags(
-                content, author=self._author_of(profile))
+            saved = _details_saved_as(details, choice, profile.user_pubkey)
+            tags = saved.draft_tags(content, author=self._author_of(profile))
+            publication = saved.publication
         try:
-            return build_inner_event(
+            inner = build_inner_event(
                 kind=choice.kind.value,
                 content=content,
                 pubkey_hex=profile.user_pubkey,
                 tags=tags,
             )
+            if publication:
+                inner[PUBLICATION_FIELD] = publication.encode()
+            return inner
         except ValueError as exc:
             inform(self, title=_("Couldn't prepare the draft"), message=str(exc), nostr=True)
             return None
@@ -13186,40 +13525,55 @@ class MainWindow(QMainWindow):
         # The editor may have been closed mid-flight - bail gracefully.
         if ed is None or self._editor_widget_index(ed) < 0:
             return
-        active = self._profile_store.default()
+        saving = getattr(ed, "_saving", None)
+        typed_on = (saving is not None and saving[0] is inner
+                    and self._draft_saves.changed_since(ed))
+        now = self._article_details_of(ed)
+        author = str(inner["pubkey"]).lower()
         ed._draft_binding = DraftBinding(
             identifier=choice.identifier,
             inner_kind=choice.kind.value,
             event_id=event_id,
             created_at=created_at,
-            title=choice.title or (choice.identifier if choice.kind is StashKind.NOTE else ""),
-            profile_pubkey=active.user_pubkey.lower() if active else "",
+            title=choice.title,
+            profile_pubkey=author,
         )
         # Store update - by the time the relay echo arrives via
         # DraftSync, the panel already shows the row. First, so that
-        # nothing read after this point finds the draft as it was.
-        self._draft_store.upsert_from_inner(
-            identifier=choice.identifier,
-            inner=inner,
-            event_id=event_id,
-            created_at=created_at,
-            expiration=None,
-        )
-        # The tab's article is what was just saved: its model holds exactly
-        # that (title, summary, cover, hashtags, co-authors, zaps), so
-        # Article Details goes on showing it, never an older draft. The
+        # nothing read after this point finds the draft as it was. (The
+        # drafts listed may be another account's by now.)
+        if self._draft_store.profile_pubkey in (None, author):
+            self._draft_store.upsert_from_inner(
+                identifier=choice.identifier,
+                inner=inner,
+                event_id=event_id,
+                created_at=created_at,
+                expiration=None,
+            )
+        # The tab's article is what was just saved, or what it was changed to
+        # since: its model holds exactly that (title, summary, cover,
+        # hashtags, co-authors, zaps), so Article Details goes on showing
+        # it, never an older draft. The
         # tab's own details as typed (hashtags in their case, which the
         # draft's tags are not), else those the draft holds.
         if choice.kind is StashKind.ARTICLE:
             own = tab_details.details_of(ed)
-            tab_details.hold(ed, _details_saved_as(
-                own if own is not None else ArticleDetails.from_tags(
-                    inner.get("tags") or [], signer=str(inner.get("pubkey") or "")), choice))
-        # A successful stash clears the modified flag - the tab's
-        # contents now match the latest draft snapshot on the network.
+            if own is None:
+                own = ArticleDetails.from_tags(
+                    inner.get("tags") or [], signer=str(inner.get("pubkey") or ""))
+            saved = _details_saved_as(own, choice, inner["pubkey"]).with_changes(
+                publication=ArticlePublication.from_draft(inner))
+            if typed_on and now != saving[2]:
+                saved = saved.with_changes(title=now.title, summary=now.summary)
+            tab_details.hold(ed, saved)
+        # The tab has nothing left to save, unless it was changed while the
+        # draft was on its way.
         ed._recovered_title = ""
-        ed.document().setModified(False)
+        if not typed_on:
+            ed.document().setModified(False)
         self._update_tab_title()
+        # A text that went out as a short post meanwhile needs no draft.
+        self._drop_short_post_draft(ed)
         # A note or an article now, with the draft's address.
         self._article_headers.update(ed)
         if ed is self.current_editor():
@@ -13351,7 +13705,6 @@ class MainWindow(QMainWindow):
         """Detach a tab from its current draft so the next stash mints
         a fresh identifier under the active profile."""
         ed._draft_binding = None
-        ed._save_destination = None  # ensure the chooser re-appears
         self._update_tab_title()
 
     # ----------------------------------------------------------------------
@@ -13376,12 +13729,14 @@ class MainWindow(QMainWindow):
             binding = getattr(ed, "_draft_binding", None)
             if binding is None or binding.identifier != identifier:
                 continue
+            if binding.profile_pubkey and binding.profile_pubkey != self._draft_store.profile_pubkey:
+                continue  # Another account's draft can have the same link.
             if not record.event_id or record.event_id == binding.event_id:
                 continue  # No new server-side version.
             # If the tab isn't dirty, silently refresh - there's
             # nothing to conflict with.
             if not ed.document().isModified():
-                self._load_draft_content(ed, record)
+                self._show_draft(ed, record)
                 ed.document().setModified(False)
                 binding.event_id = record.event_id
                 binding.created_at = record.created_at
@@ -13421,11 +13776,21 @@ class MainWindow(QMainWindow):
         # Undo starts here: undoing the load would empty the tab.
         ed.document().clearUndoRedoStacks()
 
+    def _show_draft(self, ed, record) -> None:
+        """Put a draft in the editor, with its pictures (DraftMedia)."""
+        self._draft_media.expect(record)
+        self._load_draft_content(ed, record)
+        self._draft_media.show(ed, record)
+
     @classmethod
     def _load_draft_content(cls, ed, record) -> None:
         """Put a draft's text in the editor the way it was written: an
         article draft is Markdown, a note is plain text."""
         ed.clear_highlights()               # a whole new text (see there)
+        # A reloaded draft brings its own article details and publication.
+        # Discard the previous snapshot cached by a local draft save.
+        if getattr(ed, "_draft_binding", None) is not None:
+            tab_details.hold(ed, None)
         ed._language_link = multilingual_authoring.private_link(
             getattr(record, "standup_multilingual", None))
         if record.inner_kind == INNER_KIND_LONG_FORM:
@@ -13477,7 +13842,7 @@ class MainWindow(QMainWindow):
         ed = self.current_editor()
         if ed is None:
             return
-        self._load_draft_content(ed, record)
+        self._show_draft(ed, record)
         ed.document().setModified(False)
         self._update_tab_title()
 
@@ -13494,7 +13859,7 @@ class MainWindow(QMainWindow):
             if banner is not None:
                 banner.show()
             return
-        self._load_draft_content(ed, record)
+        self._show_draft(ed, record)
         ed.document().setModified(False)
         binding = getattr(ed, "_draft_binding", None)
         if binding is not None:
@@ -13505,13 +13870,15 @@ class MainWindow(QMainWindow):
         self._dismiss_conflict_banner(ed)
 
 
-def _details_saved_as(details: Optional[ArticleDetails], choice: StashChoice) -> ArticleDetails:
+def _details_saved_as(details: Optional[ArticleDetails], choice: StashChoice,
+                      author: str) -> ArticleDetails:
     """An article's details as a draft is saved with them: the identifier,
     title and summary chosen in Save as Draft win; under another identifier
     it is another article, with a first publication of its own."""
     base = details or ArticleDetails()
-    if base.identifier and base.identifier != choice.identifier:
-        base = base.with_changes(published_at=None)
+    if ((base.identifier and base.identifier != choice.identifier)
+            or (base.publication and not base.publication.matches(author, choice.identifier))):
+        base = base.with_changes(published_at=None, publication=None)
     return base.with_changes(identifier=choice.identifier, title=choice.title,
                              summary=choice.summary)
 

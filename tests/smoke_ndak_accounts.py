@@ -468,7 +468,7 @@ if dana is not None and SENT_24133:
     rep.event("NIP-46 request (24133)", sample)
 
 # --------------------------------------------------------------------------- #
-rep.section("Connect Signer App, a connection address made of a key, a relay and a secret")
+rep.section("Sign In with Your Phone, a connection address made of a key, a relay and a secret")
 gus_sk, gus_hex, gus_pk = nd.new_identity()
 manual_secret = uuid.uuid4().hex[:10]
 bunker3 = nd.NakBunker(gus_hex, [RNOSTR], secret=manual_secret)

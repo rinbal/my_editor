@@ -239,7 +239,7 @@ class DeletionJob(PublishPipeline):
         return list(self._targets or ())
 
     def _waiting_words(self) -> str:
-        return _("Waiting for your signer app. Approve the deletion there…")
+        return _("Waiting for your key app. Approve the deletion there…")
 
     def _sending_words(self, count: int) -> str:
         return _("Asking for it to be deleted…")

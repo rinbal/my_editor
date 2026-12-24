@@ -75,6 +75,7 @@ ICONS: Dict[str, IconMaker] = {
     "insert.divider": format_icons.divider,
     "insert.table": format_icons.table,
     "insert.code_block": format_icons.code_block,
+    "insert.equation": lambda ink: format_icons.letter("\u2211", ink),
     "insert.link": format_icons.link,
     "format.list.task": format_icons.checklist,
 }

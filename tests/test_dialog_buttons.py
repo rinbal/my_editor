@@ -44,7 +44,6 @@ from nostr.ui.image_review_dialog import ImageReviewDialog
 from nostr.ui.publish_article_dialog import PublishArticleDialog
 from nostr.ui.publish_note_dialog import PublishNoteDialog
 from nostr.ui.save_destination_dialog import SaveDestinationDialog
-from nostr.ui.stash_kind_dialog import StashKindDialog
 from page_setup_dialog import PageSetupDialog
 from tests.test_imports_image_review import Images
 from tests.test_publish_job import _dialog
@@ -62,7 +61,6 @@ def titled(dialog):
 
 DIALOGS = {
     "save destination": SaveDestinationDialog,
-    "save as Nostr draft": StashKindDialog,
     "publish as note": lambda: _dialog("note", tmp, None),
     "publish as article": lambda: titled(_dialog("article", tmp, None)),
     "review images": lambda: ImageReviewDialog(["https://example.com/a.png"],

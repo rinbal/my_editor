@@ -74,7 +74,7 @@ class FakeResend(QObject):
     def send_signed(self, event):
         self.harness.resent.append(event["id"])
         if self.harness.resend_fails:
-            self.words = "Your signer app declined the request: allow it there and try again."
+            self.words = "Your key app declined the request: allow it there and try again."
             self.failed.emit("user rejected")
             return
         self.completed.emit([("wss://r", True, "")])
@@ -226,7 +226,7 @@ def test_a_draft_sent_again_that_fails_keeps_the_job_s_one_sentence():
     h.runner.run(job.id)
     saved = h.store.job(job.id)
     assert saved.rows[0].error == (
-        "Your signer app declined the request: allow it there and try again.")
+        "Your key app declined the request: allow it there and try again.")
 
 
 def test_one_job_at_a_time():

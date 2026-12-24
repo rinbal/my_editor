@@ -19,7 +19,7 @@ The control is always the first thing at the top left, whichever column that is.
 
 ## The sidebar
 
-Choose **File > Add Folder to Sidebar…** (**⌃⌘T** on a Mac), or **Add Folder…** in the sidebar, to add a folder of your computer: your notes, a project, a shared drive. Add as many as you like. The sidebar has two parts:
+Choose **File > Add Folder to Sidebar…** (**⌃⌘T** on a Mac), or **Add Folder…** in the sidebar, to add a folder of your computer: your notes, a project, a shared drive. Add as many as you like. (Blogs you [bring along](nostr/imports.md#your-websites) are listed below them, under **Websites**.) The sidebar has two parts:
 
 - **Recents** (the files changed most lately) and **All Files** gather files from every folder you added.
 - **On My Mac** (**This PC** on Windows, **On This Computer** on Linux) lists each folder you added, with its subfolders under it. They are the same folders you see in the Finder or Explorer.

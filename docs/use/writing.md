@@ -46,11 +46,32 @@ The **Insert** menu, and the **+** on the toolbar, put structure in at the caret
 - **Divider**: a line across the page (`---`).
 - **Code Block**: code as it is, in a monospace font on a tinted box, never wrapped. A short list asks for its language, which colors it; **Format > Code Language** changes it later. Inside, **Tab** indents by four spaces, and **⌘Return** / **Ctrl+Return** takes you out of the block.
 - **Table…**: choose the columns and rows on a small grid. The first row is the header. **Tab** goes to the next cell and adds a row at the end; **⌘Return** / **Ctrl+Return** leaves the table. **Format > Table** adds and deletes rows and columns. A column its file sets to the left, the middle or the right (`:--`, `:-:`, `--:`) stays there, in new rows too.
+- **Equation** (**⌥⌘E** / **Alt+=**): mathematics written in TeX. See [Equations](#equations).
 - **Footnote**: a mark at the caret (`[^1]`) and its note at the end of the document, where the caret goes so you can write it. Hold the pointer over a mark to read its note; **Edit > Go to Note** goes there and back.
 
 **The slash menu.** Type `/` at the start of a word for the same commands without leaving the keyboard: `/he` for the headings, `/list`, `/table`, `/code`. **Up** and **Down** move, **Return** chooses, **Escape** closes it and keeps what you typed. A slash in the middle of a sentence stays a slash.
 
 **Markdown Shortcuts.** If you like typing Markdown, turn on **Edit > Substitutions > Markdown Shortcuts**. Then `# ` makes a heading, `- ` a list, `[ ] ` a checklist item, `> ` a quote, ```` ``` ```` and **Return** a code block, and `**words**` bold words. **Undo** right after a change brings back what you typed.
+
+## Equations
+
+Write mathematics in TeX, between dollar signs, as in R Markdown, Obsidian or on GitHub: `$E = mc^2$` in a line, and two dollars for an equation on lines of its own:
+
+```
+$$
+\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+$$
+```
+
+- **Insert > Equation**, or `/equation`, writes the dollars for you. In an empty paragraph the equation gets lines of its own; in a sentence it stays in the line. Words you selected become the equation.
+- **Return** inside `$$` starts the next line. **Return** on an empty line leaves the equation.
+- While you write, the TeX is shown in color. Hold the pointer over an equation to see it set, or what is wrong with it. **Preview** and **Split** show the whole document with its equations set.
+- Print, PDF and HTML have them set too. An HTML file carries the fonts it needs, so it looks the same without the internet. R Markdown keeps the TeX for Pandoc and LaTeX.
+- `equation` and `align` are numbered through the document, `\tag{…}` gives a number of your own, `\newcommand` holds from where it stands, and `\ce{2 H2 + O2 -> 2 H2O}` writes chemistry.
+- Money stays money: "from $20 to $30" is no equation, nor is "5$, 10$ or 20$". Write `\$` where a dollar sign must never start one. A number, words and a number again (`$3 mod 5$`) count as money too; TeX's own signs settle it: `$3 \bmod 5$`.
+- In a list, write an equation in the item's own lines. One in a paragraph of its own inside the item can't be shown while you write, so such a file opens as its text.
+
+Equations are set on your computer by [KaTeX](https://katex.org), whose list of [supported commands](https://katex.org/docs/supported.html) says what it knows. One it can't read stays as you typed it, with a dotted line under it.
 
 ## Paste
 
@@ -68,7 +89,7 @@ One **Undo** (**⌘Z** / **Ctrl+Z**) takes back a run of typing, as in Pages and
 
 ## Spelling
 
-MyEditor checks your spelling with your system's own spell checker, the one your other apps use. Right-click an underlined word for suggestions, **Ignore Spelling** and **Learn Spelling** (**Ignore All** and **Add to Dictionary** on Windows and Linux). **Edit > Spelling > Check Spelling While Typing** turns it off and on. A Mac tells each paragraph's language by itself; on Windows and Linux, **Edit > Spelling** lets you choose it. Code, web addresses and hashtags are not checked.
+MyEditor checks your spelling with your system's own spell checker, the one your other apps use. Right-click an underlined word for suggestions, **Ignore Spelling** and **Learn Spelling** (**Ignore All** and **Add to Dictionary** on Windows and Linux). **Edit > Spelling > Check Spelling While Typing** turns it off and on. A Mac tells each paragraph's language by itself; on Windows and Linux, **Edit > Spelling** lets you choose it. Code, equations, web addresses and hashtags are not checked.
 
 ## Dictation and speech
 

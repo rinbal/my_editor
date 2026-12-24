@@ -94,9 +94,10 @@ from doc_walk import (
 )
 import photo_group
 import photo_group_find
+from formulas import source as formula_source
 from markdown_scan import (CENTER, DELIMITER_ROW, ESCAPABLE, FENCE_LINE, LEFT, RIGHT,
                            autolinks, bracketed, code_lines, code_tabs, descriptions, emphasized_code, empty_items,
-                           ends_in_break, entities, escapes, fence_words, hard_breaks,
+                           ends_in_break, entities, escapes, fence_words, formulas_in_words, hard_breaks,
                            lossy_definition, misread_blocks, pictures, set_apart, table_sides,
                            titled_link)
 from rich_text import (code_info, column_sides, normalize_after_markdown_load, same_code_block,
@@ -469,10 +470,14 @@ def _block_kind(block, image_target) -> _Block:
     return _paragraph_block(block, image_target)
 
 
-def code_text(block) -> str:
+def code_text(block, *, described: bool = True) -> str:
     """A line of a code block as it is written: a line break in it a new
-    line, a picture not at all."""
-    return block.text().replace(LINE_SEPARATOR, "\n").replace(OBJECT_REPLACEMENT, "")
+    line, and a picture or a film, which code cannot hold, by its
+    description (not ``described``: not at all)."""
+    return "".join(
+        text.replace(OBJECT_REPLACEMENT, str(fmt.property(QTextFormat.Property.ImageAltText) or "")
+                     if described and fmt.isImageFormat() else "")
+        for text, fmt in iter_block_runs(block)).replace(LINE_SEPARATOR, "\n")
 
 
 def document_blocks(doc, image_target: Optional[ImageTarget] = None) -> List[_Block]:
@@ -995,12 +1000,28 @@ def _shape(laid_out: List[Tuple[str, _Block]]) -> list:
 def _make_literal(blocks: List[_Block]) -> None:
     for block in blocks:
         block.literal = True
-        for span in block.spans:
-            span.literal = True
-        for row in block.rows:
-            for cell in row:
-                for span in cell:
-                    span.literal = True
+        block.spans = _literal_spans(block.spans)
+        block.rows = [[_literal_spans(cell) for cell in row] for row in block.rows]
+
+
+def _literal_spans(spans: List[_Span]) -> List[_Span]:
+    """``spans`` as text to be read back as text, but for the formulas in
+    them, which stay the TeX they are."""
+    words = "".join(OBJECT_REPLACEMENT * len(span.text) if span.raw or span.code or span.escaped
+                    else span.text.replace(_SOFT, "\n") for span in spans)
+    cuts = {0, len(words)}
+    inside = [(formula.start, formula.end) for formula in formulas_in_words(words)]
+    cuts.update(place for formula in inside for place in formula)
+    out: List[_Span] = []
+    at = 0
+    for span in spans:
+        end = at + len(span.text)
+        edges = [at, *sorted(cut for cut in cuts if at < cut < end), end]
+        for start, stop in zip(edges, edges[1:]):
+            tex = any(first <= start and stop <= last for first, last in inside)
+            out.append(replace(span, text=span.text[start - at:stop - at], literal=not tex))
+        at = end
+    return out
 
 
 def _new_list(previous: _Block, block: _Block) -> bool:
@@ -1497,16 +1518,18 @@ def literal_footnotes(markdown: str) -> str:
     return "\n".join(out)
 
 
-def read_markdown(doc: QTextDocument, markdown: str, features=READ_FEATURES) -> None:
+def read_markdown(doc: QTextDocument, markdown: str, features=READ_FEATURES, *,
+                  formulas: Optional[formula_source.Held] = None) -> None:
     """Read Markdown into ``doc`` the way the editor holds it: the one way
     the app reads Markdown it wrote or accepted (an opened file or draft,
     the publish preview, a paste), so what was typed comes back as typed.
-    Replaces what ``doc`` held."""
-    _read_counting(doc, markdown, features)
+    Replaces what ``doc`` held. ``formulas``: those the caller took out of
+    ``markdown`` already (formulas.source.held)."""
+    _read_counting(doc, markdown, features, formulas=formulas)
 
 
 def _read_counting(doc: QTextDocument, markdown: str, features=READ_FEATURES, *,
-                   groups: bool = True) -> bool:
+                   groups: bool = True, formulas: Optional[formula_source.Held] = None) -> bool:
     """read_markdown, saying whether the editor holds all the reading
     marked: every soft line break the Markdown has that the editor holds
     read as one, all Qt's reader would leave out kept (_marked_keeps), and
@@ -1516,6 +1539,9 @@ def _read_counting(doc: QTextDocument, markdown: str, features=READ_FEATURES, *,
     pictures that follow each other are folded into their group, as the
     editor shows them; without, they stay the paragraphs they are in the
     Markdown."""
+    if formulas is None:
+        # TeX is no Markdown: Qt's reader sees a mark for each formula.
+        markdown, formulas = formula_source.held(markdown)
     given = markdown
     markdown = _breaks_between_pictures(markdown)
     markdown, alts = _whole_descriptions(markdown, features)
@@ -1573,10 +1599,11 @@ def _read_counting(doc: QTextDocument, markdown: str, features=READ_FEATURES, *,
         # link or a picture: Qt's own reading, with nothing of this one in
         # it, and not held (holds_faithfully opens the file as its text).
         log.warning("A mark of the Markdown reading was left in the document")
-        doc.setMarkdown(given, features)
-        joined, kept = -1, False
+        doc.setMarkdown(formulas.back_in(given), features)
+        joined, kept, formulas = -1, False, formula_source.Held()
     normalize_after_markdown_load(doc)
     sided = _keep_sides(doc, given)
+    kept = formula_source.restore(doc, formulas) and kept
     if groups:
         # Pictures that follow each other show as one group (photo_group).
         photo_group_find.fold(doc)
@@ -2398,6 +2425,8 @@ def holds_faithfully(markdown: str) -> bool:
 
 
 def _holds(markdown: str) -> bool:
+    # The rules below are Markdown's, which a formula's TeX is none of.
+    markdown, formulas = formula_source.held(markdown)
     if (any(pattern.search(markdown) for pattern in _LOSSY) or _raw_html(markdown)
             or _soft_wrapped(markdown) or _table_loses(markdown)
             or titled_link(markdown) or lossy_definition(markdown) or emphasized_code(markdown)
@@ -2412,7 +2441,7 @@ def _holds(markdown: str) -> bool:
     # as much again (10,000 groups: seconds of processor time and hundreds
     # of megabytes).
     first = QTextDocument()
-    if not _read_counting(first, markdown, groups=False):
+    if not _read_counting(first, markdown, groups=False, formulas=formulas):
         return False            # a soft break or an empty item not read as marked
     if "\t" in markdown and _code_tabs_read(first) < code_tabs(markdown):
         return False            # a tab in code read as spaces

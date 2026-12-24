@@ -28,6 +28,8 @@ from PySide6.QtCore import QObject, Signal
 
 from i18n import _
 
+from .article_publication import ArticlePublication
+from .draft_files import DRAFT_FILES, DraftFile
 from .private_draft import PRIVATE_DRAFT_FIELD, private_multilingual, without_private_tags
 
 from .drafts import (
@@ -87,6 +89,10 @@ class DraftRecord:
     # without having to re-fetch the wrap from relays. Cleared once a
     # successful decryption produces the plaintext.
     ciphertext: str = ""
+    publication: Optional[ArticlePublication] = None
+    # What opens the encrypted files its text names, by their own sha256
+    # (nostr/draft_files.py): in this process only, as the text is.
+    files: Dict[str, DraftFile] = field(default_factory=dict, repr=False)
 
     @property
     def is_article(self) -> bool:
@@ -131,6 +137,7 @@ class DraftStore(QObject):
         # (NIP-37) replaces only what it supersedes (NIP-01).
         self._deleted: Dict[str, tuple] = {}
         self._is_loading: bool = False
+        self._unread: bool = False
 
     # -- read --------------------------------------------------------------
 
@@ -141,6 +148,12 @@ class DraftStore(QObject):
     @property
     def is_loading(self) -> bool:
         return self._is_loading
+
+    @property
+    def is_whole(self) -> bool:
+        """Whether these are all of the account's drafts: read to the end on
+        every relay they are kept on. One that didn't answer may hold more."""
+        return not self._is_loading and not self._unread
 
     def __iter__(self) -> Iterator[DraftRecord]:
         return iter(self._records.values())
@@ -180,6 +193,7 @@ class DraftStore(QObject):
     def reset(self) -> None:
         """Clear all records and emit ``cleared``."""
         self._deleted.clear()
+        self._unread = False
         if not self._records and not self._is_loading:
             # Still emit cleared so panels in an inconsistent state can
             # reconcile cheaply.
@@ -196,6 +210,10 @@ class DraftStore(QObject):
             return
         self._is_loading = loading
         self.loading_state_changed.emit(loading)
+
+    def set_unread(self, unread: bool) -> None:
+        """Whether a relay has not told all it holds (DraftSync)."""
+        self._unread = unread
 
     # -- mutation: inbound from DraftSync ---------------------------------
 
@@ -296,6 +314,8 @@ class DraftStore(QObject):
         record.content = str(inner.get("content", ""))
         record.inner_tags = [list(t) for t in without_private_tags(inner.get("tags", [])) if isinstance(t, list)]
         record.standup_multilingual = private_multilingual(inner.get(PRIVATE_DRAFT_FIELD))
+        record.publication = ArticlePublication.from_draft(inner)
+        record.files = dict(inner.get(DRAFT_FILES) or {})
         record.state = DraftState.READY
         record.failure_reason = ""
         # We've got the plaintext now, drop the ciphertext to keep the
@@ -309,7 +329,7 @@ class DraftStore(QObject):
         if record is None:
             return
         record.state = DraftState.FAILED
-        record.failure_reason = reason or _("Could not decrypt")
+        record.failure_reason = reason or _("Couldn’t be opened")
         self.record_changed.emit(identifier)
 
     def apply_deletion(self, identifier: str, created_at: int, event_id: str, *,
@@ -415,4 +435,4 @@ def _note_title_from_content(content: str) -> str:
     still recognisable in the list. The row is the only place this title
     is shown, and nothing publishes it, so the fallback is translated.
     """
-    return derive_title_from_markdown(content, max_len=60, fallback=_("Untitled note"))
+    return derive_title_from_markdown(content, max_len=60, fallback=_("Untitled"))

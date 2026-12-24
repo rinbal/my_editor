@@ -193,14 +193,14 @@ def test_the_action_menu_holds_refresh_draft_relays_and_the_bulk_actions():
         panel._update_actions_menu()
         shown = [a.text() for a in panel._actions_btn.menu().actions()
                  if a.isVisible() and not a.isSeparator()]
-        assert shown == ["Refresh Drafts", "Draft Relays…", "Select All Drafts",
+        assert shown == ["Refresh Drafts", "Where Drafts Are Kept…", "Select All Drafts",
                          "Delete Draft", "Hide Drafts"]
         assert not panel._select_all_action.isEnabled()          # no drafts listed
         assert not panel._delete_selected_action.isEnabled()     # none selected
         panel.show_view(PANEL_VIEW)                              # drafts' own: not here
         shown = [a.text() for a in panel._actions_btn.menu().actions()
                  if a.isVisible() and not a.isSeparator()]
-        assert shown == ["Refresh Published Notes and Articles", "Draft Relays…",
+        assert shown == ["Refresh Published", "Where Drafts Are Kept…",
                          "Hide Drafts"]
     finally:
         panel.hide()
@@ -213,7 +213,7 @@ def test_draft_relays_is_offered_only_with_an_account():
         panel.draft_relays_requested.connect(lambda: asked.append(True))
         action = panel._draft_relays_action
         assert action in panel._actions_btn.menu().actions()
-        assert action.text() == "Draft Relays…" and not action.isEnabled()
+        assert action.text() == "Where Drafts Are Kept…" and not action.isEnabled()
         panel.set_active_profile(alice())
         assert action.isEnabled()
         action.trigger()
@@ -268,7 +268,7 @@ def test_refresh_reads_the_view_shown_again_and_is_named_for_it():
         refresh.trigger()
         assert (drafts_refreshed, published_refreshed) == ([True], [])
         panel.show_view(PANEL_VIEW)
-        assert refresh.text() == "Refresh Published Notes and Articles"
+        assert refresh.text() == "Refresh Published"
         refresh.trigger()
         assert (drafts_refreshed, published_refreshed) == ([True], [True])
         panel.show_view("drafts")

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QToolButton, QWidget
 
@@ -26,7 +26,9 @@ _LOGO = 18
 
 class SubmissionPill(QToolButton):
     """See the module docstring. ``sid`` is the submission it shows
-    (``""`` while hidden)."""
+    (``""`` while hidden); ``changed`` when it comes or goes."""
+
+    changed = Signal()
 
     def __init__(self, *, is_dark: bool = True, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -45,7 +47,7 @@ class SubmissionPill(QToolButton):
     def show_status(self, sid: str, word: str, publication: str, logo: QPixmap, *,
                     turn: bool) -> None:
         """The submission ``sid`` of the article in the tab, in a word."""
-        self.sid, self._turn = sid, turn
+        came, self.sid, self._turn = not self.sid, sid, turn
         self.setText(word)
         self.setIcon(QIcon(logo))
         spoken = _("Submission to {publication}: {status}").format(publication=publication,
@@ -54,10 +56,14 @@ class SubmissionPill(QToolButton):
         self.setToolTip(plain_tip(spoken))       # the publication names itself
         self.apply_theme(self._is_dark)
         self.setVisible(bool(word))
+        if came:
+            self.changed.emit()
 
     def clear(self) -> None:
-        self.sid = ""
+        went, self.sid = bool(self.sid), ""
         self.hide()
+        if went:
+            self.changed.emit()
 
     def apply_theme(self, is_dark: bool) -> None:
         self._is_dark = bool(is_dark)

@@ -14,7 +14,7 @@ import pytest
 
 from nostr.imports.feed_list import source_key
 from nostr.imports.inbox_store import OLDER, OLDER_POSTS, View
-from nostr.imports.sources.opml import parse_opml
+from nostr.imports.sources.opml import OpmlDocument, OpmlFeed, parse_opml
 from nostr.imports_controller import NO_SOURCES_IN_LIST
 from tests.imports_fakes import TWO_ITEM_FEED, FakeFetcher
 from tests.outbox_fakes import settle
@@ -62,7 +62,7 @@ def test_following_a_feed_puts_its_posts_in_older_posts(harness):
     result, _error = look_up(controller, FEED)
     key = controller.follow(result.url, result.feed.title, result=result)
     assert key == source_key(FEED)
-    assert controller.is_followed(FEED)
+    assert controller.followed(FEED)
     source = controller.source(key)
     assert (source.new_count, source.older_count) == (0, 2)
     assert controller.counts().inbox == 0
@@ -80,6 +80,26 @@ def test_following_again_changes_nothing(harness):
     assert controller.source(source_key(FEED)).older_count == 2
 
 
+def test_one_website_is_one_row_however_its_address_is_written(harness):
+    controller = harness.controller
+    result, _error = look_up(controller, FEED)
+    key = controller.follow(FEED, result=result)
+    controller.inbox.ingest(key, result.feed.items, final_url="https://cdn.example/blog.xml")
+    (post, *_rest) = controller.page(View(OLDER_POSTS))
+    controller.skip([post])
+    for address in ("http://blog.example/feed", "https://www.blog.example/feed/",
+                    "https://BLOG.example/Feed#top", "https://cdn.example/blog.xml"):
+        assert controller.follow(address, result=result) == key, address
+    document = OpmlDocument(title="", feeds=tuple(
+        OpmlFeed(xml_url=url, title="", html_url=None) for url in (
+            "http://blog.example/feed", "blog.example/feed?tag=bread",
+            "https://www.blog.example/feed?tag=bread")))
+    assert controller.follow_all(document) == (1, 2, 0)
+    # Another query may be another feed. The website kept its posts as they were.
+    assert {s.url for s in controller.sources()} == {FEED, "https://blog.example/feed?tag=bread"}
+    assert controller.source(key).older_count == 1 and controller.counts().skipped == 1
+
+
 def test_an_address_that_cannot_be_followed(harness):
     assert harness.controller.follow("not an address") == ""
     assert harness.controller.sources() == []
@@ -95,7 +115,6 @@ def test_a_list_of_sources_follows_each_once(harness):
 
 def test_an_address_on_this_computer_is_never_followed(harness):
     # Q-6: not followed, also when a list names it.
-    from nostr.imports.sources.opml import OpmlDocument, OpmlFeed
     controller = harness.controller
     assert controller.follow("http://localhost:8080/feed") == ""
     assert controller.follow("https://192.168.1.10/rss") == ""

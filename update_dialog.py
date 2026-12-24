@@ -119,11 +119,7 @@ def _stylesheet(is_dark: bool) -> str:
         background: {field}; color: {fg}; border: 1px solid {border};
         border-radius: 4px; padding: 4px 6px; font-family: "{monospace_family()}"; font-size: 12px;
     }}
-    QProgressBar {{
-        background: {field}; border: 1px solid {border}; border-radius: 3px;
-        max-height: 6px; text-align: center;
-    }}
-    QProgressBar::chunk {{ background: {accent}; border-radius: 2px; }}
+    {theme.progress_css(is_dark)}
     QLabel#update_notes_label {{ font-weight: 600; }}
     QTextBrowser#update_notes {{
         background: {field}; color: {fg}; border: 1px solid {border};

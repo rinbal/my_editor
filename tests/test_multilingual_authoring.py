@@ -294,9 +294,9 @@ event = build_article(content=body, pubkey_hex=profile.user_pubkey, slug=w._arti
 r["private_publish_safe"] = "PRIVATE SOURCE SENTINEL" not in json.dumps(event) and "standup_multilingual" not in json.dumps(event)
 draft, *_ = w._submission_of(restored, profile, [])
 r["private_submission_safe"] = "PRIVATE SOURCE SENTINEL" not in json.dumps(draft.content) and not any(tag[0] == "standup:multilingual" for tag in draft.extra_tags)
-w._open_publish_article(restored)
+w._open_publish_window(restored, "article")
 app.processEvents()
-sheet = w._publish_sheet
+sheet = w._publish_sheet.page
 r["scope"] = "stays unpublished" in sheet._scope.text()
 r["named_publish"] = "Thai" in sheet._publish_btn.text()
 sheet._set_pair(True); app.processEvents()

@@ -318,8 +318,8 @@ def test_a_draft_whose_slug_holds_a_key_is_deleted_by_its_wrap_id_alone():
     # Said in this app's own sentence, not as the signer's (lessons 36);
     # the reason is for Details.
     assert _delete_draft.words == (
-        "This draft’s link name holds a secret key, and its latest version isn’t known here "
-        "yet: refresh your drafts and try again.")
+        "This draft’s web address holds a secret key, and its latest version isn’t known "
+        "here yet: refresh your drafts and try again.")
     sent, failed = _delete_draft("backup", "")                   # an ordinary draft: tombstone
     assert failed == [] and [event["kind"] for event in sent] == [31234]
 
@@ -461,33 +461,6 @@ def test_a_key_in_the_slug_is_refused_never_rewritten(tmp_path, answers):
     assert ["d", f"backup-{NSEC}"] in without_secret_keys(unsigned)["tags"]   # never changed
 
 
-@pytest.mark.parametrize("language", ["en", "pseudo"])
-@pytest.mark.parametrize("typed", [False, True])
-def test_the_slug_message_has_the_room_it_needs(language, typed):
-    """Opened with the message, or with it appearing while the slug is
-    typed, in English and in the longer test language: every line shows,
-    and the slug field keeps its height."""
-    import i18n
-    from PySide6.QtTest import QTest
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
-    i18n.install(language)
-    try:
-        dialog = StashKindDialog(default=StashKind.ARTICLE, is_dark=False,
-                                 suggested_slug="" if typed else f"backup-{NSEC}")
-        dialog.show()
-        QApplication.processEvents()
-        if typed:
-            QTest.keyClicks(dialog._slug_edit, f"backup-{NSEC}")
-            QApplication.processEvents()
-        label, field = dialog._slug_problem, dialog._slug_edit
-        assert not label.isHidden()
-        assert label.height() >= label.heightForWidth(label.width())
-        assert field.height() >= field.minimumSizeHint().height()
-        dialog.close()
-    finally:
-        i18n.install(i18n.ENGLISH)
-
-
 def test_a_key_in_the_slug_never_leaves_the_computer(tmp_path, monkeypatch):
     """Said under the slug, with its section opened, before anything is
     sent: not even the question whether the article went out before."""
@@ -502,7 +475,7 @@ def test_a_key_in_the_slug_never_leaves_the_computer(tmp_path, monkeypatch):
     assert dialog._slug_edit.text() == "backup"                 # never with a key
     dialog._slug_edit.setText(f"backup-{NSEC}")
     dialog._on_slug_edited(dialog._slug_edit.text())
-    assert not dialog._slug_problem.isHidden() and "link name" in dialog._slug_problem.text()
+    assert not dialog._slug_problem.isHidden() and "web address" in dialog._slug_problem.text()
     assert dialog._details_toggle.isChecked() and dialog._slug_edit.isVisibleTo(dialog)
     assert not dialog._publish_btn.isEnabled()
     dialog._on_publish()
@@ -520,22 +493,3 @@ def test_a_key_in_the_slug_never_leaves_the_computer(tmp_path, monkeypatch):
     dialog.show()                              # opened with it: said once shown
     assert heard == [dialog._slug_problem.text()]
     dialog.close()
-
-
-def test_save_as_draft_refuses_a_key_in_the_slug(monkeypatch):
-    import announce
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
-    heard = []
-    monkeypatch.setattr(announce, "announce", lambda source, text: heard.append(text))
-    dialog = StashKindDialog(default=StashKind.ARTICLE, suggested_slug=f"backup-{NSEC}")
-    assert not dialog._save_btn.isEnabled()
-    assert not dialog._slug_problem.isHidden()
-    assert "link name" in dialog._slug_problem.text()
-    assert dialog._slug_edit.accessibleDescription() == dialog._slug_problem.text()
-    assert heard == []                         # not shown yet: no one to hear it
-    dialog.show()                              # opened with it: said once, now
-    assert heard == [dialog._slug_problem.text()]
-    dialog.close()
-    dialog._slug_edit.setText("backup")
-    dialog._on_slug_edited("backup")
-    assert dialog._save_btn.isEnabled() and dialog._slug_problem.isHidden()

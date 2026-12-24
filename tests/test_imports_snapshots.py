@@ -51,3 +51,9 @@ def test_html_posts_are_read_as_before():
     assert snapshots.minutes_of(item) == 2
     assert snapshots.images_in(item) == 1
     assert snapshots.cover(item) == "https://img.example/a.png"
+
+
+def test_a_script_is_no_part_of_the_excerpt():
+    item = make_item("HTML", guid="g-s", content_html=(
+        "<p>Hello</p><script>alert(1)</script><style>p{color:red}</style><p>there</p>"))
+    assert snapshots.excerpt(item) == "Hello there"

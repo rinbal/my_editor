@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Connect Signer App: pair a signer app (Amber, Primal, Amethyst,
+"""Sign In with Your Phone: pair a key app (Amber, Primal, Amethyst,
 Bunker46, ...) with MyEditor, on one page (the M1 layout the product
 owner chose on 2026-11-09; research/signer-pairing.md, section 9).
 
@@ -115,13 +115,13 @@ from announce import announce
 from i18n import N_, _
 
 # A pairing that did not work, said once above its sentence (lessons 36).
-_NOT_CONNECTED = N_("Your signer app wasn’t connected")
+_NOT_CONNECTED = N_("Your key app wasn’t connected")
 # A reply that could not be read: the cause, once a way that was answered
 # fails (lessons 36); while a code listens only a fact for the tooltip,
 # as anyone may send a code anything.
-_UNREADABLE = N_("Your signer app answered in a form MyEditor can’t read: an update of the "
-                 "signer app may help.")
-_UNSAFE_APPROVAL = N_("Your signer app asked for approval at an address that can’t be opened "
+_UNREADABLE = N_("Your key app answered in a form MyEditor can’t read: an update of the "
+                 "key app may help.")
+_UNSAFE_APPROVAL = N_("Your key app asked for approval at an address that can’t be opened "
                       "safely: check its settings and try again.")
 
 log = logging.getLogger(__name__)
@@ -178,7 +178,7 @@ class ConnectDialog(QDialog):
         ``offer_alternatives`` False leaves out the links to Create Account
         and Restore Account, for when the dialog is part of one of those."""
         super().__init__(parent)
-        self.setWindowTitle(_("Connect Signer App"))
+        self.setWindowTitle(_("Sign In with Your Phone"))
         self.setModal(True)
 
         self._pool = pool
@@ -240,10 +240,9 @@ class ConnectDialog(QDialog):
         layout.setContentsMargins(24, 22, 24, 18)
         layout.setSpacing(12)
 
-        layout.addWidget(text_label(_("Connect Signer App"), "title"))
+        layout.addWidget(text_label(_("Sign In with Your Phone"), "title"))
         layout.addWidget(text_label(
-            _("Your key stays in your signer app. MyEditor asks it only when something "
-              "has to be signed.")))
+            _("MyEditor never sees your key. The app on your phone asks you when it is needed.")))
 
         layout.addWidget(self._build_scan_card())
         layout.addLayout(self._build_computer_row())
@@ -262,9 +261,9 @@ class ConnectDialog(QDialog):
         if self._offer_alternatives:
             others = QHBoxLayout()
             others.setSpacing(16)
-            others.addWidget(text_label(_("No signer app yet?"), "muted", wrap=False))
-            for label, signal in ((_("Create an Account"), self.create_requested),
-                                  (_("Restore from Backup"), self.restore_requested)):
+            others.addWidget(text_label(_("No such app?"), "muted", wrap=False))
+            for label, signal in ((_("Set Up a New Account"), self.create_requested),
+                                  (_("Open a Backup File"), self.restore_requested)):
                 others.addWidget(link_button(
                     label, lambda sig=signal: (self._on_cancel(), sig.emit())))
             others.addStretch(1)
@@ -291,9 +290,9 @@ class ConnectDialog(QDialog):
         # The protocol's name and the relays are data, not words: no
         # translated text names a NIP (tests/test_i18n.py's glossary).
         facts = _("Technical: a connection by {protocol} (Nostr Connect). The code is a "
-                  "nostrconnect link and renews by itself; MyEditor and your signer app meet "
-                  "on these relays: {relays}. Some signer apps show a connection address "
-                  "instead, which starts with bunker://. Connect with Bunker46 opens the link "
+                  "nostrconnect link and renews by itself; MyEditor and your key app meet "
+                  "on these relays: {relays}. Some key apps show a connection address "
+                  "instead, which starts with bunker://. Sign In with Bunker46 opens the link "
                   "on your Bunker46's connections page.").format(protocol="NIP-46",
                                                                   relays=relays)
         if last_try:
@@ -332,14 +331,13 @@ class ConnectDialog(QDialog):
     def _build_computer_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(10)
-        self._bunker46_btn = QPushButton(_("Connect with Bunker46"))
+        self._bunker46_btn = QPushButton(_("Sign In with Bunker46"))
         self._bunker46_btn.setAutoDefault(False)
         self._bunker46_btn.clicked.connect(self._on_bunker46)
-        self._open_here_btn = QPushButton(_("Open Signer App on This Computer"))
+        self._open_here_btn = QPushButton(_("Open App on This Computer"))
         self._open_here_btn.setAutoDefault(False)
         tip_on_focus(self._open_here_btn, _(
-            "Opens a signer app set up on this computer for connection links, for example "
-            "Amber Desktop."))
+            "Opens the app on this computer that keeps your key, for example Amber Desktop."))
         self._open_here_btn.clicked.connect(self._on_open_here)
         for button in (self._bunker46_btn, self._open_here_btn):
             row.addWidget(button, 1)
@@ -398,7 +396,7 @@ class ConnectDialog(QDialog):
         inner.setSpacing(6)
         copy_row = QHBoxLayout()
         self._copy_btn = link_button(_("Copy Link"), self._copy_qr_uri)
-        tip_on_focus(self._copy_btn, _("For a signer app that takes a pasted link"))
+        tip_on_focus(self._copy_btn, _("For a key app that takes a pasted link"))
         copy_row.addWidget(self._copy_btn)
         copy_row.addStretch(1)
         inner.addLayout(copy_row)
@@ -423,7 +421,7 @@ class ConnectDialog(QDialog):
         self._paste_problem.hide()
         inner.addWidget(self._paste_problem)
         inner.addWidget(text_label(
-            _("Some signer apps show a connection address instead of a code: copy it there "
+            _("Some key apps show a connection address instead of a code: copy it there "
               "and paste it here."), "help"))
         # The Bunker46 kept, and a way to change it.
         self._bunker46_row = QWidget()
@@ -562,7 +560,7 @@ class ConnectDialog(QDialog):
     def _copy_qr_uri(self) -> None:
         if self._qr_uri:
             QApplication.clipboard().setText(self._qr_uri)
-            self._set_status(_("Link copied. Paste it in your signer app."))
+            self._set_status(_("Link copied. Paste it in your key app."))
 
     # -- opening the code in an app ----------------------------------------
 
@@ -600,8 +598,8 @@ class ConnectDialog(QDialog):
                 app=app))
 
     def _on_open_here(self) -> None:
-        self._open_in(_("your signer app"), app_links.open_link,
-                      _("No signer app for connection links is set up on this computer."))
+        self._open_in(_("your key app"), app_links.open_link,
+                      _("No key app for connection links is set up on this computer."))
 
     def _on_bunker46(self) -> None:
         address = remembered_bunker46()
@@ -684,8 +682,8 @@ class ConnectDialog(QDialog):
             # can be opened to it (RG-M2r2b 2). Said in Details, where it
             # was pasted; the reason goes to the log, never the address.
             log.info("connection address refused: %s", exc)
-            self._show_paste_problem(_("That address can’t be used: copy it again from your "
-                                       "signer app, where it starts with bunker://."))
+            self._show_paste_problem(_("That address can’t be used: copy it again from "
+                                       "your key app, where it starts with bunker://."))
             return
         self._show_paste_problem("")
         self._begin_bunker_connect(uri)
@@ -702,7 +700,7 @@ class ConnectDialog(QDialog):
         client = self._client = BunkerClient(self._pool, parent=self)
         self._watch_client_diagnostics(client)
         self._show_no_code(_("Connecting with the address you pasted."))
-        self._set_status(_("Contacting your signer app. Approve the request there…"))
+        self._set_status(_("Contacting your key app. Approve the request there…"))
         self._paste_btn.setText(_("Connect"))
         self._update_paste_button()
         client.connect_to_bunker(
@@ -747,7 +745,7 @@ class ConnectDialog(QDialog):
             other.close(reason="another code was answered")
         # Its code pairs nobody else now: blanked; New Code lets it go.
         self._show_no_code("")
-        self._set_status(_("Contacting your signer app. Approve the request there…"))
+        self._set_status(_("Contacting your key app. Approve the request there…"))
 
     def _on_auth_challenge(self, url: str, client: BunkerClient) -> None:
         """The signer wants the user to approve in a browser before it
@@ -755,8 +753,8 @@ class ConnectDialog(QDialog):
         is said once, and nothing waits for it any more."""
         if open_approval(url):
             self._set_status(_(
-                "Your signer app needs you to approve this in the browser window "
-                "that just opened. Waiting…"
+                "Your key app needs you to approve this in the browser window that just "
+                "opened. Waiting…"
             ))
         else:
             self._failed(client, "approval asked at an address not opened: " + url[:200],

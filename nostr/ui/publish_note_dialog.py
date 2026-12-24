@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Publish as Note: a sheet on the document's window that publishes a
-short note (kind 1).
+"""Publish as a short post (a kind 1 note): the page of the publish sheet
+(publish_window.py) for one.
 
 The note is composed here, as a share sheet composes what it shares:
 it starts as the document's text in plain words (what apps show for a
@@ -17,7 +17,7 @@ copied), each mention is its ``nostr:`` address again, which every Nostr
 app shows as the name, and the person gets a ``p`` tag (NIP-27).
 
 People shows everyone the note will tag, from the event the publisher
-builds; "Publishing as" chooses the account, as in Publish as Article.
+builds; the name under it is chosen as for an article.
 """
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ from .. import refs
 from ..avatar_store import AvatarStore
 from ..bech32 import encode_nprofile, encode_npub
 from ..bunker import BunkerSessionPool, signer_failure_words
+from ..draft_choice import LONG_POST_CHARS
 from ..known_people import KnownPeople
 from ..nip05_check import Nip05Check
 from ..outbox import RelayDirectory, relays_from
@@ -52,17 +53,14 @@ from ..search import Nip50SearchClient
 from .mention_picker import MentionPicker
 from . import appearance
 from .publish_sheet import (
-    AccountRow, BottomRow, PeopleRow, StatusLine, fit_margins, fit_to_window, make_sheet,
-    people_tagged, scroll_area, sheet_stylesheet,
+    AccountRow, BottomRow, KindHead, PeopleRow, Posted, PublicLine, StatusLine, fit_margins,
+    fit_to_window, make_sheet, people_tagged, scroll_area, sheet_stylesheet,
 )
 from .secret_key_check import publishable
 
 
 # What did not happen, the title of a total failure (lessons 36).
-NOTE_NOT_PUBLISHED = N_("Your note wasn’t published")
-
-# Length above which we softly suggest using long-form (kind 30023) instead.
-_LONGFORM_HINT_CHARS = 1_000
+NOTE_NOT_PUBLISHED = N_("Your short post wasn’t published")
 
 
 class NoteText(QTextEdit):
@@ -202,11 +200,13 @@ class PublishNoteDialog(QDialog):
         avatars: AvatarStore,
         address_check: Optional[Nip05Check] = None,
         media: Sequence[PublishedMedia] = (),
+        loses_formatting: bool = False,
         parent=None,
         is_dark: bool = True,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(_("Publish as Note"))
+        self.setWindowTitle(_("Publish as Short Post"))
+        self._loses_formatting = loses_formatting
         make_sheet(self)
         self.setMinimumSize(420, 300)
         # What is known of the pictures, audio and video in the text, for
@@ -231,8 +231,11 @@ class PublishNoteDialog(QDialog):
         self._picker: Optional[MentionPicker] = None
         self._mention_at = -1
 
+        # What a relay took (Posted), for the document's window.
+        self.posted: Optional[Posted] = None
         self._build(active_profile, store)
         self._text_edit.set_note(content)
+        self._as_given = self._content()
         self._text_edit.textChanged.connect(self._refresh)
         self._refresh()
         fit_to_window(self, QSize(600, 440))
@@ -254,13 +257,14 @@ class PublishNoteDialog(QDialog):
         layout.setSpacing(8)
         outer.addWidget(scroll_area(page), 1)
 
-        heading = QLabel(_("Publish as Note"))
-        heading.setObjectName("title")
-        layout.addWidget(heading)
-        hint = QLabel(_("Formatting is stripped. Short notes are plain text. "
-                        "For richer documents, use Publish as Article."))
+        self.head = KindHead("note", is_dark=self._is_dark)
+        layout.addWidget(self.head)
+        # Said only where it takes something away.
+        hint = QLabel(_("A short post is plain text: headings, bold text, lists and links "
+                        "become ordinary words."))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
+        hint.setVisible(self._loses_formatting)
         layout.addWidget(hint)
 
         def label_for(entity: str) -> Optional[str]:
@@ -270,7 +274,7 @@ class PublishNoteDialog(QDialog):
             return refs.person_name(entity, name)
 
         self._text_edit = NoteText(label_for, is_dark=self._is_dark)
-        self._text_edit.setAccessibleName(_("Note"))
+        self._text_edit.setAccessibleName(_("Short post"))
         self._text_edit.mention_requested.connect(self._ask_mention)
         # A few lines at least, the room there is when there is more.
         self._text_edit.setMinimumHeight(self._text_edit.fontMetrics().lineSpacing() * 3 + 16)
@@ -296,6 +300,8 @@ class PublishNoteDialog(QDialog):
 
         self._status = StatusLine(self._is_dark)
         outer.addWidget(self._status)
+        self._public = PublicLine(self._is_dark)
+        outer.addWidget(self._public)
 
         self._account = AccountRow(profile, store, self._avatars, is_dark=self._is_dark)
         self._account.switched.connect(lambda _profile: self._refresh())
@@ -317,6 +323,8 @@ class PublishNoteDialog(QDialog):
         appearance.surface(self, is_dark)
         self._text_edit.set_dark(is_dark)
         self._account.set_dark(is_dark)
+        self.head.set_dark(is_dark)
+        self._public.set_dark(is_dark)
         self._status.set_dark(is_dark)
         if self._picker is not None:
             self._picker.set_dark(is_dark)
@@ -355,8 +363,8 @@ class PublishNoteDialog(QDialog):
         # As long as it reads: a mention counts as its name.
         n = len(self._text_edit.toPlainText().strip())
         msg = ngettext("{n} character", "{n} characters", n).format(n=n)
-        if n >= _LONGFORM_HINT_CHARS:
-            msg = _("{count} · long note, consider Publish as Article instead").format(
+        if n >= LONG_POST_CHARS:
+            msg = _("{count} · long for a short post, an article shows it better").format(
                 count=msg)
         self._char_count.setText(msg)
         self._publish_btn.setEnabled(bool(content) and self._job is None)
@@ -371,6 +379,7 @@ class PublishNoteDialog(QDialog):
     def _set_busy(self, busy: bool) -> None:
         self._text_edit.setReadOnly(busy)
         self._account.setEnabled(not busy)
+        self.head.setEnabled(not busy)
         self._publish_btn.setEnabled(not busy and bool(self._content()))
 
     # -- publish flow ------------------------------------------------------
@@ -424,6 +433,8 @@ class PublishNoteDialog(QDialog):
             self._not_taken = job
             self._say_not_published(not_taken_words(results), answers_detail(results))
             return
+        self.posted = Posted(job.signed_event, tuple(url for url, ok, _message in results if ok),
+                             self._content() == self._as_given)
         self.published.emit(self._signed_event_id or "", results)
         self.accept()
 

@@ -38,6 +38,7 @@ CO_AUTHOR = ("c" * 64, "wss://relay.example")
 
 class _Submitting(_Window):
     _submission_of = MainWindow._submission_of
+    _cover_sent = MainWindow._cover_sent
     _preview_name = "Untitled"
 
     def __init__(self, cache_dir, details: ArticleDetails, private=()) -> None:
@@ -277,7 +278,7 @@ def test_a_submitted_text_whose_link_name_was_kept_shows_it_fixed_at_once(tmp_pa
 
 
 def test_the_submit_command_keeps_the_identifier_its_sheet_sent(tmp_path, monkeypatch):
-    # The production caller: Nostr > Submit to a Publication.
+    # The production caller: Publish > Send to an Editorial Team.
     import main_window
     from PySide6.QtCore import QObject, Signal
 
@@ -400,5 +401,5 @@ def test_submitting_with_no_text_in_front_says_what_to_do(tmp_path, monkeypatch)
     # Asked for from Einreichungen: never answered with nothing.
     opened, said, details_open = _submit_window(tmp_path, monkeypatch, text=False)
     assert opened == [] and details_open == []
-    assert [alert["title"] for alert in said] == ["Nothing to submit"]
-    assert "Open the text you want to submit" in said[0]["message"]
+    assert [alert["title"] for alert in said] == ["There is nothing to send yet"]
+    assert "Open the text you want to send" in said[0]["message"]

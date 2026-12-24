@@ -283,7 +283,7 @@ class MediaServersDialog(QDialog):
 
         share_row = QHBoxLayout()
         share_row.setSpacing(8)
-        share_text = QLabel(_("Share this list so other Nostr apps find your files."))
+        share_text = QLabel(_("Share this list so other apps for Nostr find your files."))
         share_text.setWordWrap(True)
         self.share_button = QPushButton(_("Share with Other Apps…"))
         self.share_button.setAutoDefault(False)
@@ -335,7 +335,7 @@ class MediaServersDialog(QDialog):
         row = configured.index(select) if select in configured else 0
         self.server_list.setCurrentRow(row)
         missing = [s for s in self._suggested if s not in configured]
-        self.suggestion_text.setText(_("Your Nostr account also lists {servers}.").format(
+        self.suggestion_text.setText(_("Your account also lists {servers}.").format(
             servers=", ".join(_display_host(url_safety.host_of(s) or "") or s
                               for s in missing)))
         self.suggestions.setVisible(bool(missing))

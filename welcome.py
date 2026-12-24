@@ -37,8 +37,8 @@ def welcome_html(keys=None) -> str:
     command to its keys as the platform writes them (DEFAULT_KEYS).
 
     It says how to write, and in one line of its list where publishing
-    lives when someone wants it: the Nostr menu, the one way in to
-    everything Nostr, which the page names and does not explain. Colors
+    lives when someone wants it: the Publish menu, which the page
+    names and does not explain. Colors
     are not advertised: they stay in local files and never reach a
     published article."""
     keys = {**DEFAULT_KEYS, **(keys or {})}
@@ -57,7 +57,8 @@ def welcome_html(keys=None) -> str:
         key_line("search.find", _("{keys} - find")),
         _page_text(_("View > Appearance - light, dark, or the same as your computer")),
         _page_text(_("Help > Keyboard Shortcuts - for the full list")),
-        _page_text(_("Nostr menu - publish your writing, when you want to")),
+        _page_text(_("Publish menu - show your writing to others, or bring in your blog, "
+                     "when you want to")),
     ]
     items = "\n".join(f"        <li>{line}</li>" for line in lines)
     closing = _page_text(_("That's it. This tab is just a note like any other - close it, "

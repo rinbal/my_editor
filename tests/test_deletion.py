@@ -142,21 +142,34 @@ def deletion_job(target, *, pool=None, client=None, found_on=(FOUND,), mentioned
     return job, seen
 
 
-def test_an_article_is_asked_back_by_id_and_by_address_with_its_kind():
-    target = article("my-post")
+@pytest.mark.parametrize("identifier", ["my-post", "Gru\u0308ße:2026", ""])
+def test_an_article_is_asked_back_by_id_and_by_address_with_its_kind(identifier):
+    target = article(identifier)
     pool = FakePool()
     job, seen = deletion_job(target, pool=pool)
     job.start()
     settle()
     (relays, sent), = pool.published
     assert sent["kind"] == DELETION_KIND and sent["pubkey"] == PK and sent["content"] == ""
-    assert sent["tags"] == [["a", f"30023:{PK}:my-post"], ["e", target["id"]], ["k", "30023"]]
+    assert sent["tags"] == [["a", f"30023:{PK}:{identifier}"], ["e", target["id"]], ["k", "30023"]]
+    deletion = read_deletion(sent, PK)
+    assert deletion.covers(article(identifier, created_at=NOW - 200))
+    assert not deletion.covers(article(identifier, created_at=NOW + 1))
     assert sent["created_at"] == NOW and events.verify_event(sent)
     assert job.request == sent
     assert relays == [FOUND] + WRITE              # where it was found, then where it goes
     assert seen["first"] == [FOUND]
     assert [r[0] for r in seen["results"]] == relays
     assert seen["completed"] == [[(url, True, "") for url in relays]]
+
+
+def test_deletion_never_republishes_a_secret_in_a_legacy_address():
+    from nostr.bech32 import encode_nsec
+    target = article(encode_nsec("12" * 32))
+    job, _seen = deletion_job(target)
+    job.start()
+    settle()
+    assert job.request["tags"] == [["e", target["id"]], ["k", "30023"]]
 
 
 def test_a_note_is_asked_back_by_id_only():

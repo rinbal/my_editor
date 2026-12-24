@@ -229,6 +229,7 @@ class _SaveAsWindow:
         self.saved, self.watched, self.current = [], [], []
         self._watcher = SimpleNamespace(addPath=self.watched.append,
                                         removePath=lambda path: None)
+        self._latex = SimpleNamespace(has_pages=lambda ed: False)
 
     def current_editor(self):
         return None
@@ -320,7 +321,7 @@ class _RenameWindow:
     def _update_window_title(self):
         pass
 
-    def _attach_highlighter(self, ed, path):
+    def _follow_kind(self, ed, old_path, path):
         self.kinds.append(path)
 
 

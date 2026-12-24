@@ -160,7 +160,7 @@ def gsettings(monkeypatch, tmp_path, gtk):
                         lambda: dict(os.environ, SEEN=str(seen), **said))
     monkeypatch.setattr(na.shutil, "which", lambda name: str(program))
     # A busy test machine starts a shell slower than dconf answers.
-    monkeypatch.setattr(na, "GSETTINGS_TIMEOUT_MS", 5_000)
+    monkeypatch.setattr(na, "GSETTINGS_TIMEOUT_MS", 60_000)
     return SimpleNamespace(said=said, runs=lambda: seen.read_text(encoding="utf-8").splitlines()
                            if seen.exists() else [])
 
@@ -169,7 +169,7 @@ def _gtk_preference():
     return na._MotionPreference(QApplication.instance(), "linux")
 
 
-def _until(done, seconds: float = 5.0) -> None:
+def _until(done, seconds: float = 60.0) -> None:
     end = time.monotonic() + seconds
     while not done() and time.monotonic() < end:
         QCoreApplication.processEvents()

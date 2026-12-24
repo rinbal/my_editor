@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Publish as Article: a sheet on the document's window that publishes it
-as a long-form article (NIP-23, kind 30023).
+"""Publish as an article (NIP-23, kind 30023): the page of the publish
+sheet (publish_window.py) for one.
+
+    Publish                                  [ Article | Short Post ]
 
     ┌──────────────┐  Title:        [Fafuui S s                  ]
     │   [ cover ]  │  Summary:      [One sentence                ]
@@ -10,7 +12,8 @@ as a long-form article (NIP-23, kind 30023).
     │ DrShift ·    │  People:       (DrShift mentioned) Add Co-Author…
     │ 1 min read   │                ▸ Show Details
     └──────────────┘
-    Publishing as (D) DrShift ▾                      [Cancel] [Publish]
+    (globe) After this, everyone can read it. …
+    under the name (D) DrShift ▾                     [Cancel] [Publish]
 
 What is published is the document's text, as it is written: there is no
 second copy of it to edit here. The card at the leading edge shows the
@@ -36,7 +39,7 @@ publish another article. A key in the link name is said under it, with
 Publish dimmed, before anything is sent.
 
 Before replacing an article, ask the writer. Check the account and
-link name here first, then on relays at Publish. A date alone can
+link name here and in the document, then on relays at Publish. A date alone can
 come from a blog import. When no relay can tell, the person decides.
 For a file with an automatic link, also check its original file name
 (used in 3.3) and confirm the actual link before adopting it.
@@ -101,8 +104,8 @@ from .mention_picker import MentionPicker
 from .readiness_view import ReadinessView, check_article
 from . import appearance
 from .publish_sheet import (
-    AccountRow, BottomRow, PeopleRow, StatusLine, cut_after_a_word, fit_margins, fit_to_window,
-    make_sheet, people_tagged, scroll_area, sheet_stylesheet,
+    AccountRow, BottomRow, KindHead, PeopleRow, Posted, PublicLine, StatusLine,
+    cut_after_a_word, fit_margins, fit_to_window, make_sheet, people_tagged, scroll_area, sheet_stylesheet,
 )
 from .secret_key_check import publishable, slug_problem
 from .tag_field import TagField
@@ -352,11 +355,15 @@ class PublishArticleDialog(QDialog):
         # The last publish no relay took: Try Again sends its signed article.
         self._not_taken: Optional[PublishJob] = None
         self._signed_event_id: Optional[str] = None
+        # What a relay took (Posted), for the document's window.
+        self.posted: Optional[Posted] = None
+        self.posted_changes = False                 # readers had a version of it before
+        self._details = details or ArticleDetails()
         # A document can carry its original date even before its first
         # Nostr publication (an import or a Markdown file). Keep that
         # date separate from evidence of an article at this address.
         self._document_address = (active_profile.user_pubkey, default_slug)
-        self._document_date = first_published
+        self._document_date = None if self._details.publication else first_published
         self._found_dates: dict[tuple[str, str], int] = {}
         self._first_publications = first_publications
         # ``(author, slug, on_done)``; for a file's article also ``also=``,
@@ -371,10 +378,7 @@ class PublishArticleDialog(QDialog):
         # back to the document (details()).
         self._publishing: Optional[Tuple[str, int]] = None
         self._published_as: Optional[Tuple[str, int]] = None
-        # The article's details (an imported article's summary, cover,
-        # hashtags and source, its co-authors): offered here, published
-        # with it, and what changes here goes back to the document.
-        self._details = details or ArticleDetails()
+        self._publication = self._details.publication
         # What is known of the pictures, audio and video in the text, for
         # their descriptions (NIP-92 imeta).
         self._media = tuple(media)
@@ -412,6 +416,7 @@ class PublishArticleDialog(QDialog):
                                     relay_hint=relay_directory.relay_hint,
                                     can_receive_zaps=can_receive_zaps)
         self._summary_edit.setText(self._details.summary)
+        self._summary_edit.setCursorPosition(0)        # shown from its start
         self._image_edit.setText(self._details.image)
         self._hashtags.set_tags(self._details.hashtags)
         for edit in self._kept_edits():        # those the file keeps: read-only
@@ -440,9 +445,11 @@ class PublishArticleDialog(QDialog):
         page = QVBoxLayout(content)
         page.setContentsMargins(0, 0, 0, 0)
         page.setSpacing(10)
-        heading = QLabel(_("Publish as Article"))
-        heading.setObjectName("title")
-        page.addWidget(heading)
+        # A new version of an article, or one in several languages, is an
+        # article: nothing to choose.
+        self.head = KindHead("article", is_dark=self._is_dark, switch=not (
+            self._language_context or self._details.publication))
+        page.addWidget(self.head)
         self._columns = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         page.addLayout(self._columns, 1)
         self._columns.setContentsMargins(0, 0, 4, 0)
@@ -487,6 +494,8 @@ class PublishArticleDialog(QDialog):
         root.addWidget(self._pair_problem)
         self._status = StatusLine(self._is_dark)
         root.addWidget(self._status)
+        self._public = PublicLine(self._is_dark)
+        root.addWidget(self._public)
 
         buttons = QDialogButtonBox()
         self._cancel_btn = buttons.addButton(QDialogButtonBox.StandardButton.Cancel)
@@ -566,6 +575,7 @@ class PublishArticleDialog(QDialog):
             copy_maker=self._copy_maker, private_library=self._private_library,
             profile=self._account.profile, saver=self._media_saver, is_dark=self._is_dark)
         self._cover.picture_changed.connect(self._refresh_card)
+        self._cover.picture_changed.connect(self._grow)     # it says its size, too
         # A cover on its way up is waited for: published now, it would be
         # missing.
         self._cover.uploading_changed.connect(lambda _up: self._refresh_publish_enabled())
@@ -602,7 +612,7 @@ class PublishArticleDialog(QDialog):
         # Show Details: the link name, the cover's address, the first date.
         self._slug_edit = QLineEdit()
         self._slug_edit.setPlaceholderText(_("my-article"))
-        self._slug_edit.setAccessibleName(_("Link name"))
+        self._slug_edit.setAccessibleName(_("Web address"))
         self._slug_edit.setText(default_slug or (slugify(default_title) if default_title
                                                  else ""))
         self._slug_edit.textEdited.connect(self._on_slug_edited)
@@ -621,14 +631,14 @@ class PublishArticleDialog(QDialog):
         self._slug_problem = self._problem_label()
         link_column.addWidget(self._slug_problem)
         self._add_kept_note(link_column, "identifier")
-        kept = QLabel(_("A saved or published article keeps its link name; publishing it "
+        kept = QLabel(_("A saved or published article keeps its web address; publishing it "
                         "under another one makes another article."))
         kept.setObjectName("help")
         kept.setWordWrap(True)
         kept.setVisible(bool(self._details.identifier))
         link_column.addWidget(kept)
         self._link_row = form.rowCount()
-        self._add_row(_("Link name:"), self._slug_edit, link)
+        self._add_row(_("Web address:"), self._slug_edit, link)
 
         self._image_edit.setAccessibleName(_("Cover image address"))
         self._image_edit.show()
@@ -703,6 +713,8 @@ class PublishArticleDialog(QDialog):
         self._hashtags.set_dark(is_dark)
         self._cover.set_dark(is_dark)
         self._account.set_dark(is_dark)
+        self.head.set_dark(is_dark)
+        self._public.set_dark(is_dark)
         self._status.set_dark(is_dark)
         self._readiness.set_dark(is_dark)
         if self._coauthor_picker is not None:
@@ -957,6 +969,7 @@ class PublishArticleDialog(QDialog):
                    else self._details.with_changes(carried=self._document_carried))
         return details.with_changes(
             identifier=identifier,
+            publication=self._publication,
             title=self._title_edit.text().strip(),
             summary=self._summary_edit.text().strip(),
             image=self._image_edit.text().strip(),
@@ -992,6 +1005,7 @@ class PublishArticleDialog(QDialog):
         if self._pair_source:
             self._publication_options.setEnabled(self._job is None and not self._looking_up)
         self._publish_btn.setText(self._button_label())
+        self._public.set_changes(self._is_out())
 
     def _order_tabs(self) -> None:
         """Tab goes top to bottom: the fields, the check's controls (made
@@ -1050,6 +1064,13 @@ class PublishArticleDialog(QDialog):
         self._scroll.ensureWidgetVisible(field)
         field.setFocus(Qt.FocusReason.OtherFocusReason)
 
+    def _is_out(self) -> bool:
+        """Whether readers have the article already: known here or found
+        on relays for this account and web address, or the language
+        version that is replaced."""
+        return (bool(self._known_date(self._account.profile().user_pubkey, self._slug()))
+                or bool((self._language_context or {}).get("expected_event_id")))
+
     def _button_label(self) -> str:
         """The one label of the Publish button: Try Again after no relay
         took it; for a language version both languages when both go out,
@@ -1058,14 +1079,13 @@ class PublishArticleDialog(QDialog):
         name, else Publish."""
         if self._try_again:
             return _("Try Again")
-        out = bool(self._known_date(self._account.profile().user_pubkey, self._slug()))
+        out = self._is_out()
         if self._language_context:
             target = language_name(self._details.language)
             if self._publish_pair and not self._pair_source_out:
                 source = language_name(self._pair_source["details"].language) or _("Original")
                 return _("Publish {source} and {target}").format(
                     source=source, target=target or _("This version"))
-            out = out or bool(self._language_context.get("expected_event_id"))
             if target:
                 return (pgettext("an article published before", "Update {language}")
                         if out else _("Publish {language}")).format(language=target)
@@ -1107,6 +1127,7 @@ class PublishArticleDialog(QDialog):
         self._cover.setBusy(busy)
         self._people.setEnabled(not busy)
         self._account.setEnabled(not busy)
+        self.head.setEnabled(not busy)
         self._refresh_publish_enabled()
         if busy:
             self._publish_btn.setEnabled(False)
@@ -1121,8 +1142,10 @@ class PublishArticleDialog(QDialog):
 
     def _known_date(self, author: str, slug: str) -> Optional[int]:
         record = self._first_publications
-        return self._found_dates.get((author, slug)) or (
-            record.get(author, slug) if record is not None else None)
+        local = record.get(author, slug) if record is not None else None
+        publication = self._details.publication_for(author, slug)
+        return (self._found_dates.get((author, slug)) or local
+                or (publication.published_at if publication else None))
 
     def _on_publish(self) -> None:
         slug = self._slug()
@@ -1207,7 +1230,7 @@ class PublishArticleDialog(QDialog):
         would be written in one form, another name for a Mac's file), and
         the made one."""
         if file_names:
-            message = _("To avoid replacing an article under the old link name “{name}” "
+            message = _("To avoid replacing an article under the old web address “{name}” "
                         "or the new one, try again.").format(name=file_names[0])
             choices = (Button(_("Publish as “{name}”").format(name=file_names[0]), "file", NORMAL),
                        Button(_("Publish as “{name}”").format(name=slug), "new", NORMAL))
@@ -1256,8 +1279,8 @@ class PublishArticleDialog(QDialog):
                         "You may lose access to the previous version.").format(name=display_name(slug))
             action = _("Replace Article")
             if not self._language_context and not self._slug_edit.isReadOnly():
-                message += "\n\n" + _("To keep both articles, choose a new link name.")
-                buttons.append(Button(_("Choose New Link Name…"), "rename", NORMAL))
+                message += "\n\n" + _("To keep both articles, choose a new web address.")
+                buttons.append(Button(_("Choose New Web Address…"), "rename", NORMAL))
         buttons.append(Button(action, "replace", DESTRUCTIVE))
         choice = ask(self, title=title, message=message, buttons=buttons,
                      details="\n".join(full_names), caution=True, is_dark=self._is_dark, nostr=True)
@@ -1275,9 +1298,16 @@ class PublishArticleDialog(QDialog):
             return
         # A linked version with an explicit None is guarded as new by
         # PublishJob. An original with no such guarantee may already be out.
-        original_at_risk = (self._publish_pair and not self._pair_source_out
-                            and ("expected_event_id" not in self._pair_source
-                                 or self._pair_source["expected_event_id"] is not None))
+        original_at_risk = False
+        original_date = None
+        if self._publish_pair:
+            original = self._pair_source["details"]
+            previous = original.publication_for(profile.user_pubkey, original.identifier)
+            original_date = previous.published_at if previous else original.published_at
+            original_at_risk = (not self._pair_source_out and
+                                ("expected_event_id" not in self._pair_source
+                                 or self._pair_source["expected_event_id"] is not None
+                                 or previous is not None))
         target_at_risk = replacing or bool((self._language_context or {}).get("expected_event_id"))
         if (target_at_risk or original_at_risk) and not self._confirm_replacement(slug):
             return
@@ -1345,7 +1375,7 @@ class PublishArticleDialog(QDialog):
                     slug=source_details.identifier,
                     title=source_details.title or default_title(source_body),
                     summary=source_details.summary, image=source_details.image,
-                    published_at=source_details.published_at or published_at,
+                    published_at=original_date or published_at,
                     hashtags=list(source_details.hashtags), media=source["media"],
                     extra_tags=source_details.published_tags(source_body, author=(
                         profile.user_pubkey, self._relay_directory.relay_hint(profile.user_pubkey))) or None)
@@ -1378,6 +1408,7 @@ class PublishArticleDialog(QDialog):
             self._job.version_published.connect(self._pair_version_out)
         else:
             self._job = PublishJob(unsigned_event=unsigned, **options)
+        self.posted_changes = self._is_out()
         self._job.status_changed.connect(self._set_status)
         self._job.signed.connect(self._on_signed)
         self._job.completed.connect(self._on_completed)
@@ -1396,6 +1427,7 @@ class PublishArticleDialog(QDialog):
             return
         signed = getattr(job, "signed_event", None)
         if signed is not None:
+            self.posted = Posted(signed, tuple(url for url, ok, _message in results if ok))
             self.version_published.emit(signed)
         author = self._account.profile().user_pubkey
         # What it went out as: the document's record of it (details()).
@@ -1403,9 +1435,10 @@ class PublishArticleDialog(QDialog):
         if signed is not None:
             # Restart recovery can reuse an older identical signed event.
             # Persist its actual wire metadata, never today's proposed tuple.
-            actual = ArticleDetails.from_tags(signed.get("tags", []), signer=signed.get("pubkey", ""))
-            self._published_as = (actual.identifier, actual.published_at or int(signed["created_at"]))
-            author = signed.get("pubkey", author)
+            actual = ArticleDetails.from_published_event(signed)
+            self._published_as = (actual.identifier, actual.published_at)
+            self._publication = actual.publication
+            author = signed["pubkey"]
         slug, published_at = self._published_as
         if self._first_publications is not None and published_at:
             # This computer remembers it, for when the relays cannot tell.

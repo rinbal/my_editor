@@ -111,13 +111,17 @@ def make(*stored, refuse_publish=(), down=(), client=None):
     return view, model, relays, said, edited
 
 
+NOTHING_PUBLIC = ("Nothing public yet", "What you publish appears here, with its link.",
+                  False, True)
+
+
 def shown(view):
     """What the view shows now: the list's rows, or the placeholder's words."""
-    if view._stack.currentWidget() is view._list:
+    if view._stack.currentWidget() is view._page:
         return [view._rows.data(view._rows.index(row)) for row in range(view._rows.rowCount())]
-    return (view._empty_title.text() if view._empty_title.isVisibleTo(view) else "",
-            view._empty_body.text(), view._busy.isVisibleTo(view),
-            view._empty_action.isVisibleTo(view))
+    return (view._empty.title.text() if view._empty.title.isVisibleTo(view) else "",
+            view._empty.line.text(), view._empty.busy.isVisibleTo(view),
+            view._empty.button.isVisibleTo(view))
 
 
 def select(view, row):
@@ -128,19 +132,24 @@ def select(view, row):
 
 def test_no_account():
     view, _model, _relays, _said, _edited = make()
-    assert shown(view) == ("No account in use", "Choose an account in the Nostr menu to see "
-                           "what you published.", False, False)
+    assert shown(view) == ("No account in use", "Set up an account in the Publish menu to "
+                                                "see what you published.", False, False)
     assert unnamed_controls(view) == []
 
 
-def test_loading_then_nothing_published_yet():
+def test_loading_then_nothing_public_yet_with_the_way_to_publish():
     view, model, relays, _said, _edited = make()
     view.set_account(Profile())
     assert model.state == LOADING
-    assert shown(view) == ("", "Looking for your notes and articles…", True, False)
+    assert shown(view) == ("", "Looking for your posts…", True, False)
     relays.run()
-    assert shown(view) == ("Nothing Published Yet",
-                           "Notes and articles you publish appear here.", False, False)
+    assert shown(view) == NOTHING_PUBLIC
+    asked = []
+    view.publish_requested.connect(lambda: asked.append(True))
+    view._empty.button.click()
+    assert view._empty.button.text() == "Publish This Text…" and asked == [True]
+    view.set_text_in_front(False)                       # nothing open to publish
+    assert not view._empty.button.isVisibleTo(view)
     assert unnamed_controls(view) == []
 
 
@@ -152,7 +161,7 @@ def test_could_not_be_read_offers_try_again():
                            "Check your internet connection and try again.", False, True)
     assert unnamed_controls(view) == []
     relays.down = set()
-    view._empty_action.click()
+    view._empty.button.click()
     assert model.state == LOADING
     relays.run()
     assert shown(view) == ["hello"]
@@ -168,8 +177,8 @@ def test_a_row_says_its_title_what_it_is_and_when_it_first_went_out():
     # Line 2: what it is, when it first went out, the words after the title.
     assert (essay.title, essay.kind, essay.detail) == ("Essay", "article", "Body")
     assert essay.when == list_date(NOW - 2000, int(time.time()))
-    assert (hello.kind, hello.detail) == ("note", "No additional text")
-    # Grouped by date: the first row starts its section.
+    assert (hello.kind, hello.detail) == ("note", "")
+    # Grouped by month: the first row starts its section.
     assert hello.section
     spoken = rows.data(rows.index(1), Qt.ItemDataRole.AccessibleTextRole)
     assert spoken.startswith("Essay. Article. First published ")
@@ -199,7 +208,7 @@ def test_nothing_shown_yet_while_older_notes_may_be_there_is_not_nothing_publish
     view.set_account(Profile())
     relays.run()
     assert model.items() == [] and model.has_more
-    assert shown(view) == ["Load More Notes"]
+    assert shown(view) == ["Load More Posts"]
 
 
 def test_load_more_is_the_last_row_and_return_on_it_loads_more():
@@ -208,12 +217,64 @@ def test_load_more_is_the_last_row_and_return_on_it_loads_more():
     view.set_account(Profile())
     relays.run()
     rows = view._rows
-    assert rows.rowCount() == PAGE_SIZE + 1 and shown(view)[-1] == "Load More Notes"
-    select(view, PAGE_SIZE)
+    # Nothing but short posts: their month's line is open by itself, and
+    # says how many are loaded.
+    assert shown(view)[0] == f"Short Posts, {PAGE_SIZE}, expanded"
+    assert rows.rowCount() == PAGE_SIZE + 2 and shown(view)[-1] == "Load More Posts"
+    select(view, PAGE_SIZE + 1)
     QTest.keyClick(view._list, Qt.Key.Key_Return)
     assert model.loading_more and shown(view)[-1] == "Loading…"
     relays.run()
-    assert shown(view) == [f"note {n}" for n in range(PAGE_SIZE + 3)]
+    assert shown(view) == [f"Short Posts, {PAGE_SIZE + 3}, expanded",
+                           *(f"note {n}" for n in range(PAGE_SIZE + 3))]
+
+
+def test_a_months_short_posts_share_a_line_that_stays_as_it_was_left():
+    old = NOW - 45 * 86400
+    view, _model, relays, _said, _edited = make(
+        article("essay", "Essay", at=NOW - 5000), note("one", at=NOW - 100),
+        note("two", at=NOW - 200), note("alone", at=old))
+    view.resize(320, 480)
+    view.set_account(Profile())
+    relays.run()
+    closed = ["Essay", "Short Posts, 2, collapsed", "alone"]
+    assert shown(view) == closed
+    line = view._rows.index(1)
+    assert not line.flags() & Qt.ItemFlag.ItemIsSelectable      # no post: not to be deleted
+    # A click opens it and leaves the selection where it was.
+    select(view, 0)
+    QTest.mouseClick(view._list.viewport(), Qt.MouseButton.LeftButton,
+                     pos=view._list.visualRect(line).center())
+    opened_list = ["Essay", "Short Posts, 2, expanded", "one", "two", "alone"]
+    assert shown(view) == opened_list and view.current_item().title == "Essay"
+    # Left goes from a row to its line, and then closes it; Right opens it.
+    select(view, 3)
+    QTest.keyClick(view._list, Qt.Key.Key_Left)
+    assert view._list.currentIndex().row() == 1
+    QTest.keyClick(view._list, Qt.Key.Key_Left)
+    assert shown(view) == closed
+    # A search looks through closed lines too, and leaves them as they were.
+    view.set_search_text("two")
+    assert shown(view) == ["two"]
+    view.set_search_text("")
+    assert shown(view) == closed
+    view._list.setCurrentIndex(view._rows.index(1))
+    QTest.keyClick(view._list, Qt.Key.Key_Right)
+    view.refresh()
+    relays.run()
+    assert shown(view) == opened_list and view._list.currentIndex().row() == 1
+
+
+def test_one_post_is_said_to_be_public_and_two_are_not():
+    for posts, says in (([note("hello")], True), ([note("hello"), article("a", "A")], False)):
+        view, _model, relays, _said, _edited = make(*posts)
+        published = []
+        view.has_published.connect(published.append)
+        view.set_account(Profile())
+        relays.run()
+        assert view._public_line.isVisibleTo(view) == says
+        assert view._public_line.label.text() == "Public. Everyone can read these."
+        assert published and set(published) == {PK}
 
 
 def test_some_relays_not_answering_is_said_by_nobody():
@@ -236,7 +297,7 @@ def test_load_more_that_failed_says_so_and_stays_the_way_to_try_again():
     relays.run()
     rows = view._rows
     last = rows.index(rows.rowCount() - 1)
-    assert rows.data(last) == "Load More Notes"             # the action stays whole
+    assert rows.data(last) == "Load More Posts"             # the action stays whole
     assert rows.data(last, pv.PROBLEM_ROLE) == "Couldn’t load."
     assert rows.data(last, Qt.ItemDataRole.AccessibleTextRole).endswith(
         "Press Return to try again.")
@@ -246,7 +307,7 @@ def test_load_more_that_failed_says_so_and_stays_the_way_to_try_again():
     view._list.setCurrentIndex(last)
     QTest.keyClick(view._list, Qt.Key.Key_Return)
     relays.run()
-    assert rows.rowCount() == PAGE_SIZE + 1 and not model.has_more
+    assert rows.rowCount() == PAGE_SIZE + 2 and not model.has_more
 
 
 # -- actions --------------------------------------------------------------------------------
@@ -274,7 +335,7 @@ def test_an_article_without_a_nostr_address_still_opens_on_standup():
     menu = view.menu_for(view._rows.index(0))
     enabled = {a.text(): a.isEnabled() for a in menu.actions() if not a.isSeparator()}
     assert enabled == {"Edit Article": True, "Open in Standup Discover": True,
-                       "Open With": True, "Copy Link": True, "Delete from Nostr…": True}
+                       "Open With": True, "Copy Link": True, "Delete…": True}
     said = []
     view.status_message.connect(said.append)
     view._page_check = served()                      # not on Standup, and no njump
@@ -292,7 +353,7 @@ def test_a_row_and_its_confirmation_name_a_markdown_note_in_words(answered_alert
     select(view, 0)
     answered_alerts.answers = [False]
     QTest.keyClick(view._list, Qt.Key.Key_Delete)
-    assert answered_alerts.asked[0]["title"] == "Delete “Hello world” from Nostr?"
+    assert answered_alerts.asked[0]["title"] == "Delete “Hello world”?"
 
 
 def test_the_menu_of_an_article_and_of_a_note():
@@ -302,14 +363,14 @@ def test_the_menu_of_an_article_and_of_a_note():
     words = lambda menu: [a.text() for a in menu.actions() if not a.isSeparator()]  # noqa: E731
     article_menu = view.menu_for(view._rows.index(1))
     assert words(article_menu) == ["Edit Article", "Open in Standup Discover", "Open With",
-                                   "Copy Link", "Delete from Nostr…"]
+                                   "Copy Link", "Delete…"]
     assert article_menu.defaultAction().text() == "Edit Article"
     # Open With lists every app that shows an article, Standup Discover first.
     open_with = next(m for m in article_menu.findChildren(QMenu) if m.title() == "Open With")
     assert words(open_with) == ["Standup Discover", "njump", "YakiHonne", "Primal",
                                 "noStrudel"]
     note_menu = view.menu_for(view._rows.index(0))
-    assert words(note_menu) == ["Open in njump", "Open With", "Copy Link", "Delete from Nostr…"]
+    assert words(note_menu) == ["Open in njump", "Open With", "Copy Link", "Delete…"]
     assert note_menu.defaultAction().text() == "Open in njump"
     # Discover shows no single note, so a note's menus never offer it.
     note_apps = next(m for m in note_menu.findChildren(QMenu) if m.title() == "Open With")
@@ -407,9 +468,9 @@ def test_delete_asks_first_with_the_owners_words_and_cancel_as_the_default(answe
     answered_alerts.answers = [False]
     QTest.keyClick(view._list, Qt.Key.Key_Delete)
     (asked,) = answered_alerts.asked
-    assert asked["title"] == "Delete “Essay” from Nostr?"
-    assert asked["message"] == ("Relays that keep it are asked to remove it. People and apps "
-                                "that already saved a copy may still have it. Your draft stays.")
+    assert asked["title"] == "Delete “Essay”?"
+    assert asked["message"] == ("It disappears from the network. People and apps that saved a "
+                                "copy may still have it. Your draft stays.")
     assert relays.published == [] and len(model.items()) == 1
     # The real alert, built from what the view asked for.
     dialog = REAL_ALERT(None, title=asked["title"], message=asked["message"],
@@ -454,8 +515,7 @@ def test_a_deletion_no_relay_took_offers_try_again(answered_alerts):
         ("Cancel", alerts.CANCEL), ("Try Again", alerts.DEFAULT)]
     assert R1 in failure["details"]
     relays.run()
-    assert shown(view) == ("Nothing Published Yet",
-                           "Notes and articles you publish appear here.", False, False)
+    assert shown(view) == NOTHING_PUBLIC
 
 
 def test_relays_that_refused_are_not_blamed_on_the_connection(answered_alerts):
@@ -477,10 +537,9 @@ def test_relays_that_refused_are_not_blamed_on_the_connection(answered_alerts):
 
 @pytest.mark.parametrize("client, words", [
     (FakeClient(fail="user rejected"),
-     "Your signer app declined the request: allow it there and try again."),
+     "Your key app declined the request: allow it there and try again."),
     (FakeClient(tamper=lambda event: dict(event, content="something else")),
-     "Your signer app signed something other than what was asked: nothing was sent, so try "
-     "again."),
+     "Your key app signed something other than what was asked: nothing was sent, so try again."),
 ])
 def test_a_deletion_the_signer_did_not_sign_is_one_plain_sentence(answered_alerts, client,
                                                                  words):
@@ -511,7 +570,7 @@ def test_keys_act_on_the_selected_row_only(answered_alerts, opened):
     select(view, 0)
     answered_alerts.answers = [False]
     QTest.keyClick(view._list, Qt.Key.Key_Delete)
-    assert answered_alerts.asked[0]["title"] == "Delete “only note” from Nostr?"
+    assert answered_alerts.asked[0]["title"] == "Delete “only note”?"
 
 
 def test_a_note_says_the_words_after_its_first_line():
@@ -627,7 +686,7 @@ def test_a_click_on_a_published_post_opens_its_full_preview(monkeypatch):
     bar = controller.popover().action_bar()
     assert bar.primary.text() == "Edit Article"
     more = [a.text() for a in bar.more.menu().actions() if not a.isSeparator()]
-    assert more[-1] == "Delete from Nostr…"
+    assert more[-1] == "Delete…"
     assert controller.popover().reader().toPlainText().strip() == "Body"
     bar.primary.click()
     assert [item.title for item in edited] == ["Essay"]

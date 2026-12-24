@@ -6,7 +6,7 @@ MyEditor is a local editor first. Nostr features (publishing, drafts,
 mentions, media) show up once the person has chosen to use Nostr, which
 means: an account is active (connected through a signer app, or kept on
 this computer). Until then the editor shows nothing of Nostr beyond the
-Nostr menu itself, which is the way in.
+Publish menu itself, which is the way in.
 
 Every surface asks the same object instead of checking the profile store
 its own way: :attr:`NostrState.active` now, and :attr:`NostrState.changed`

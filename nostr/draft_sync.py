@@ -96,6 +96,14 @@ _BUNKER_UNSUPPORTED_NEEDLES: Tuple[str, ...] = (
 SIGNER_RECHECK_MS: int = 60 * 1000
 
 
+# A relay that takes longer to tell its drafts anew is not waited for
+# (DraftSync.read_anew): what waits for that would rather leave things be.
+_ANEW_MS = 30 * 1000
+# A relay that closes with one of these has answered: it serves this account
+# no drafts, to no device, so none on it is waited for (DraftStore.is_whole).
+_REFUSES = ("blocked:", "restricted:", "unsupported:", "invalid:")
+
+
 _log = logging.getLogger(__name__)
 
 # What did not happen when the drafts could not be read or opened at all,
@@ -159,9 +167,13 @@ class DraftSync(QObject):
         # that asked for a sign-in and did not take it (the relay pool signs
         # in when asked; the signer app may decline).
         self._unanswered: set = set()
+        # Those that have not told all they hold, the ones left behind among
+        # them (DraftStore.is_whole).
+        self._unread: set = set()
         self._asking_sign_in: set = set()
         self._bunker: Optional[BunkerClient] = None
         self._read_relays: List[str] = []
+        self._anew: List[_ReadAnew] = []        # readings under way (read_anew)
 
         # Cancellation token. Bumped on every ``stop`` so in-flight
         # callbacks can recognise they're talking to a dead epoch and
@@ -220,7 +232,7 @@ class DraftSync(QObject):
         gen = self._generation  # captured for callbacks below
         self._store.bind_profile(profile.user_pubkey)
         self._store.set_loading(True)
-        self.status_changed.emit(_("Looking up your relay list…"))
+        self.status_changed.emit(_("Loading your drafts…"))
         # Where this account chose to keep its drafts, if it did: read
         # first, and every draft relay question waits for it, so nothing is
         # saved or looked for elsewhere in the meantime.
@@ -267,6 +279,8 @@ class DraftSync(QObject):
             mover.stop()
             mover.deleteLater()
         self._left_moves.clear()
+        for reading in list(self._anew):
+            reading.answer(False)
         if self._subscription is not None:
             self._subscription.close()
             self._subscription = None
@@ -302,6 +316,15 @@ class DraftSync(QObject):
         self._follow_draft_list()
         self._open_subscription()
         self.ask_signer_again()
+
+    def read_anew(self, then: Callable[[bool], None]) -> None:
+        """Read the drafts from every relay now, without a word, and open
+        what came: ``then(True)`` once the store holds them all, as they
+        are, ``then(False)`` when that can't be said (a relay did not
+        answer, a draft stays closed, another account is in use)."""
+        reading = _ReadAnew(self, then)
+        self._anew.append(reading)
+        reading.start()
 
     def ask_signer_again(self) -> None:
         """Drafts waiting for the signer app ask it now, not at the next
@@ -417,7 +440,8 @@ class DraftSync(QObject):
 
         self._read_relays = list(relays)
 
-        self.status_changed.emit(_("Connecting to your signer app…"))
+        if not self._profile.is_local:
+            self.status_changed.emit(_("Connecting to your key app…"))
         self._check_signer()
 
     def _on_relay_list_changed(self, pubkey: str) -> None:
@@ -485,15 +509,12 @@ class DraftSync(QObject):
             self._subscription.close()
             self._subscription = None
         if self._profile is None or not self._read_relays:
+            self._store.set_unread(self._profile is not None)
             self._store.set_loading(False)
             self.status_changed.emit(failures.spoken(_(DRAFTS_NOT_READ),
                                                      _(failures.CHECK_CONNECTION)))
             return
-        filters = [{
-            "kinds": [DRAFT_WRAP_KIND],
-            "authors": [self._profile.user_pubkey],
-        }]
-        self._subscription = self._relay_pool.subscribe(self._read_relays, filters)
+        self._subscription = self._relay_pool.subscribe(self._read_relays, self._filters())
         self._subscription.event.connect(self._on_wrap_event)
         # Loading is over when every relay has ended one way or another: a
         # relay that cannot be reached must not keep it going for good. The
@@ -501,8 +522,11 @@ class DraftSync(QObject):
         # account without holding the window: one that never answers must
         # not keep "Refreshing drafts…" up, and what it sends arrives later.
         left = set(self._relay_directory.drafts_left_behind(self._profile.user_pubkey))
-        self._unanswered = {normalize_relay_url(u) or u for u in self._read_relays} - left
+        self._unread = {normalize_relay_url(u) or u for u in self._read_relays}
+        self._unanswered = self._unread - left
+        self._store.set_unread(True)
         self._asking_sign_in = set()
+        self._subscription.relay_eose.connect(self._on_relay_read)
         for signal in (self._subscription.relay_eose, self._subscription.relay_closed,
                        self._subscription.relay_failed):
             signal.connect(self._on_relay_ended)
@@ -510,9 +534,18 @@ class DraftSync(QObject):
         if not self._unanswered:
             self._on_eose()
 
+    def _filters(self) -> List[dict]:
+        return [{"kinds": [DRAFT_WRAP_KIND], "authors": [self._profile.user_pubkey]}]
+
+    def _on_relay_read(self, url: str) -> None:
+        self._unread.discard(normalize_relay_url(url) or url)
+        self._store.set_unread(bool(self._unread))
+
     def _on_relay_closed(self, url: str, reason: str) -> None:
         if reason.startswith("auth-required:"):
             self._asking_sign_in.add(normalize_relay_url(url) or url)
+        elif reason.startswith(_REFUSES):
+            self._on_relay_read(url)
 
     def _on_relay_ended(self, url: str, *_reason) -> None:
         self._unanswered.discard(normalize_relay_url(url) or url)
@@ -563,9 +596,10 @@ class DraftSync(QObject):
     def _on_eose(self) -> None:
         self._store.set_loading(False)
         count = len(self._store)
+        # With none, the empty list says it.
         self.status_changed.emit(
             ngettext("Loaded {n} draft.", "Loaded {n} drafts.", count).format(n=count)
-        )
+            if count else "")
         self._follow_locked_draft_relays()
         self._move_drafts_left_behind()
 
@@ -773,9 +807,9 @@ class DraftSync(QObject):
         # own only in the log (lessons 36).
         self._clear_signer_unreachable()
         _log.info("draft %s not decrypted: %s", identifier[:16], (reason or "")[:200])
-        self._store.set_failed(identifier, _("Your signer app declined to open it")
+        self._store.set_failed(identifier, _("Your key app declined to open it")
                                if declined_by_signer(lowered)
-                               else _("Your signer app couldn’t open it"))
+                               else _("Your key app couldn’t open it"))
         self._after_decrypt(identifier)
 
     # -- internal: is the signer app there? ---------------------------------
@@ -849,8 +883,7 @@ class DraftSync(QObject):
         """Stop hammering a signer that has no NIP-44 support."""
         self._bunker_unsupported = True
         self.bunker_error.emit(
-            _("Your signer app can’t decrypt drafts, so they can’t be shown "
-              "for this account.")
+            _("Your key app can’t open drafts, so they can’t be shown for this account.")
         )
         # Mark every loading record so the panel can render the
         # locked / unavailable state per row.
@@ -858,8 +891,64 @@ class DraftSync(QObject):
             if record.state is DraftState.LOADING:
                 self._store.set_failed(
                     record.identifier,
-                    _("Your signer app can’t decrypt drafts"),
+                    _("Your key app can’t open drafts"),
                 )
         self._decrypt_queue.clear()
         self._pending.clear()
         self._decrypt_inflight = None
+
+
+class _ReadAnew(QObject):
+    """One reading of every draft (DraftSync.read_anew), beside the
+    subscription that follows them: over once every relay has told all it
+    holds and each draft is open, or once that can't be had."""
+
+    def __init__(self, sync: DraftSync, then: Callable[[bool], None]) -> None:
+        super().__init__(sync)
+        self._sync, self._then = sync, then
+        self._subscription: Optional[Subscription] = None
+        self._left: Optional[set] = None        # relays still telling; None: not asked yet
+
+    def start(self) -> None:
+        sync = self._sync
+        relays = list(sync._read_relays)
+        if sync._profile is None or not relays or sync._bunker is None:
+            QTimer.singleShot(0, self, lambda: self.answer(False))
+            return
+        self._left = {normalize_relay_url(url) or url for url in relays}
+        self._subscription = sync._relay_pool.subscribe(relays, sync._filters())
+        self._subscription.event.connect(sync._on_wrap_event)
+        self._subscription.relay_eose.connect(self._told)
+        self._subscription.relay_closed.connect(
+            lambda url, reason: self._told(url) if reason.startswith(_REFUSES)
+            else self.answer(False))
+        self._subscription.relay_failed.connect(lambda _url, _reason: self.answer(False))
+        store = sync._store
+        store.record_changed.connect(self._look)
+        store.record_removed.connect(self._look)
+        sync.signer_unreachable.connect(self._look)
+        QTimer.singleShot(_ANEW_MS, self, lambda: self._left and self.answer(False))
+
+    def _told(self, url: str) -> None:
+        self._left.discard(normalize_relay_url(url) or url)
+        self._look()
+
+    def _look(self, *_what) -> None:
+        if self._left:
+            return
+        states = {record.state for record in self._sync._store}
+        if DraftState.FAILED in states:
+            self.answer(False)
+        elif DraftState.LOADING not in states:
+            self.answer(True)
+        elif self._sync._signer_unreachable or self._sync._bunker_unsupported:
+            self.answer(False)
+
+    def answer(self, whole: bool) -> None:
+        if self not in self._sync._anew:
+            return
+        self._sync._anew.remove(self)
+        if self._subscription is not None:
+            self._subscription.close()
+        self.deleteLater()
+        self._then(whole)

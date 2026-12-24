@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Media Library: the person's images, videos, audio and PDFs.
 
-One window for both uses: browsing (non-modal, from Nostr > Media
+One window for both uses: browsing (non-modal, from Publish > Media
 Library…) and picking (modal: Insert Image, an article's cover). It is
 built the way a Finder window or Photos is:
 
@@ -81,6 +81,7 @@ from ..blossom.errors import ERROR_CODES, friendly_message
 from ..blossom.store import MediaFile, MediaStore
 from ..media.media_visibility import PRIVATE, PUBLISHED_COPY, MediaVisibility
 from ..media.private_library import PrivateLibrary
+from .empty_view import EmptyView
 from .media_grid import (
     FAILED,
     FINISHING,
@@ -238,6 +239,7 @@ class MediaLibraryDialog(QDialog):
         appearance.surface(self, is_dark)
         if hasattr(self, "_grid"):
             self._grid.apply_theme(is_dark)
+            self._empty_view.apply_theme(is_dark)
         if getattr(self, "_quick_look", None) is not None:
             self._quick_look.apply_theme(is_dark)
 
@@ -354,8 +356,9 @@ class MediaLibraryDialog(QDialog):
                             ("video", _("Videos")), ("audio", _("Audio")), ("file", _("Files"))):
             self._filter_combo.addItem(label, kind)
         if not self._pick_mode:
-            # Submissions' encrypted files, apart: never offered to insert.
-            self._filter_combo.addItem(_("Submission Files"), "submission")
+            # The encrypted files of drafts and submissions, apart: never
+            # offered to insert.
+            self._filter_combo.addItem(_("Encrypted Files"), "submission")
         self._filter_combo.currentIndexChanged.connect(self._rebuild)
         self._filter_combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         bar.addWidget(self._filter_combo)
@@ -395,22 +398,10 @@ class MediaLibraryDialog(QDialog):
     def _build_empty_page(self) -> QWidget:
         page = _DropPage(self._add_paths)
         column = QVBoxLayout(page)
-        column.addStretch(1)
-        self._empty_text = QLabel()
-        self._empty_text.setObjectName("media_empty")
-        self._empty_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty_text.setWordWrap(True)
-        self._empty_text.setTextFormat(Qt.TextFormat.PlainText)
-        column.addWidget(self._empty_text)
-        self._empty_button = QPushButton()
-        self._empty_button.setAutoDefault(False)
-        self._empty_button.clicked.connect(self._empty_action)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        row.addWidget(self._empty_button)
-        row.addStretch(1)
-        column.addLayout(row)
-        column.addStretch(2)
+        column.setContentsMargins(0, 0, 0, 0)
+        self._empty_view = EmptyView(is_dark=self._is_dark)
+        self._empty_view.chosen.connect(self._empty_action)
+        column.addWidget(self._empty_view)
         self._empty = page
         return page
 
@@ -547,7 +538,7 @@ class MediaLibraryDialog(QDialog):
         sealed = self._store.submission_state(media.hash)
         if sealed:
             day = _day_of(media)
-            return Tile(key=media.hash, name=_("Encrypted file of a submission"),
+            return Tile(key=media.hash, name=_("Encrypted file"),
                         detail=" · ".join(filter(None, (day, format_size(media.size)))),
                         kind="file", media=media, submission=True)
         if sealed is None:
@@ -606,29 +597,27 @@ class MediaLibraryDialog(QDialog):
         return sum(1 for each in self._model.tiles if not each.is_file or rank(each) < mine)
 
     def _show_page(self) -> None:
-        """The grid, or one plain sentence where it would be."""
+        """The grid, or what stands in its place (empty_view.py)."""
         if self._model.rowCount():
             self._stack.setCurrentWidget(self._grid)
             return
-        text = self._search.text().strip()
-        button = ""
+        text, say = self._search.text().strip(), self._empty_view.say
         if self._fetch_failed and not self._store.files:
-            message, button = self._fetch_failed, _("Try Again")
+            say("", self._fetch_failed, symbol="alert", button=("again", _("Try Again")),
+                main=False)
         elif text:
-            message = _("No items match “{text}”.").format(text=text)
+            say(_("No Results for “{query}”").format(query=text),
+                _("Check the spelling or try a new search."), symbol="search")
         elif self._fetching:
-            message = _("Loading…")
+            say("", _("Loading…"), busy=True)
         else:
-            message = _("Images, videos, audio and files you add appear here. Anyone with "
-                        "the link can see them.")
-            button = _("Add…")
-        self._empty_text.setText(message)
-        self._empty_button.setText(button)
-        self._empty_button.setVisible(bool(button))
+            say(_("Your pictures and files live here"),
+                _("Ready to use in all your texts."), symbol="photo",
+                button=("add", _("Add…")))
         self._stack.setCurrentWidget(self._empty)
 
-    def _empty_action(self) -> None:
-        if self._fetch_failed:
+    def _empty_action(self, name: str) -> None:
+        if name == "again":
             self._refresh()
         else:
             self._choose_files()
@@ -852,8 +841,8 @@ class MediaLibraryDialog(QDialog):
                 _("MyEditor is still checking whether this image is private. One moment."))
         elif blocked:
             self._pick_notice_text.setText(
-                _("This image can’t be used until your signer app lets MyEditor check "
-                  "whether it is private."))
+                _("This image can’t be used until your key app lets MyEditor check whether "
+                  "it is private."))
         self._pick_notice_button.setVisible(blocked and not checking)
         self._pick_notice.setVisible(blocked)
         self._insert_button.setEnabled(self._can_insert())
@@ -1006,19 +995,14 @@ class MediaLibraryDialog(QDialog):
         title = (_("Delete “{name}”?").format(name=files[0].name) if len(files) == 1
                  else ngettext("Delete {count} item?", "Delete {count} items?",
                                len(files)).format(count=len(files)))
-        if any(tile.submission for tile in files):
+        if any(tile.submission or tile.unsure for tile in files):
+            # An encrypted file, or not told yet whether it is one. A draft
+            # may not use its copy any more: which one does is not known here.
             message = ngettext(
-                "The editorial team can no longer open this file of your submission. You "
-                "can’t undo this action.",
-                "The editorial team can no longer open these files of your submissions. You "
-                "can’t undo this action.", len(files))
-        elif any(tile.unsure for tile in files):
-            # Not told yet whether it is one: never the plain warning.
-            message = ngettext(
-                "If this is a file of one of your submissions, the editorial team can no "
-                "longer open it. You can’t undo this action.",
-                "If these are files of your submissions, the editorial team can no longer "
-                "open them. You can’t undo this action.", len(files))
+                "If it belongs to one of your drafts or submissions, that can no longer show "
+                "it. You can’t undo this action.",
+                "If they belong to your drafts or submissions, those can no longer show them. "
+                "You can’t undo this action.", len(files))
         elif all(self._visibility.state_of(tile.key) == PRIVATE for tile in files):
             # Another app's private files (Lotus, say): gone from it too.
             message = ngettext(
@@ -1406,7 +1390,6 @@ def _extra_css(is_dark: bool) -> str:
     return (f"QLabel#media_status[tone=\"error\"] {{ color: {appearance.roles(is_dark).error}; }}\n"
             f"QLabel#media_status[tone=\"rest\"], QLabel#media_hint {{ color: {muted}; }}\n"
             "QLabel#media_hint, QLabel#media_status { font-size: 12px; }\n"
-            "QLabel#media_empty { font-size: 14px; }\n"
             "QToolButton#media_actions { font-size: 16px; padding: 0px 8px; }\n"
             "QToolButton#media_actions::menu-indicator { image: none; width: 0px; }\n")
 

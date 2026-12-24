@@ -319,7 +319,7 @@ def test_another_work_at_the_link_name_is_said_in_one_sentence_and_the_name_kept
     # RG-M4-b 3: public all the same; one sentence, a question, no retry.
     title = accepted.following.row(accepted.sid).title
     assert run.stage is Stage.NOT_LISTED and run.words == (
-        f"“{title}” is public, but Magazin already lists another work under this link name.")
+        f"“{title}” is public, but Magazin already lists another work under this web address.")
     assert formats.tag_value(jobs[0].signed_event, "d") == "ein-jahr"
     from nostr.standup import following as rules
     from nostr.ui.standup_publish_sheet import PublishSheet
@@ -360,7 +360,7 @@ def test_published_on_another_device_beside_another_work_reads_public_and_signs_
     assert asked == ["ein-jahr"] and row.publishing == rules.NOT_LISTED
     assert rules.pill_word(row, lambda _p: "") == "Published"
     assert status.sentence == (f"“{title}” is public, but Magazin already lists another "
-                               "work under this link name.") and status.action is rules.Action.ASK
+                               "work under this web address.") and status.action is rules.Action.ASK
     case = SimpleNamespace(**{**vars(accepted), "following": here})
     run, _store, signed = _run(case)
     sheet = PublishSheet(run=run, publication="Magazin", number=1, is_dark=False)
@@ -1066,10 +1066,10 @@ def test_only_an_account_with_a_signer_app_is_told_to_wait_for_it(accepted):
     run.changed.connect(lambda: said.append(run.words))
     run.start()
     accepted.world.settle()
-    assert run.stage is Stage.DONE and "Waiting for your signer app." not in said
+    assert run.stage is Stage.DONE and "Waiting for your key app." not in said
     remote = SimpleNamespace(user_pubkey=pk("writer"), signer="remote", bunker_relays=[])
     run, _store, _jobs = _run(accepted, profile=remote)
-    assert run._signer_words(False) == "Waiting for your signer app."
+    assert run._signer_words(False) == "Waiting for your key app."
     assert run._signer_words(True) == ""            # this one article, signed with the key here
 
 
@@ -1085,7 +1085,7 @@ def test_too_long_for_the_signer_app_with_the_key_here_offers_it_once(accepted, 
     run, store, jobs = _run(accepted, key_here=False, profile=remote)
     run.start()
     assert run.stage is Stage.TOO_LONG and store.uploaded == []
-    assert "Sign in with another signer app, or write to the editorial team." in run.words
+    assert "Sign in with another key app, or write to the editorial team." in run.words
     from nostr.standup import following as rules
     row = accepted.following.row(accepted.sid)                     # RG-M4-c 7: it stays
     assert row.publishing == rules.TOO_LONG and rules.status_of(
@@ -1098,7 +1098,7 @@ def test_too_long_for_the_signer_app_with_the_key_here_offers_it_once(accepted, 
     run.start()
     accepted.world.settle()
     assert run.stage is Stage.OFFER_HERE and store.uploaded == [] and jobs == []
-    assert run.words == ("Your signer app doesn’t sign texts this long. It works with the key "
+    assert run.words == ("Your key app doesn’t sign texts this long. It works with the key "
                          "on this computer.")
     run.start(here=True)
     accepted.world.settle()
@@ -1349,7 +1349,7 @@ def test_right_before_the_signer_app_is_asked_again_the_done_sheet_says_why(acce
     run.start()
     accepted.world.settle()
     assert run.stage is Stage.DONE and sheet.status.text() == (
-        "Published. Your signer app asks once more in a moment: with it, MyEditor deletes the "
+        "Published. Your key app asks once more in a moment: with it, MyEditor deletes the "
         "private copies of your article.")
     sheet.deleteLater()
 

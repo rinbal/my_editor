@@ -60,7 +60,7 @@ from export_html import normalize_after_set_html
 import photo_group
 import photo_group_find
 from markdown_writer import ALT_SPELLING_PROPERTY, holds_faithfully, read_markdown
-from nostr.media.assets import ASSET_SCHEME
+from picture_names import ASSET_KEY
 
 
 # A folder of its own (a test's); None: backups in the person's cache folder,
@@ -100,7 +100,6 @@ _OVERSIZE_RETRY_S = 30.0
 MIN_EXTERNALIZE_BYTES = 64 * 1024
 
 _DATA_URI_SRC_RE = re.compile(r'src="(data:[^"]*;base64,[^"]*)"')
-_ASSET_KEY_RE = re.compile(re.escape(ASSET_SCHEME) + r":[0-9a-f]{64}")
 
 
 def _ensure_backup_dir() -> None:
@@ -133,9 +132,9 @@ def tab_identity(editor) -> dict:
     fields), the published article it edits (``article``, its tags, and
     ``article_author``, whose it is), the article details set in the
     tab (``details``, as tags: Article Details, the publish window, a
-    file's front matter), its file's front matter as written, and the line
-    ending its file's text is saved with (``newline``). Empty for a plain
-    document."""
+    file's front matter), the short post it went out as (``short_post``, the
+    event), its file's front matter as written, and the line ending its
+    file's text is saved with (``newline``). Empty for a plain document."""
     identity: dict = {}
     binding = getattr(editor, "_draft_binding", None)
     if binding is not None:
@@ -151,6 +150,9 @@ def tab_identity(editor) -> dict:
     link = private_link(getattr(editor, "_language_link", None))
     if link is not None:
         identity["language_link"] = link
+    post = getattr(editor, "_short_post", None)
+    if post is not None:
+        identity["short_post"] = post.event_id
     front = getattr(editor, "_front_matter", None)
     if front is not None:
         # A Markdown file's front matter as written, every byte of it.
@@ -602,7 +604,7 @@ class EditorBackup:
             "format": "html",
             "original_path": self._file_path,
             "content": content,
-            "assets": list(dict.fromkeys(_ASSET_KEY_RE.findall(content))),
+            "assets": list(dict.fromkeys(match.group(0) for match in ASSET_KEY.finditer(content))),
             "saved_at": int(time.time()),
             # Changed by another app since it was read, or gone: the backup
             # can't prove it is newer than the file (classify_backup), so a

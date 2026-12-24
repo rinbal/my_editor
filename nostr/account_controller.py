@@ -6,10 +6,10 @@ Creating, restoring and backing up an account, signing out of one, and
 telling the Nostr network about a new one. The windows themselves are in
 nostr/ui/account_windows.py; this is what happens around them:
 
-- A created account is published: its relay list, then its name
-  (outbox/writer.py AccountSetup), reported step by step to the window.
-  Try Again in the window sends the very events signed the first time.
-- If that doesn't finish, the account is marked ``setup_pending``, and
+- A created account is published in the background: its relay list, then
+  its name (outbox/writer.py AccountSetup). The person goes on writing or
+  publishing meanwhile.
+- If that doesn't finish, the account stays marked ``setup_pending``, and
   the next time it becomes the active account (at startup, by switching,
   by connecting) the setup runs again without asking: MyEditor made the
   account, and only creates what is still missing.
@@ -48,8 +48,6 @@ from nostr.ui.account_windows import (
     RestoreAccountWindow,
 )
 from nostr.ui.connect_dialog import ConnectDialog
-
-_STEPS = {"relays": STEP_RELAYS, "profile": STEP_PROFILE}
 
 
 def _profile_name(event) -> str:
@@ -131,14 +129,11 @@ class AccountController(QObject):
 
     # -- the windows ---------------------------------------------------------------
 
-    def create_account(self) -> CreateAccountWindow:
-        window = CreateAccountWindow(store=self._store, vault=self._vault,
-                                     connect_signer=self._pair_signer,
+    def create_account(self, purpose: str = "") -> CreateAccountWindow:
+        """``purpose``: what the account is asked for (account_windows.PUBLISH)."""
+        window = CreateAccountWindow(store=self._store, vault=self._vault, purpose=purpose,
                                      is_dark=self._is_dark(), parent=self._window)
-        window.account_ready.connect(
-            lambda profile, name, report: self._account_ready(profile, name, report,
-                                                              created=True))
-        window.link_activated.connect(self.link_activated)
+        window.account_ready.connect(self._account_created)
         window.finished.connect(window.deleteLater)
         window.open()
         return window
@@ -146,9 +141,7 @@ class AccountController(QObject):
     def restore_account(self) -> RestoreAccountWindow:
         window = RestoreAccountWindow(store=self._store, vault=self._vault,
                                       is_dark=self._is_dark(), parent=self._window)
-        window.account_ready.connect(
-            lambda profile, name, report: self._account_ready(profile, name, report,
-                                                              created=False))
+        window.account_ready.connect(self._account_restored)
         window.finished.connect(window.deleteLater)
         window.open()
         return window
@@ -166,7 +159,7 @@ class AccountController(QObject):
                                  "from it."),
                        is_dark=self._is_dark(), nostr=True)
             else:
-                inform(self._window, title=_("This account’s key is in your signer app"),
+                inform(self._window, title=_("This account’s key is in your key app"),
                        message=_("Back it up there."), is_dark=self._is_dark(), nostr=True)
             return None
         window = BackupAccountWindow(secret=secret, is_dark=self._is_dark(),
@@ -208,8 +201,8 @@ class AccountController(QObject):
         QTimer.singleShot(0, lambda: self.signer_paired(profile))
 
     def _pair_signer(self, on_profile, parent=None) -> None:
-        """Pair a signer app for Create Account, over its window. Nothing is
-        saved here: the window checks the account first."""
+        """Pair a signer app for Move Key to an App, over its window. Nothing
+        is saved here: the window checks the account first."""
         dialog = ConnectDialog(self._relay_pool, self._store, parent=parent or self._window,
                                is_dark=self._is_dark(), persist=False,
                                offer_alternatives=False)
@@ -221,18 +214,20 @@ class AccountController(QObject):
 
     # -- a created or restored account ---------------------------------------------
 
-    def _account_ready(self, profile, name: str, report, *, created: bool) -> None:
+    def _account_created(self, profile, name: str) -> None:
         """The new account becomes the active one, and the network learns
-        about it (created) or is asked about it (restored)."""
-        if created:
-            profile.setup_pending = True
-            self._save(profile)
-            # Registered before the account becomes active, so activating it
-            # doesn't start a second setup of its own.
-            start = self._prepare_setup(profile, name, report, fresh=True)
-            self.activate.emit(profile)
-            start()
-            return
+        about it."""
+        profile.setup_pending = True
+        self._save(profile)
+        # Registered before the account becomes active, so activating it
+        # doesn't start a second setup of its own.
+        start = self._prepare_setup(profile, name, fresh=True)
+        self.activate.emit(profile)
+        start()
+
+    def _account_restored(self, profile, _name: str, report) -> None:
+        """The restored account becomes the active one, and the network is
+        asked about it."""
         self.activate.emit(profile)
         self._read_restored(profile, report)
 
@@ -244,46 +239,29 @@ class AccountController(QObject):
         stored = self._store.get(profile.user_pubkey)
         if stored is None or not stored.setup_pending or stored.user_pubkey in self._setups:
             return
-        self._prepare_setup(stored, stored.display_name, None, fresh=False)()
+        self._prepare_setup(stored, stored.display_name, fresh=False)()
 
-    def _prepare_setup(self, profile, name: str, report, *, fresh: bool) -> Callable[[], None]:
-        """Set up the account's setup and return what starts it. It lives as
-        long as the controller needs it: until it finished and no window
-        can ask for it again."""
+    def _prepare_setup(self, profile, name: str, *, fresh: bool) -> Callable[[], None]:
+        """Set up the account's setup and return what starts it. It lives
+        until it finished, whatever the person does meanwhile."""
         pubkey = profile.user_pubkey
         setup = outbox_writer.AccountSetup(name=name, deps=self._outbox_deps(profile),
                                            fresh=fresh, parent=self)
         self._setups[pubkey] = setup
-        window = _Report(report)
-        state = {"running": False}
 
-        def start() -> None:
-            if not state["running"] and shiboken6.isValid(setup):
-                state["running"] = True
-                setup.start()
-
-        def finished(ok: bool, message: str) -> None:
-            state["running"] = False
+        def finished(ok: bool, _message: str) -> None:
+            # Not done yet is no failure to act on: the account works, and
+            # the setup runs again by itself (profile_activated).
             if ok:
                 self._set_pending(pubkey, False)
-                if not window.watching:
-                    self.status.emit(_("Your new account is set up on the Nostr network."),
-                                     6000)
-            window.finished(ok, message)
-            if not window.watching:
-                self._forget_setup(pubkey, setup)
+                self.status.emit(_("Your account is ready."), 6000)
+            elif fresh:
+                self.status.emit(_("You can use your account already. MyEditor finishes "
+                                   "setting it up later."), 6000)
+            self._forget_setup(pubkey, setup)
 
-        def window_gone(*_args) -> None:
-            if not state["running"]:
-                self._forget_setup(pubkey, setup)
-
-        setup.step.connect(lambda key, st, detail: window.step(_STEPS[key], st, detail))
         setup.finished.connect(finished)
-        if report is not None:
-            # Try Again in the window: the same setup, the same signed events.
-            report.retry = start
-            report.destroyed.connect(window_gone)
-        return start
+        return setup.start
 
     def _forget_setup(self, pubkey: str, setup: QObject) -> None:
         if self._setups.get(pubkey) is setup:
@@ -374,10 +352,10 @@ class AccountController(QObject):
             return
         hosts = ", ".join(url.split("://", 1)[1] for url, _marker in STARTER_LIST)
         choice = ask(
-            self._window, title=_("Tell Nostr apps where your posts are?"),
-            message=_("Other Nostr apps find your notes and articles through a "
-                      "relay list, and this account doesn’t have one yet. MyEditor "
-                      "can publish one with its recommended relays: {hosts}."
+            self._window, title=_("Tell apps for Nostr where your posts are?"),
+            message=_("Other apps for Nostr find your posts through a relay list, and this "
+                      "account doesn’t have one yet. MyEditor can publish one with its "
+                      "recommended relays: {hosts}."
                       ).format(hosts=hosts),
             buttons=(Button(_("Not Now"), False, CANCEL),
                      Button(_("Publish Relay List"), True, DEFAULT)),
@@ -434,7 +412,7 @@ class AccountController(QObject):
         name = profile.display_name or profile.npub_short()
         choice = ask(
             self._window, title=_("Delete the private key kept on this computer?"),
-            message=_("{name} now signs with your signer app, which holds the same key. "
+            message=_("{name} now signs with your key app, which holds the same key. "
                       "MyEditor still keeps a copy of it on this computer. Deleting it "
                       "leaves the key only where you approve what is signed."
                       ).format(name=name),
@@ -478,9 +456,9 @@ class AccountController(QObject):
         elif has_key:
             confirmed = confirm_destructive(
                 self._window, title=title,
-                message=_("Your key stays in your signer app. MyEditor forgets this "
-                          "connection "
-                          "and deletes the copy of the key it keeps on this computer."),
+                message=_("Your key stays in your key app. MyEditor forgets this "
+                          "connection and deletes the copy of the key it keeps on this "
+                          "computer."),
                 action=_("Sign Out and Delete Key"), is_dark=self._is_dark(), nostr=True)
         elif profile.is_local:
             confirmed = confirm_destructive(
@@ -491,8 +469,8 @@ class AccountController(QObject):
         else:
             confirmed = confirm_destructive(
                 self._window, title=title,
-                message=_("Your key stays in your signer app. MyEditor only forgets "
-                          "this connection."),
+                message=_("Your key stays in your key app. MyEditor only forgets this "
+                          "connection."),
                 action=_("Sign Out"), is_dark=self._is_dark(), nostr=True)
         return bool(confirmed)
 

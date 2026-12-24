@@ -45,8 +45,7 @@ def backup(tmp_path):
 
 def create(tmp_path):
     return CreateAccountWindow(store=ProfileStore(tmp_path / "profiles.json"),
-                               vault=KeyVault(tmp_path / "keys.json"),
-                               connect_signer=lambda *a, **k: None, is_dark=False)
+                               vault=KeyVault(tmp_path / "keys.json"), is_dark=False)
 
 
 def restore(tmp_path):

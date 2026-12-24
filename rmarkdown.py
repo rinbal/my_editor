@@ -61,6 +61,7 @@ from doc_walk import (
     table_rows,
 )
 from export_html import safe_href
+from formulas import source as formula_source
 from image_safety import MAX_PICTURE_BYTES, data_uri_bytes, declared_size
 from markdown_writer import code_span, code_text, fenced_code, link_markdown, pipe_table
 import rich_text
@@ -161,7 +162,7 @@ class MediaLink:
         return link_markdown(self.label, self.url)
 
 
-def _render_runs_md(runs, copy_image, heading: bool = False) -> str:
+def _render_runs_md(runs, copy_image, heading: bool = False, cell: bool = False) -> str:
     parts = []
     link_parts: list[str] = []
     link = ""
@@ -171,7 +172,7 @@ def _render_runs_md(runs, copy_image, heading: bool = False) -> str:
             parts.append("[" + "".join(link_parts) + "](" + link + ")")
             link_parts.clear()
 
-    for text, fmt in runs:
+    for text, fmt, formula in formula_source.split_runs(runs):
         target = None
         if fmt.isImageFormat():
             target = copy_image(fmt.toImageFormat().name()) if copy_image else None
@@ -190,11 +191,54 @@ def _render_runs_md(runs, copy_image, heading: bool = False) -> str:
             else:
                 into.append(_UNAVAILABLE_MD)
             continue
+        if formula is not None:
+            tex = _formula_rmd(formula)
+            if cell:
+                # (Pandoc hands a pipe escaped for its table on to TeX, for
+                # which "\\|" is a double one.)
+                tex = _PIPE.sub(_pipe_by_name, tex)
+            if formula.display:
+                tex = _LINE_SEP * bool(into) + tex + _LINE_SEP
+            into.append(tex)
+            continue
         text = text.replace(_OBJ, "")
         if text:
             into.append(_render_text_run_md(text, fmt, heading and not href))
     close_link()
-    return "".join(parts)
+    return "".join(parts).removesuffix(_LINE_SEP)
+
+
+_PIPE = re.compile(r"\\[^|]|(\\?\|)(?=([A-Za-z]?))", re.S)
+_PIPES = {"|": "\\vert", "\\|": "\\Vert"}
+
+
+def _pipe_by_name(found: re.Match) -> str:
+    """A pipe as TeX's command for it. A space follows only where a letter
+    does: before the closing dollar one would end the formula for Pandoc."""
+    name = _PIPES.get(found.group(1))
+    return found.group(0) if name is None else name + " " * bool(found.group(2))
+
+# The environments TeX numbers equations in, which are no formula between
+# dollars to it: Pandoc takes them as they are ("raw_tex").
+_ENVIRONMENT = re.compile(
+    r"\s*\\begin\{((?:equation|align|gather|alignat)\*?)\}.*\\end\{\1\}\s*", re.S)
+
+
+def _formula_rmd(formula) -> str:
+    """A formula as Pandoc reads it, by the rule it has here. Its line
+    ends wait for what stands before each line of it (_tex_lines)."""
+    bare = formula.display and _ENVIRONMENT.fullmatch(formula.tex)
+    return (formula.tex.strip() if bare else formula.source).replace("\n", _LINE_SEP)
+
+
+def _ends_display(line: str) -> bool:
+    """Whether a written paragraph ends in a formula on a line of its own."""
+    return line.endswith("$$") or re.search(r"(?<!\\)\\end\{\w+\*?\}$", line) is not None
+
+
+def _tex_lines(content: str, before: str = "") -> str:
+    """``content`` with the lines of its formulas, each after ``before``."""
+    return content.replace(_LINE_SEP, "\n" + before)
 
 
 # What keeps a picture alone in its paragraph a picture: pandoc shows the
@@ -216,8 +260,8 @@ def _table_rmd(table: QTextTable, copy_image) -> list[str]:
     """A table as a pipe table (pandoc's), its first row the header; a
     line break in a cell, which a pipe table cannot hold, a space."""
     return pipe_table([
-        [" ".join(_render_runs_md(list(iter_block_runs(block)), copy_image, number == 0)
-                  for block in blocks).replace("\\\n", " ")
+        [" ".join(_render_runs_md(list(iter_block_runs(block)), copy_image, number == 0, True)
+                  for block in blocks).replace("\\\n", " ").replace(_LINE_SEP, " ")
          for blocks in cells]
         for number, cells in enumerate(table_rows(table))]).split("\n")
 
@@ -225,8 +269,14 @@ def _table_rmd(table: QTextTable, copy_image) -> list[str]:
 def _code_rmd(blocks) -> list[str]:
     """A code block (``blocks``: its lines) as a fenced one, in the quote
     it stands in."""
-    code = fenced_code("\n".join(code_text(block) for block in blocks),
-                       rich_text.code_info(blocks[0]))
+    code = "\n".join(code_text(block, described=False) for block in blocks)
+    if formula_source.is_math_code(blocks[0]):
+        # (Pandoc knows no code that is a formula; its lines without a
+        # blank one, which would end it.)
+        tex = "\n".join(line for line in code.split("\n") if line.strip())
+        code = _tex_lines(_formula_rmd(formula_source.whole(tex)))
+    else:
+        code = fenced_code(code, rich_text.code_info(blocks[0]))
     prefix = "> " * rich_text.quote_depth(blocks[0])
     return [(prefix + line).rstrip() if prefix else line for line in code.split("\n")]
 
@@ -252,8 +302,9 @@ def _list_item_md(block, copy_image) -> str:
         marker += " [x]"
     elif check == QTextBlockFormat.MarkerType.Unchecked:
         marker += " [ ]"
-    content = _render_runs_md(list(iter_block_runs(block)), copy_image)
-    return "    " * (depth - 1) + marker + " " + content
+    lead = "    " * (depth - 1) + marker + " "
+    content = _render_runs_md(iter_block_runs(block), copy_image)
+    return lead + _tex_lines(content, " " * len(lead))
 
 
 # A photo group in R Markdown: a fenced div of this class holding one
@@ -369,8 +420,8 @@ def document_to_rmd(doc, title: str, copy_image=None) -> str:
             if block.textList() is not None:
                 lines.append(prefix + _list_item_md(block, copy_image))
             else:
-                lines.append(prefix + _guard_line_start(
-                    _render_runs_md(list(iter_block_runs(block)), copy_image)))
+                lines.append(prefix + _tex_lines(_guard_line_start(
+                    _render_runs_md(iter_block_runs(block), copy_image)), prefix))
                 if _described_picture(block):
                     alone.add(len(lines) - 1)
             prev_kind = "quote"
@@ -391,7 +442,7 @@ def document_to_rmd(doc, title: str, copy_image=None) -> str:
             if prev_kind is not None and prev_kind != "blank":
                 lines.append("")
             content = _render_runs_md(list(iter_block_runs(block)), copy_image, True)
-            lines.append("#" * min(6, heading) + " " + content.strip())
+            lines.append("#" * min(6, heading) + " " + _tex_lines(content.strip()))
             lines.append("")
             prev_kind = "blank"
             continue
@@ -402,7 +453,8 @@ def document_to_rmd(doc, title: str, copy_image=None) -> str:
             content = _render_runs_md(runs, copy_image)
             if prev_kind in ("text", "quote"):
                 lines.append("")  # a list needs a blank line before it
-            lines.append("  " * (depth - 1) + "- " + content)
+            lead = "  " * (depth - 1) + "- "
+            lines.append(lead + _tex_lines(content, " " * len(lead)))
             prev_kind = "bullet"
             continue
 
@@ -422,12 +474,14 @@ def document_to_rmd(doc, title: str, copy_image=None) -> str:
             prev_kind = "blank"
             continue
 
-        content = _guard_line_start(
-            _render_runs_md(list(iter_block_runs(block)), copy_image))
+        content = _tex_lines(_guard_line_start(
+            _render_runs_md(iter_block_runs(block), copy_image)))
         if prev_kind == "text":
             # Keep the editor's line structure: hard break, not a merged
-            # paragraph and not a paragraph gap.
-            lines[-1] += "\\"
+            # paragraph and not a paragraph gap (none beside a formula on
+            # a line of its own).
+            if not (_ends_display(lines[-1]) or content.startswith(("$$", "\\begin{"))):
+                lines[-1] += "\\"
             alone.discard(len(lines) - 1)
         elif prev_kind in ("bullet", "quote"):
             # A blank line ends the list or quote (else the line joins it).

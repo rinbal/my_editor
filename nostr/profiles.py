@@ -33,7 +33,7 @@ import json
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Iterator, List, Optional
+from typing import Callable, Iterator, List, Optional
 
 import user_dirs
 from atomic_file import write_text
@@ -100,6 +100,10 @@ class ProfileStore:
         self._path = Path(path) if path is not None else profiles_file()
         self._profiles: dict[str, Profile] = {}
         self._default_pubkey: Optional[str] = None
+        # What choosing another account does, wherever it is chosen: the
+        # window's own switch, which takes everything of an account along.
+        self.on_chosen: Callable[[Profile], None] = \
+            lambda profile: self.set_default(profile.user_pubkey)
         self._load()
 
     # -- read --------------------------------------------------------------

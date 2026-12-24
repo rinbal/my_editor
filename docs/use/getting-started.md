@@ -65,4 +65,4 @@ Open any PDF with **File > Open…** (**⌘O** / **Ctrl+O**), or click one in th
 - [Save, export and print](save-export-print.md): HTML, PDF, Word-friendly formats and printing.
 - [Spreadsheets](spreadsheets.md) and [Privacy and safety](privacy.md), including locking a note with a password.
 - [Keyboard shortcuts](shortcuts.md), or **Help > Keyboard Shortcuts** in the app.
-- Want to publish what you write? [Publishing to Nostr](nostr/README.md) is optional and stays out of the way until you choose it.
+- Want to publish what you write? [Publish what you write](nostr/README.md) is optional and stays out of the way until you choose it, in the **Publish** menu. Your text is private until then.

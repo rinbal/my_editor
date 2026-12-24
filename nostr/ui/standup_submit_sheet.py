@@ -128,7 +128,7 @@ class SubmitSheet(QDialog):
                  edit_profile: Optional[Callable[[], None]] = None,
                  parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle(_("Submit to a Publication"))
+        self.setWindowTitle(_("Send to an Editorial Team"))
         make_sheet(self)
         self.setMinimumSize(420, 320)
         self._writer = writer
@@ -198,7 +198,7 @@ class SubmitSheet(QDialog):
         root = QVBoxLayout(self)
         root.setContentsMargins(20, 18, 20, 14)
         root.setSpacing(10)
-        self.heading = QLabel(_("Submit to a Publication"))
+        self.heading = QLabel(_("Send to an Editorial Team"))
         self.heading.setObjectName("title")
         root.addWidget(self.heading)
         self._pages = QStackedWidget()

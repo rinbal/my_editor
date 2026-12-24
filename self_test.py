@@ -139,6 +139,15 @@ def _editor() -> str:
     return "Markdown in and out"
 
 
+def _formulas() -> str:
+    # KaTeX in its engine, and one of its fonts.
+    from formulas import boxes, engine
+    fonts = boxes.formula(r"\sum_{n=1}^\infty \frac{1}{n^2}", True).fonts
+    if not fonts:
+        raise RuntimeError("a formula was set without a font")
+    return f"KaTeX {engine.VERSION}"
+
+
 def _multimedia() -> str:
     # Importing the module alone does not load its backend plugin. This
     # check catches a bundle missing the plugin or its FFmpeg libraries.
@@ -178,6 +187,7 @@ CHECKS: List[Check] = [
     ("modules", _modules),
     ("spelling", _spelling),
     ("editor", _editor),
+    ("formulas", _formulas),
     ("media playback", _multimedia),
     ("dictation", _dictation),
 ]

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Published view and Draft Relays in the document window.
 
-What must hold: the Drafts panel has Drafts and Published; Nostr > Draft
+What must hold: the Drafts panel has Drafts and Published; Publish > Account >
 Relays… is in the menu bar, enabled while an account is in use, and Nostr >
 Refresh Drafts while the panel is shown, named for its view; the Published
 view reads the relays only once it is shown, for the account in use;
@@ -35,7 +35,7 @@ app = QApplication(sys.argv[:1])
 import main_window
 import workspace_restore
 from nostr import crypto, events
-from nostr.article_details import ArticleDetails
+from types import SimpleNamespace
 from nostr.draft_relays import MoveOutcome, SaveOutcome
 from nostr.outbox.writer import WRITTEN, WriteOutcome
 from nostr.profiles import Profile
@@ -80,7 +80,7 @@ r = {"views": panel.views()}
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QMenu
 r["menu_bar_has_draft_relays"] = [m.title() for m in w.menuBar().findChildren(QMenu)
-                                  if w.act_draft_relays in m.actions()] == ["&Nostr"]
+                                  if w.act_draft_relays in m.actions()] == ["Account"]
 r["draft_relays_without_account"] = w.act_draft_relays.isEnabled()
 read_for = []
 view.model.set_account = lambda profile: read_for.append(
@@ -108,7 +108,6 @@ r["refresh_menu"] = [w.act_refresh_drafts.text(), w.act_refresh_drafts.isEnabled
                       if w.act_refresh_drafts in m.actions()]]
 panel.show_view("published")
 app.processEvents()
-r["read_once_shown"] = list(read_for)
 refreshed = []
 view.model.refresh = lambda: refreshed.append(True)
 w.act_refresh_drafts.trigger()
@@ -150,10 +149,15 @@ r["tab_text"] = w.tabs.tabText(w.tabs.currentIndex())
 r["details"] = [details.identifier, details.title, details.summary, details.image,
                 list(details.hashtags), details.published_at]
 r["markdown"] = w._publish_text(ed, "markdown")
-r["stash_defaults"] = list(w._stash_defaults_for(ed, None)[:3])
+choice = w._draft_choice(ed, alice)
+r["saved_as"] = [choice.kind.name, choice.title, choice.identifier, choice.summary]
 captured = workspace_restore.capture_editor_tab(ed)
-r["kept_for_restart"] = (ArticleDetails.from_tags(captured.article) == details
-                         and captured.article_author == pk)
+restored = SimpleNamespace()
+workspace_restore.restore_identity(restored, None, captured.article, captured.article_author,
+                                   draft_type=main_window.DraftBinding)
+r["kept_for_restart"] = (restored._published_article == details
+                         and restored._published_author == pk
+                         and details.publication.event_id == article["id"])
 # Another account in use: the tab is a plain document for it (review N8).
 bob_sk = crypto.generate_secret_key()
 bob_pk = events.sign_event({"kind": 1, "content": "", "tags": [], "created_at": 1},
@@ -164,7 +168,7 @@ w._profile_store.upsert(Profile(user_pubkey=bob_pk, bunker_pubkey="b" * 64,
 w._profile_store.set_default(bob_pk)
 other = w._article_details_of(ed)
 r["for_another_account"] = [other.identifier, other.published_at,
-                            list(w._stash_defaults_for(ed, None)[1:2])]
+                            w._draft_choice(ed, w._profile_store.default()).identifier]
 w._profile_store.set_default(pk)
 index = w.tabs.currentIndex()
 w.tabs.setCurrentIndex(0)
@@ -202,17 +206,19 @@ def test_the_published_view_and_draft_relays_in_the_window(tmp_path):
     # Entwürfe and Veröffentlicht; Einreichungen is the third only once a
     # server is set, which this window has not (plan 10.4, RG-M3-b 4).
     assert r["views"] == ["drafts", "published"]
-    # Nostr > Refresh Drafts: offered while the panel is shown, named for its
+    # View > Refresh Drafts: offered while the panel is shown, named for its
     # view, with the platform's own key, and it reads that view again (L8).
     assert not r["refresh_while_hidden"]
-    assert r["refresh_menu"] == ["Refresh Drafts", True, True, ["&Nostr"]]
-    assert r["refresh_published"] == ["Refresh Published Notes and Articles", [True]]
-    # Nostr > Draft Relays…, enabled while an account is in use (review N9).
+    assert r["refresh_menu"] == ["Refresh Drafts", True, True, ["&View"]]
+    assert r["refresh_published"] == ["Refresh Published", [True]]
+    # Publish > Account > Where Drafts Are Kept…, enabled while an account
+    # is in use (review N9).
     assert r["menu_bar_has_draft_relays"]
     assert not r["draft_relays_without_account"] and r["draft_relays_with_account"]
-    # The Published view reads the relays once it is shown, not before.
-    assert r["read_while_hidden"] == [] and r["read_with_drafts_shown"] == []
-    assert len(r["read_once_shown"]) == 1 and r["read_once_shown"][0]
+    # The Published view reads the relays once the panel is shown, not before:
+    # Drafts leaves out what is listed there.
+    assert r["read_while_hidden"] == []
+    assert len(r["read_with_drafts_shown"]) >= 1 and all(r["read_with_drafts_shown"])
     assert r["unnamed"] == []
     # Draft Relays...: a sheet on the window, for the account in use.
     assert r["sheets"] == 1 and r["sheet_modal"]
@@ -224,10 +230,10 @@ def test_the_published_view_and_draft_relays_in_the_window(tmp_path):
     assert r["details"] == ["my-post", "My Post", "In short", "https://img.example/c.png",
                             ["nostr"], 1700000000]
     assert r["markdown"].startswith("# Hello") and "The body." in r["markdown"]
-    assert r["stash_defaults"] == ["My Post", "my-post", "In short"]
+    assert r["saved_as"] == ["ARTICLE", "My Post", "my-post", "In short"]
     assert r["kept_for_restart"]
     assert r["for_another_account"][:2] == ["", None]          # no identifier, no date
-    assert r["for_another_account"][2] != ["my-post"]
+    assert r["for_another_account"][2] != "my-post"
     assert r["second_edit"] == [1, True]
     assert r["after_saved_as_another"] == 2
     assert r["note_tabs"] == 0
@@ -243,4 +249,4 @@ def test_the_guides_name_how_to_refresh_the_drafts_panel():
     shortcuts = (docs / "use" / "shortcuts.md").read_text(encoding="utf-8")
     drafts = (docs / "use" / "nostr" / "drafts.md").read_text(encoding="utf-8")
     assert "| Refresh the Drafts panel | **⌘R** | **F5** |" in shortcuts
-    assert "⟲" not in drafts and "Nostr > Refresh Drafts" in drafts
+    assert "⟲" not in drafts and "View > Refresh Drafts" in drafts

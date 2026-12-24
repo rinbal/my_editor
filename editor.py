@@ -23,7 +23,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QPainter, QTextBlockFormat, QTextCursor, QTextCharFormat, QColor, QClipboard, QPen,
     QTextOption, QImage, QPixmap, QTextDocument, QTextDocumentFragment, QTextFormat,
-    QDesktopServices, QFont, QKeyEvent, QKeySequence,
+    QDesktopServices, QFont, QKeyEvent, QKeySequence, QPalette,
 )
 from PySide6.QtWidgets import QTextEdit, QMenu, QApplication, QToolTip, QWidget
 from constants import (
@@ -31,6 +31,7 @@ from constants import (
     DARK_GUIDE, LIGHT_GUIDE, DARK_CURRENT_LINE, LIGHT_CURRENT_LINE, DARK_PAPER, LIGHT_PAPER,
 )
 from fonts import code_font, writing_font
+from formulas import editing as formula_editing, shown as formulas_shown
 from i18n import N_, _, ngettext
 import announce
 from doc_walk import (READ_MARKS, block_units, doc_length, doc_offset, iter_blocks, text_index,
@@ -2105,7 +2106,7 @@ class HtmlEditor(QTextEdit):
         self.window().activateWindow()
         self.setFocus()
 
-    @_named_step(N_("Note or Article"))
+    @_named_step(N_("Short Post or Article"))
     def insert_reference(self, uri: str) -> None:
         """The reference ``uri`` (``nostr:nevent1…``, ``nostr:naddr1…``) in
         a paragraph of its own, as written: readers show it as a card only
@@ -2375,6 +2376,15 @@ class HtmlEditor(QTextEdit):
                 return rich_text.footnote_text(self.document(), found.group(1))
         return ""
 
+    def _formula_tip(self, point) -> str:
+        """The formula at ``point``, set ("" for none)."""
+        cursor = self.cursorForPosition(point)
+        if not self._holds_structure() or "$" not in cursor.block().text():
+            return ""
+        return formulas_shown.tooltip(self.document(), cursor.position(),
+                                      QToolTip.palette().color(QPalette.ColorRole.ToolTipText),
+                                      self.devicePixelRatioF())
+
     def viewportEvent(self, event):
         if event.type() == QEvent.Type.Leave:
             self.photos.pointer.leave()
@@ -2385,7 +2395,8 @@ class HtmlEditor(QTextEdit):
                 return True
             href = self.anchorAt(event.pos())
             note = "" if href else self._footnote_tip(event.pos())
-            badge = None if href or note else self._badge_at(event.pos())
+            formula = "" if href or note else self._formula_tip(event.pos())
+            badge = None if href or note or formula else self._badge_at(event.pos())
             if badge is not None:
                 QToolTip.showText(event.globalPos(), badge.hint, self)
             elif href:
@@ -2393,6 +2404,8 @@ class HtmlEditor(QTextEdit):
                        else _("Ctrl+click to open"))
                 QToolTip.showText(event.globalPos(),
                                   link_url.display_href(href) + "\n" + how, self)
+            elif formula:
+                QToolTip.showText(event.globalPos(), formula, self)
             elif note:
                 how = (_("Command-click to go to the note") if sys.platform == "darwin"
                        else _("Ctrl+click to go to the note"))
@@ -2420,6 +2433,15 @@ class HtmlEditor(QTextEdit):
         rich_text.toggle_quote(cursor)
         self.setTextCursor(cursor)
         self.viewport().update()
+
+    @_named_step(N_("Equation"))
+    def insert_equation(self) -> None:
+        """Insert > Equation: a formula at the caret, or the words selected
+        as one (formulas.editing)."""
+        cursor = self.textCursor()
+        formula_editing.insert(cursor)
+        self.setTextCursor(cursor)
+        self.ensureCursorVisible()
 
     @_named_step(N_("Divider"))
     def insert_divider(self) -> None:
@@ -2947,6 +2969,15 @@ class HtmlEditor(QTextEdit):
                     rich_text.set_tick(cursor.block(), rich_text.UNTICKED)
             self.setTextCursor(cursor)
             return True
+        if key in (Qt.Key_Return, Qt.Key_Enter) and self._holds_structure() \
+                and "$$" in block.text() and e.modifiers() & ~Qt.KeypadModifier in (
+                    Qt.NoModifier, Qt.ShiftModifier):
+            # In a formula on lines of its own: its next line.
+            with self._typing(TYPED, cursor):
+                handled = formula_editing.on_return(cursor)
+            if handled:
+                self.setTextCursor(cursor)
+                return True
         heading = block.blockFormat().headingLevel()
         if heading and e.key() in (Qt.Key_Return, Qt.Key_Enter) and plain:
             # Return at the end of a heading starts a Body paragraph, the

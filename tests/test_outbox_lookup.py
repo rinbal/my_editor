@@ -166,12 +166,27 @@ def test_a_finished_query_is_let_go_of_by_its_parent_and_goes_once():
     gone = []
     query.destroyed.connect(lambda *_: gone.append(True))
     pool.subs[0].answer(A)
-    settle()
     assert len(results) == 1
     assert query.parent() is None              # its delete is the only way it goes
     del owner                                  # the parent goes before the event loop runs
+    settle()
     QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
     assert gone == [True]
+
+
+def test_a_query_outlives_an_answer_that_lets_go_of_the_object_that_asked():
+    """It ran into its own deletion, and the app ended: the query's timeout
+    was still under way when the object it belonged to went."""
+    held, gone, pool = [QObject()], [], HandPool()
+    lookup.fetch_replaceable(pool, [A], kind=10002, author=PK, parent=held[0],
+                             on_done=lambda _found: held.clear()
+                             ).destroyed.connect(lambda *_: gone.append(True))
+    pool.subs[0].answer(A)
+    assert not held and not gone
+    settle()
+    QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert gone == [True]
+
 
 # -- the real Subscription reports each relay's end once ------------------------------------
 

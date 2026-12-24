@@ -37,7 +37,7 @@ from nostr import crypto, events  # noqa: E402
 from nostr.draft_store import DraftStore  # noqa: E402
 from nostr.draft_sync import DraftSync  # noqa: E402
 from nostr.drafts import (  # noqa: E402
-    DraftWrapMeta, build_draft_wrap, supersedes, wrap_time,
+    DraftWrapMeta, build_draft_wrap, note_version, supersedes, wrap_time,
 )
 
 SK = bytes.fromhex("3c" * 32)
@@ -65,7 +65,8 @@ def test_two_saves_within_a_second_get_later_and_later_times():
 
 
 def test_a_new_version_is_dated_after_the_newest_known_one():
-    assert wrap_time(PK, "known", after=4_000_000_000) == 4_000_000_001
+    note_version(PK, "known", 4_000_000_000)
+    assert wrap_time(PK, "known") == 4_000_000_001
 
 
 def test_built_wraps_of_one_draft_never_share_a_time():

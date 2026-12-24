@@ -24,6 +24,7 @@ from tests.imports_fakes import (
     make_factory,
     make_item,
 )
+from tests.media_fakes import NoDraftSaves
 from tests.outbox_fakes import FakeRelayDirectory, settle
 
 
@@ -95,9 +96,10 @@ def test_the_editor_save_passes_no_expiration(monkeypatch):
     monkeypatch.setattr(main_window, "DraftPublishJob", RecordingJob)
     host = types.SimpleNamespace(
         _is_stash_in_flight_for=lambda _ed: False, _relay_pool=None,
+        _note_versions=lambda *_which: None,
         _relay_directory=FakeRelayDirectory(), _session_pool=None,
         _entitled_relays=lambda: (), status=types.SimpleNamespace(showMessage=print),
-        _attach_active_stash=lambda _ed, _job: None)
+        _attach_active_stash=lambda _ed, _job: None, _draft_saves=NoDraftSaves())
     host._draft_job = types.MethodType(MainWindow._draft_job, host)
     choice = types.SimpleNamespace(identifier="rss-0123456789abcdef")
     inner = {"kind": 30023, "content": "An edited import", "tags": [["d", "x"]],

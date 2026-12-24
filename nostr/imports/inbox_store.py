@@ -53,10 +53,10 @@ CHECK_INTERVAL = 15 * 60
 MAX_BACKOFF = 24 * 60 * 60
 _log = logging.getLogger(__name__)
 
+# The most posts kept of one website, its newest: enough for all of a
+# blog, and about as many as one answer can carry. The list says so when
+# it holds this many (SourceRow.full).
 MAX_STORED_POSTS = 5000
-# The newest posts of one answer that are kept, as STANDUP reads them: a
-# feed longer than this is not refused, its oldest posts are left out.
-MAX_PER_ANSWER = 500
 MAX_BODY_BYTES = 256 * 1024
 FUTURE_GRACE = 5 * 60
 CHECK_LEASE = 120
@@ -82,8 +82,8 @@ JOB_FINISHED = ("stopped", "partial", "completed")
 ROW_PENDING, ROW_DONE, ROW_EXISTING, ROW_FAILED = "pending", "done", "existing", "failed"
 
 INBOX_FULL = _(
-    "This source has reached its inbox limit. Unsubscribe and follow it again to "
-    "start a fresh inbox; your drafts are kept.")
+    "The list of this website is full. Stop following it and add it again to start a new "
+    "one; your drafts are kept.")
 
 
 class Conflict(Exception):
@@ -110,6 +110,11 @@ class SourceRow:
     feed_title: str = ""
     new_count: int = 0
     older_count: int = 0
+    kept: int = 0               # posts of it in every state
+
+    @property
+    def full(self) -> bool:
+        return self.kept >= MAX_STORED_POSTS
 
     @property
     def display_title(self) -> str:
@@ -162,11 +167,11 @@ class IngestResult:
 
 @dataclass(frozen=True)
 class View:
-    """What a list shows: a smart list, or one source's new or older posts."""
+    """What a list shows: a smart list, or the posts of one source that wait."""
 
     scope: str                    # INBOX | OLDER_POSTS | IMPORTED | SKIPPED_POSTS | "source"
     source_key: str = ""
-    source_state: str = NEW       # for a source: NEW or OLDER
+    source_state: str = ""        # for a source: only its NEW or its OLDER ones
 
 
 @dataclass
@@ -385,11 +390,9 @@ class InboxStore:
         return self._source(row, self._source_counts(key)) if row else None
 
     def _source_counts(self, key: Optional[str] = None) -> Dict[str, Dict[str, int]]:
-        sql = ("SELECT source_key, state, COUNT(*) AS n FROM items "
-               "WHERE state IN ('new', 'older')")
-        args: tuple = ()
+        sql, args = "SELECT source_key, state, COUNT(*) AS n FROM items", ()
         if key is not None:
-            sql += " AND source_key = ?"
+            sql += " WHERE source_key = ?"
             args = (key,)
         found: Dict[str, Dict[str, int]] = {}
         for row in self._db.execute(sql + " GROUP BY source_key, state", args):
@@ -406,7 +409,8 @@ class InboxStore:
             next_check=row["next_check"], failures=row["failures"], error=row["error"],
             paused=bool(row["paused"]), etag=row["etag"], last_modified=row["last_modified"],
             final_url=row["final_url"], site_url=row["site_url"], feed_title=row["feed_title"],
-            new_count=mine.get(NEW, 0), older_count=mine.get(OLDER, 0))
+            new_count=mine.get(NEW, 0), older_count=mine.get(OLDER, 0),
+            kept=sum(mine.values()))
 
     def set_paused(self, key: str, paused: bool) -> None:
         with self._db:
@@ -506,7 +510,7 @@ class InboxStore:
                 unseen[d_tag] = item
         # The newest of the answer, and only as many as the inbox has room
         # for (engine review L7: a long feed was refused whole).
-        room = min(MAX_PER_ANSWER, MAX_STORED_POSTS - len(known))
+        room = MAX_STORED_POSTS - len(known)
         if unseen and room <= 0:
             self.record_failure(key, INBOX_FULL)
             return IngestResult(error=INBOX_FULL)
@@ -607,7 +611,9 @@ class InboxStore:
 
     def _view_filter(self, view: View) -> Tuple[List[str], list]:
         if view.scope == "source":
-            return ["i.source_key = ?", "i.state = ?"], [view.source_key, view.source_state]
+            states = [view.source_state] if view.source_state else [NEW, OLDER]
+            return (["i.source_key = ?", f"i.state IN ({', '.join('?' * len(states))})"],
+                    [view.source_key, *states])
         if view.scope == IMPORTED:
             return [f"i.state IN ({', '.join('?' * len(IMPORTED_STATES))})"], list(IMPORTED_STATES)
         state = {INBOX: NEW, OLDER_POSTS: OLDER, SKIPPED_POSTS: SKIPPED}[view.scope]
@@ -680,6 +686,11 @@ class InboxStore:
         return [row["d_tag"] for row in self._db.execute(
             f"SELECT DISTINCT d_tag FROM items WHERE state IN ({marks})", tuple(states))]
 
+    def d_tags_of(self, source_key: str) -> List[str]:
+        """Identifiers of every post kept of one source, in any state."""
+        return [row["d_tag"] for row in self._db.execute(
+            "SELECT d_tag FROM items WHERE source_key = ?", (source_key,))]
+
     # -- skip and undo ---------------------------------------------------------
 
     def skip(self, source_key: str, d_tag: str, revision: int) -> int:
@@ -747,26 +758,29 @@ class InboxStore:
                     changed += cursor.rowcount
                     for d_tag in chunk:
                         self._ledger(d_tag, state, now)
-                    changed += self._settle_failed(chunk)
+                    changed += self._settle_rows(chunk)
         return changed
 
-    def _settle_failed(self, d_tags: Sequence[str]) -> int:
-        """A post that failed in an import and exists now (imported again,
-        here or in the other app) is no longer a failure of that import
-        (CP2 review N8: it read "Failed" in Imported, and the import kept
+    def _settle_rows(self, d_tags: Sequence[str]) -> int:
+        """A post that failed or still waits in an import and exists now
+        (imported again, here or in the other app) is done in that import
+        too (CP2 review N8: it read "Failed" in Imported, and the import kept
         saying "1 failed"). An import left with nothing failed or to do is
         complete. A running import keeps its own rows. Returns how many
         rows changed."""
         marks = ", ".join("?" * len(d_tags))
         cursor = self._db.execute(
-            f"UPDATE job_rows SET status = ?, error = '' WHERE status = ? "
+            f"UPDATE job_rows SET status = ?, error = '', signed_event = NULL, snapshot = NULL "
+            f"WHERE status IN (?, ?) "
             f"AND d_tag IN ({marks}) AND job_id IN (SELECT id FROM jobs WHERE status IN "
-            f"('partial', 'paused', 'stopped'))", (ROW_EXISTING, ROW_FAILED, *d_tags))
+            f"('partial', 'paused', 'stopped'))",
+            (ROW_EXISTING, ROW_FAILED, ROW_PENDING, *d_tags))
         if cursor.rowcount:
             self._db.execute(
-                "UPDATE jobs SET status = 'completed', updated_at = ? WHERE status = "
-                "'partial' AND NOT EXISTS (SELECT 1 FROM job_rows WHERE job_id = jobs.id AND "
-                "status IN (?, ?))", (self._now(), ROW_FAILED, ROW_PENDING))
+                "UPDATE jobs SET status = 'completed', updated_at = ? WHERE status IN "
+                "('partial', 'paused') AND NOT EXISTS (SELECT 1 FROM job_rows WHERE "
+                "job_id = jobs.id AND status IN (?, ?))",
+                (self._now(), ROW_FAILED, ROW_PENDING))
         return cursor.rowcount
 
     def mark_imported(self, d_tag: str, state: str = DRAFTED) -> None:

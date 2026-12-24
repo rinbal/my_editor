@@ -88,7 +88,7 @@ def stylesheet(is_dark: bool) -> str:
     accent = r.selection
     ok = r.success
     err = r.error
-    link, ring = r.ink, r.focus
+    ring = r.focus
     # A pull-down keeps room for its arrow after its title: the arrow, and
     # as much space again before it (a pixel less with the focus ring, so
     # it keeps its size). It is as wide as that, not the width a short
@@ -131,19 +131,27 @@ def stylesheet(is_dark: bool) -> str:
         background: {field}; color: {fg}; border: 2px solid {ring};
         padding: 5px {arrow_room - 1}px 5px 13px;
     }}
-    QPushButton#link {{
-        border: {LINK_EDGE}px solid transparent; border-radius: 3px; background: transparent;
-        color: {link}; padding: 0px; min-width: 0;
-    }}
-    QPushButton#link:hover {{ text-decoration: underline; }}
-    QPushButton#link:focus {{ border-color: {appearance.roles(is_dark).focus}; }}
-    QPushButton#link[tone="destructive"] {{ color: {r.error}; }}
-    QPushButton#link:disabled {{ color: {muted}; }}
-    QRadioButton {{ font-weight: 600; }}
+    {link_stylesheet(is_dark)}
+    QRadioButton {{ font-weight: 600; color: {fg}; background: transparent; }}
     QProgressBar {{
         background: {field}; border: 1px solid {border}; border-radius: 3px; max-height: 6px;
     }}
     QProgressBar::chunk {{ background: {accent}; border-radius: 2px; }}
+    """
+
+
+def link_stylesheet(is_dark: bool) -> str:
+    """The look of a :func:`link_button`."""
+    r = appearance.roles(is_dark)
+    return f"""
+    QPushButton#link, QPushButton#link:hover, QPushButton#link:pressed {{
+        border: {LINK_EDGE}px solid transparent; border-radius: 3px; background: transparent;
+        color: {r.ink}; padding: 0px; min-width: 0;
+    }}
+    QPushButton#link:hover {{ text-decoration: underline; }}
+    QPushButton#link:focus {{ border-color: {r.focus}; }}
+    QPushButton#link[tone="destructive"] {{ color: {r.error}; }}
+    QPushButton#link:disabled {{ color: {r.muted}; }}
     """
 
 
@@ -467,6 +475,8 @@ class AssistantWindow(QDialog):
         # Where the focus fell when a button dimmed itself and no action
         # could take it yet (see _on_focus_moved).
         self._fell_to: Optional[QWidget] = None
+        # Whether it was on something that made way for the row laid out last.
+        self._focus_was_gone = False
         QApplication.instance().focusChanged.connect(self._on_focus_moved)
 
         self._stack = _ShownPageStack()
@@ -536,9 +546,24 @@ class AssistantWindow(QDialog):
         return (action is not None and shiboken6.isValid(action)
                 and action.isEnabled() and not action.isHidden())
 
+    def _focus(self) -> QWidget:
+        """Where this window's focus is, the window itself for nowhere.
+        Asked of the window, so it is right behind another one too."""
+        return self.focusWidget() or self
+
+    def _focus_is_gone(self) -> bool:
+        """Whether nothing a person can see in this window has its focus."""
+        focus = self._focus()
+        return focus is self or not focus.isVisibleTo(self)
+
     def _give_owed_focus(self) -> None:
-        if (self._fell_to is not None and QApplication.focusWidget() is self._fell_to
-                and self._action_can_take_focus()):
+        if self._focus_was_gone and (self._focus_is_gone()
+                                     or self._focus() in self._button_widgets):
+            # Its field or button made way for what is shown now, and Qt
+            # chose nothing, or just the first button of the new row.
+            self._fell_to = self._focus()
+        self._focus_was_gone = False
+        if self._fell_to is self._focus() and self._action_can_take_focus():
             self._fell_to = None
             self._action.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -650,6 +675,8 @@ class AssistantWindow(QDialog):
         default button last. A menu as the handler makes a pull-down
         button; the menu stays the page's, the button goes with the row."""
         specs = list(specs)
+        self._focus_was_gone = (self._focus_is_gone()
+                                or self._focus() in self._button_widgets)
         for widget in self._button_widgets:
             self._button_row.removeWidget(widget)
             # Hidden now, deleted later: a button from the previous page

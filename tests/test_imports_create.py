@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Creating drafts from the Imports window.
+"""Creating drafts from the Import tab.
 
 The actions apply to the checked posts, or to the open one when none is
 checked (Mail's rule). Each source's defaults for new drafts apply
@@ -24,13 +24,14 @@ from nostr.imports.subscriptions import FeedSubscriptionStore
 from nostr.imports_controller import ImportsController
 from nostr.ui.flow_layout import FlowLayout
 from nostr.ui.imports_actions import EXPIRY_NOTE, create_label, signer_note
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_tab import ImportsTab
 from tests.accessibility import unnamed_controls
-from tests.imports_fakes import FakeCatalogue, FakeFetcher, inline_run_blocking
+from tests.imports_fakes import (
+    FakeCatalogue, FakeFetcher, inline_run_blocking, make_item)
 from tests.outbox_fakes import FakeRelayDirectory, settle
 from tests.test_imports_jobs import FakeItemJob
 from tests.test_imports_subscriptions import FakeRelay, FakeScheduler, FakeSessionPool
-from tests.test_imports_window import NOW, FakeChecker, Images, fill, JOURNAL, FIELD
+from tests.test_imports_tab import NOW, FakeChecker, Images, fill, JOURNAL, FIELD
 from tests.widget_lifetime import delete_new_windows
 
 
@@ -42,6 +43,8 @@ def _windows_deleted():
 
 
 PK = "ab" * 32
+PROFILE = SimpleNamespace(user_pubkey=PK, bunker_relays=[], display_name="Ada", signer="remote",
+                          is_local=False)
 
 
 class Jobs:
@@ -57,7 +60,7 @@ class Jobs:
 
 
 def make_controller(tmp_path, jobs, *, signer="remote", catalogue=None,
-                    entitled_relays=None):
+                    entitled_relays=None, account=True):
     relay = FakeRelay()
     store = FeedSubscriptionStore(
         session_pool=FakeSessionPool(), relay_pool=None,
@@ -70,6 +73,8 @@ def make_controller(tmp_path, jobs, *, signer="remote", catalogue=None,
         checker_factory=lambda inbox: FakeChecker(),
         catalogue_factory=lambda inbox: catalogue or FakeCatalogue(),
         item_job_factory=jobs.factory, entitled_relays=entitled_relays)
+    if not account:
+        return controller
     controller.account_changed(SimpleNamespace(user_pubkey=PK, bunker_relays=[],
                                                display_name="Ada", signer=signer))
     settle()
@@ -85,7 +90,7 @@ def jobs():
 @pytest.fixture
 def window(tmp_path, jobs):
     controller = make_controller(tmp_path, jobs)
-    win = ImportsWindow(controller)
+    win = ImportsTab(controller)
     win.resize(1180, 760)
     win.show()
     settle()
@@ -102,14 +107,14 @@ def bar(win):
 class TestTheBar:
     def test_the_open_post_when_none_is_checked(self, window):
         assert window.action_bar.isVisibleTo(window)
-        assert bar(window).create.text() == "Create Draft"
+        assert bar(window).create.text() == "Add as Draft"
         assert bar(window).create.isEnabled()
 
     def test_the_checked_posts(self, window):
         model = window.posts.model_
         model.set_checked(0, True)
         model.set_checked(1, True)
-        assert bar(window).create.text() == "Create 2 Drafts"
+        assert bar(window).create.text() == "Add 2 as Drafts"
 
     def test_how_long_an_imported_draft_is_kept_is_said_here(self, window):
         assert bar(window).note.text().startswith(EXPIRY_NOTE)
@@ -119,17 +124,17 @@ class TestTheBar:
         model = window.posts.model_
         model.set_checked(0, True)
         model.set_checked(1, True)
-        assert ("Your signer app may ask up to 4 times, twice for each draft and once for each "
+        assert ("Your key app may ask up to 4 times, twice for each draft and once for each "
                 "image.") in bar(window).note.text()
 
     def test_a_key_kept_here_never_asks(self, tmp_path, jobs):
         controller = make_controller(tmp_path, jobs, signer="local")
-        win = ImportsWindow(controller)
+        win = ImportsTab(controller)
         assert bar(win).note.text() == EXPIRY_NOTE
         controller.account_changed(None)
 
     def test_nothing_to_import_no_bar(self, window):
-        window.sidebar.select("list", "imported")
+        window.show_place("list", "imported")
         assert not window.action_bar.isVisibleTo(window)
 
 
@@ -186,7 +191,7 @@ class TestCreating:
         # The post being imported says so and cannot be chosen again.
         model = window.posts.model_
         assert model.word_for(model.post(0)) == "Importing"
-        assert bar(window).create.text() == "Create Draft"
+        assert bar(window).create.text() == "Add as Draft"
         assert not bar(window).create.isEnabled()
         # Another post waits until this import is done.
         window.posts.setCurrentIndex(model.index(1))
@@ -203,10 +208,59 @@ class TestCreating:
         settle()
         assert len(jobs.kwargs) == 1
 
-    def test_a_window_that_only_shows_creates_nothing(self, tmp_path, jobs):
+    def test_without_an_account_it_is_asked_for_and_the_ticks_stay(self, tmp_path, jobs):
+        controller = make_controller(tmp_path, jobs, account=False)
+        controller.begin_guest()
+        opened = controller.open_posts(kind="file", label="blog.xml", items=[
+            make_item("One", guid="1"), make_item("Two", guid="2")])
+        win = ImportsTab(controller)
+        win.show_place("file", opened.id)
+        win.posts.model_.set_checked(0, False)
+        needed = []
+        win.account_needed.connect(lambda: needed.append(True))
+        assert bar(win).create.text() == "Add as Draft" and bar(win).create.isEnabled()
+        bar(win).create.click()
+        assert needed == [True] and jobs.kwargs == []
+        controller.account_changed(PROFILE)
+        settle()
+        assert win.place == ("file", opened.id)
+        assert [p.title for p in win.posts.model_.checked()] == ["Two"]
+        win.account_came()
+        settle()
+        assert [kw["items"][0].title for kw in jobs.kwargs] == ["Two"]
+        controller.account_changed(None)
+
+    def test_an_account_that_follows_the_website_already_makes_nothing_unasked(
+            self, tmp_path, jobs):
+        """At another address: its own list of the website is shown then,
+        and the open post of it was not the one chosen."""
+        mine = make_controller(tmp_path, jobs)
+        person = mine._profile
+        mine.account_changed(None)
+        controller = make_controller(tmp_path, jobs, account=False)
+        controller.begin_guest()
+        items = [make_item(title, guid=f"{JOURNAL}-{title}", published_at=NOW - 60)
+                 for title in ("Self-custody", "Small blogs")]
+        address = JOURNAL.replace("https://", "http://www.")
+        result = SimpleNamespace(url=address, feed=SimpleNamespace(
+            title="", link=None, items=items))
+        key = controller.follow(address, result=result)
+        win = ImportsTab(controller)
+        win.show_place("source", key)
+        win.posts.model_.set_checked(1, True)
+        win.create_drafts()
+        controller.account_changed(person)
+        settle()
+        win.account_came()
+        settle()
+        assert len(controller.sources()) == 2 and jobs.started == []
+        controller.account_changed(None)
+        settle()
+
+    def test_a_tab_that_only_shows_creates_nothing(self, tmp_path, jobs):
         controller = make_controller(tmp_path, jobs)
         controller.read_only = True
-        win = ImportsWindow(controller)
+        win = ImportsTab(controller)
         win.create_drafts()
         assert jobs.kwargs == []
         assert not bar(win).create.isEnabled()
@@ -243,12 +297,12 @@ def test_the_bar_and_its_options_have_names(window):
 
 
 def test_words():
-    assert create_label(0) == "Create Draft"
-    assert create_label(1) == "Create Draft"
-    assert create_label(5) == "Create 5 Drafts"
+    assert create_label(0) == "Add as Draft"
+    assert create_label(1) == "Add as Draft"
+    assert create_label(5) == "Add 5 as Drafts"
     assert signer_note(0) == ""
-    assert signer_note(1).startswith("Your signer app may ask once.")
-    assert signer_note(5).startswith("Your signer app may ask up to 5 times, twice for each "
+    assert signer_note(1).startswith("Your key app may ask once.")
+    assert signer_note(5).startswith("Your key app may ask up to 5 times, twice for each "
                                      "draft")
 
 
@@ -305,7 +359,7 @@ class TestWhatExistsAlready:
     def test_an_imported_post_is_left_alone(self, tmp_path, jobs):
         from nostr.imports.snapshots import identifier_of
         controller = make_controller(tmp_path, jobs)
-        win = ImportsWindow(controller)
+        win = ImportsTab(controller)
         model = win.posts.model_
         first, second = model.post(0), model.post(1)
         controller.catalogue.existing = {first.d_tag: "drafted"}
@@ -321,12 +375,15 @@ class TestWhatExistsAlready:
     def test_no_answer_means_nothing_is_signed(self, tmp_path, jobs):
         catalogue = FakeCatalogue(unavailable="Couldn't check your existing drafts.")
         controller = make_controller(tmp_path, jobs, catalogue=catalogue)
-        win = ImportsWindow(controller)
+        win = ImportsTab(controller)
         win.create_drafts()
         settle()
         assert jobs.kwargs == []
         job = controller.activity()
         assert (job.status, job.error) == ("paused", "Couldn't check your existing drafts.")
+        # Said where the person looks, with the button that tries again.
+        assert win.banner.label.text() == "Couldn't check your existing drafts."
+        assert win.banner.action.text() == "Resume"
         win._show_job_card()
         assert "Couldn't check your existing drafts." in win.job_card.problem.text()
         win.job_card.hide()

@@ -62,7 +62,10 @@ from PySide6.QtGui import (
 
 from doc_walk import doc_length, iter_blocks
 from fonts import names_monospace
+from formulas.page import as_words, unused_mark
+from formulas.source import a_page_was_read, soft_lines
 from link_url import normalize_link_input
+from markdown_scan import formulas
 from markdown_writer import PASTE_FEATURES, document_to_markdown, image_markdown, read_markdown
 import rich_text
 
@@ -98,13 +101,26 @@ _INLINE_SIGNS = (re.compile(r"\*\*[^*\n]+\*\*"), re.compile(r"\[[^\]\n]+\]\([^)\
 
 
 def looks_like_markdown(text: str) -> bool:
-    """Whether plain text carries at least two signs of Markdown."""
+    """Whether plain text carries at least two signs of Markdown, or a
+    formula on lines of its own, whose lines belong together."""
     text = text or ""
+    if any(_ON_LINES.fullmatch(text, *_whole_lines(text, formula))
+           for formula in formulas(text) if formula.display and "\n" in formula.source):
+        return True
     signs = len(_LINE_SIGNS.findall(text))
     if signs >= 2:
         return True
     signs += sum(1 for pattern in _INLINE_SIGNS if pattern.search(text))
     return signs >= 2
+
+
+_ON_LINES = re.compile(r"[ \t>]*\$\$[\s\S]*\$\$[ \t]*")
+
+
+def _whole_lines(text: str, formula) -> Tuple[int, int]:
+    """From where ``formula``'s first line starts to where its last ends."""
+    end = text.find("\n", formula.end)
+    return text.rfind("\n", 0, formula.start) + 1, len(text) if end < 0 else end
 
 
 # --------------------------------------------------------------------------- #
@@ -366,9 +382,12 @@ def markdown_from_html(html: str, *, language: str = "") -> Tuple[str, int]:
     """HTML as the Markdown it can be, and how many pictures had to be left
     out. ``language`` is the code language when the source named one for
     all of it (VS Code)."""
-    prepared = _marked_checkboxes(_marked_code_blocks(_word_lists(html or "")))
+    dollar = unused_mark(html or "")
+    prepared = _marked_checkboxes(_marked_code_blocks(_word_lists(as_words(html or "", dollar))))
     doc = _InertDocument()
     doc.setHtml(prepared)
+    a_page_was_read(doc, dollar)
+    soft_lines(doc)
     _make_code_blocks(doc, language)
     _make_checklists(doc)
     _tidy_text(doc)

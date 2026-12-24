@@ -162,18 +162,6 @@ def test_both_are_sheets_on_their_window(tmp_path, make):
     sheet.close()
 
 
-def test_the_window_opens_them_as_sheets_and_takes_back_what_changed():
-    import inspect
-    from main_window import MainWindow
-    for handler in (MainWindow._open_publish_article, MainWindow._open_publish_note):
-        source = inspect.getsource(handler)
-        assert "dialog.open()" in source and ".exec()" not in source
-    article_source = inspect.getsource(MainWindow._open_publish_article)
-    assert "dialog.finished.connect" in article_source
-    # A note is composed for sharing: nothing goes back to the document.
-    assert "finished" not in inspect.getsource(MainWindow._open_publish_note)
-
-
 def test_what_changed_goes_back_when_the_sheet_closes_published_or_not(tmp_path):
     from main_window import MainWindow
     from editor import HtmlEditor
@@ -205,7 +193,7 @@ def test_labels_are_sentence_case_with_a_colon_on_the_platforms_side(tmp_path):
     form = sheet._form
     words = [label.text() for label in sheet._labels if label.text()]
     assert words == ["Title:", "Summary:", "Hashtags:", "Cover image:", "People:",
-                     "Link name:", "Cover image address:"]
+                     "Web address:", "Cover image address:"]
     assert all(word == word[0] + word[1:].lower() for word in words)
     trailing = Qt.AlignmentFlag.AlignRight if sys.platform == "darwin" \
         else Qt.AlignmentFlag.AlignLeft
@@ -327,7 +315,9 @@ def test_an_article_this_computer_published_says_update_and_try_again_after_a_fa
     record.remember(PK, "t", 1_700_000_000)
     sheet = article(tmp_path, default_title="T", default_slug="t", first_publications=record)
     assert sheet._publish_btn.text() == "Update"
+    assert sheet._public.words.text() == "After this, everyone sees your changes."
     sheet._publish("t", sheet._body, 1_700_000_000)
+    assert sheet.posted_changes
     sheet._on_completed([("wss://a.example", False, "publish timeout")])
     assert sheet._publish_btn.text() == "Try Again"
     # Red team K5: another link name is another article, never tried before.
@@ -365,7 +355,7 @@ def test_no_relay_taking_it_is_one_title_one_sentence_and_try_again(tmp_path, ca
     sheet = make(tmp_path, default_title="T") if make is article else make(tmp_path)
     _start(sheet)
     sheet._on_completed(results)
-    what = "Your article wasn’t published" if make is article else "Your note wasn’t published"
+    what = "Your article wasn’t published" if make is article else "Your short post wasn’t published"
     assert sheet._status.shown == (what, sentence)
     assert "relay" not in sheet._status.text() and "example" not in sheet._status.text()
     assert all(url in sheet._status.toolTip() for url, _ok, _m in results)
@@ -402,15 +392,15 @@ def test_try_again_after_an_edit_signs_the_new_text(tmp_path, captured):
 
 @pytest.mark.parametrize("make", [article, note])
 @pytest.mark.parametrize("reason, words, sentence", [
-    ("timed out waiting for signer", "", "Your signer app didn’t answer: open it and try again."),
+    ("timed out waiting for signer", "", "Your key app didn’t answer: open it and try again."),
     ("user rejected the request", "",
-     "Your signer app declined the request: allow it there and try again."),
+     "Your key app declined the request: allow it there and try again."),
     ("invalid event: bad tags", "",
-     "Your signer app ran into a problem: open it and try again."),
-    ("signed event does not match the request", "Your signer app signed something other than "
-     "what was asked: nothing was sent, so try again.",
-     "Your signer app signed something other than what was asked: nothing was sent, so try "
-     "again."),
+     "Your key app ran into a problem: open it and try again."),
+    ("signed event does not match the request", "Your key app signed something other than "
+                                                "what was asked: nothing was sent, so try "
+                                                "again.",
+     "Your key app signed something other than what was asked: nothing was sent, so try again."),
 ])
 def test_a_publish_the_signer_did_not_sign_is_said_plainly(tmp_path, captured, make, reason,
                                                           words, sentence):
@@ -444,8 +434,8 @@ def test_every_control_is_named_and_tab_goes_top_to_bottom(tmp_path):
     left_to_right = sorted((sheet._cancel_btn, sheet._publish_btn), key=lambda b: b.x())
     assert chain[:14] == [
         "Title", "Summary", "Remove bitcoin", "Hashtags", "Choose Cover Image",
-        "Remove Carol", "Add Co-Author…", "Hide Details", "Link name",
-        "Cover image address", "2 suggestions", "Publishing as DrShift"] + [
+        "Remove Carol", "Add Co-Author…", "Hide Details", "Web address",
+        "Cover image address", "2 suggestions", "Under the name DrShift"] + [
             b.text() for b in left_to_right]
     sheet.close()
 
@@ -535,7 +525,7 @@ def test_an_articles_identifier_is_its_link_name_wherever_it_is_named():
              if re.search(r"slug|article ID|d-tag", key[1], re.IGNORECASE)]
     assert named == []
     from nostr.ui.secret_key_check import SLUG_HOLDS_A_KEY
-    assert "link name" in SLUG_HOLDS_A_KEY
+    assert "web address" in SLUG_HOLDS_A_KEY
 
 
 def test_the_sheets_never_wrap_the_items_of_a_layout_qt_owns():
@@ -596,14 +586,6 @@ def test_a_sheet_follows_the_appearance_while_it_is_open(tmp_path, make):
     else:
         assert sheet._text_edit._look._is_dark
     sheet.close()
-
-
-def test_the_window_gives_an_open_sheet_its_new_appearance():
-    import inspect
-    from main_window import MainWindow
-    assert "_publish_sheet" in inspect.getsource(MainWindow._set_theme)
-    for handler in (MainWindow._open_publish_article, MainWindow._open_publish_note):
-        assert "self._publish_sheet = dialog" in inspect.getsource(handler)
 
 
 @pytest.mark.parametrize("make", [article, note])
@@ -720,16 +702,10 @@ def test_a_link_name_typed_by_hand_is_written_in_one_form(tmp_path, captured):
     sheet._on_completed([("wss://nos.lol", True, "")])
     assert sheet.details().identifier == "école-été"
     from nostr.ui.article_details_panel import ArticleDetailsPanel
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
     panel = ArticleDetailsPanel()
     panel.show_article(ArticleDetails(title="T"), fixed_identifier=False)
     panel.identifier_edit.setText(decomposed)
     assert panel.details().identifier == "école-été"
-    stash = StashKindDialog(default=StashKind.ARTICLE, suggested_slug="x")
-    stash._slug_edit.setText(decomposed)
-    stash._on_slug_edited(decomposed)
-    stash._on_accept()
-    assert stash.choice.identifier == "école-été"
 
 
 FIRST = 1_600_000_000
@@ -739,13 +715,12 @@ def test_a_link_name_the_article_has_is_kept_letter_for_letter(tmp_path, capture
     """Review round 3, M1: a Mac writes file names decomposed ("u" and an
     accent for "ü"), and 3.3 published a file's article under its name as
     it was. Its link name was written in the composed form wherever it
-    was shown (the sheet, Article Details, the stash dialog) and
+    was shown (the sheet, Article Details) and
     republished so: relays compare it letter for letter, so that was a
     second article. A link name the article has already stays exactly as
     it is; only one typed by hand is written in one form."""
     import unicodedata
     from nostr.ui.article_details_panel import ArticleDetailsPanel
-    from nostr.ui.stash_kind_dialog import StashKind, StashKindDialog
     kept = unicodedata.normalize("NFD", "Grüße an alle")
     assert kept != unicodedata.normalize("NFC", kept)
     asked = []
@@ -765,9 +740,6 @@ def test_a_link_name_the_article_has_is_kept_letter_for_letter(tmp_path, capture
     assert panel.details().identifier == kept
     panel.identifier_edit.setText(kept + "-2")           # typed: one form
     assert panel.details().identifier == unicodedata.normalize("NFC", kept + "-2")
-    stash = StashKindDialog(default=StashKind.ARTICLE, suggested_slug=kept)
-    stash._on_accept()
-    assert stash.choice.identifier == kept
 
 
 # "Grüße an alle" as a Mac gives a file's name ("u" and an accent), composed, and made.
@@ -1278,3 +1250,71 @@ def test_the_accounts_arrow_stands_after_its_name_as_on_a_pop_up_button(tmp_path
     arrow = button._night_violet_arrow
     assert arrow.geometry().left() > button.width() - 24
     account.close()
+
+
+def test_saved_publication_warns_on_a_fresh_install_without_a_relay_match(
+        tmp_path, captured, monkeypatch):
+    import front_matter
+    from nostr.article_details import from_front_matter, front_matter_with
+    from nostr.events import sign_event
+    from nostr.publisher import FirstPublication, NEVER
+    from tests.outbox_fakes import SK
+
+    # An imported date and a slug alone must still go through discovery.
+    imported = ArticleDetails(identifier=RAW, title="Hello", published_at=FIRST)
+    sheet = article(tmp_path, default_title="Hello", default_slug=RAW, details=imported,
+                    first_published=FIRST, published_at_lookup=lambda a, s, done: done(
+                        FirstPublication(NEVER)))
+    sheet._on_publish()
+    signed = sign_event(captured.pop(), SK)
+    sheet._job.signed_event = signed
+    sheet._on_completed([(RELAY, False, "rejected")])
+    assert sheet.details().publication is None
+    sheet._on_publish()
+    sheet._on_completed([(RELAY, True, "")])
+    assert sheet.details_changed()  # even though title, slug and date were already present
+    text = front_matter.join(front_matter_with(sheet.details(), None), "Body")
+    front, body = front_matter.split(text)
+    restored = from_front_matter(front)
+    assert body == "Body" and restored.identifier == RAW
+    assert restored.publication.matches(PK, RAW)
+    assert restored.publication.event_id == signed["id"]
+    assert restored.publication.published_at == FIRST
+
+    prompts = []
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: prompts.append(k) or "cancel")
+    fresh = article(tmp_path, default_title="Hello", default_slug=RAW, details=restored,
+                    published_at_lookup=lambda *a: pytest.fail("unnecessary relay discovery"))
+    fresh._title_edit.setText("Corrected")
+    assert fresh._slug() == RAW and fresh._publish_btn.text() == "Update"
+    fresh._on_publish()
+    assert RAW in prompts[0]["message"] and not captured
+    assert fresh.details().publication == restored.publication
+
+    monkeypatch.setattr(article_module, "ask", lambda *a, **k: "replace")
+    fresh._on_publish()
+    edit = captured.pop()
+    assert ["published_at", str(FIRST)] in edit["tags"]
+    assert "myeditor_publication" not in str(edit) and signed["id"] not in str(edit)
+    updated = sign_event(edit, SK)
+    fresh._job.signed_event = updated
+    fresh._on_completed([(RELAY, True, "")])
+    assert updated["id"] != signed["id"]
+    assert fresh.details().publication.event_id == updated["id"]
+
+
+@pytest.mark.parametrize("author, identifier", [(CAROL, RAW), (PK, COMPOSED)])
+def test_a_portable_publication_belongs_only_to_its_author_and_exact_link(
+        tmp_path, captured, author, identifier):
+    from nostr.article_publication import ArticlePublication
+    from nostr.publisher import FirstPublication, NEVER
+    publication = ArticlePublication(author, identifier, FIRST, NOTE_ID)
+    details = ArticleDetails(identifier=RAW, title="Hello", published_at=FIRST, publication=publication)
+    asked = []
+    sheet = article(tmp_path, default_title="Hello", default_slug=RAW, details=details,
+                    first_published=FIRST, published_at_lookup=lambda a, s, done: asked.append(done))
+    sheet._on_publish()
+    assert len(asked) == 1
+    asked[0](FirstPublication(NEVER))
+    assert ["published_at", str(FIRST)] not in captured[0]["tags"]
+    assert NOTE_ID not in str(captured[0])

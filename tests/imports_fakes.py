@@ -19,6 +19,7 @@ from nostr.rss.parser import FeedItem
 PUBKEY = "ab" * 32
 
 PROFILE = SimpleNamespace(
+    is_local=False,
     user_pubkey=PUBKEY,
     bunker_relays=["wss://bunker.example"],
 )
