@@ -6,8 +6,14 @@ text in front, by the one rule of nostr/reach.py.
 What was published of a text is known from its details (the record a
 publication leaves in the document and its draft), from the account's own
 Published list, which also knows a version published on another device,
-or from this computer's memory of link names. A short post has no
-details: the tab it went out from remembers it while it is open.
+from this computer's memory of what went out, or from the tab, which goes
+on knowing it while another account is in use. A short post has no
+details: the tab it went out from remembers it, and this computer what it
+read like.
+
+An article none of them knows is called private once the Published list
+was read, which is asked for as soon as such a text is in front. Until
+then it is a draft of which that is not known, never "Private".
 
 A text handed in to an editorial team has the submission's pill instead
 (submission_pill.py): that says who reads it.
@@ -17,7 +23,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
-from typing import List, Optional
+from typing import List, NamedTuple, Optional, Tuple
 
 import shiboken6
 from PySide6.QtCore import QObject, QTimer
@@ -25,13 +31,22 @@ from PySide6.QtCore import QObject, QTimer
 from i18n import _
 
 from ..article_details import ArticleDetails, default_title
-from ..published import PublishedItem
+from ..drafts import INNER_KIND_LONG_FORM
+from ..first_publications import Version
+from ..published import LOADING, READY, PublishedItem
 from ..reach import Published, Reach, fingerprint
 from .reach_pill import Line, PublishButton, ReachPill, ReachPopover, is_today, when_text
 
 TYPING_MS = 500
-# Below these widths of the window the button goes, then the pill's word.
-BUTTON_ROOM, WORD_ROOM = 720, 560
+# What the documents keep of their row: two of them with their names.
+TABS_ROOM = 240
+
+
+class Reading(NamedTuple):
+    """Who can read a text, and the version readers see (None: none)."""
+
+    reach: Reach
+    published: Optional[Published] = None
 
 
 class ReachHost(QObject):
@@ -50,29 +65,92 @@ class ReachHost(QObject):
 
     # -- the rule, for a tab ---------------------------------------------------------
 
+    def read(self, ed) -> Reading:
+        content = self._content(ed)
+        article = self._article_out(ed)
+        found = []
+        if article is not None:
+            same = self._reads_as(ed, article, content)
+            found.append((Reach.PUBLIC if same else Reach.CHANGED, article))
+        post = self._short_post_of(ed, fingerprint(content))
+        if post is not None:
+            found.append((Reach.PUBLIC if post.digest == fingerprint(content)
+                          else Reach.CHANGED, post))
+        if not found:
+            return Reading(Reach.UNKNOWN if self._may_be_out(ed) else Reach.PRIVATE)
+        # What reads as the text does now, the newest of it; else the article.
+        as_it_is = [each for each in found if each[0] is Reach.PUBLIC]
+        return Reading(*max(as_it_is, key=lambda each: each[1].version_at, default=found[0]))
+
+    def reach_of(self, ed) -> Reach:
+        return self.read(ed).reach
+
     def published_of(self, ed) -> Optional[Published]:
         """The version of ``ed``'s text that readers see, None for a text
         that never went out."""
-        window = self._window
-        short = getattr(ed, "_short_post", None)
+        return self.read(ed).published
+
+    def _account(self) -> str:
+        profile = self._window._profile_store.default()
+        return profile.user_pubkey.lower() if profile is not None else ""
+
+    def _article_named(self, ed) -> Tuple[str, str]:
+        """Whose article ``ed`` is and its link name ("" for a text that has
+        none): its details', its draft's, that of the published article it
+        edits, whichever account is in use; a file has the one it would be
+        published under, when an article is out there under it."""
+        window, account = self._window, self._account()
         details = window._article_details_of(ed)
-        record = details.publication
-        profile = window._profile_store.default()
-        author = profile.user_pubkey.lower() if profile is not None else ""
-        listed = self._listed(author, details.identifier) if details.identifier else None
-        if listed is not None and (record is None or listed.created_at > record.version_at):
-            record = ArticleDetails.from_published_event(
+        binding = getattr(ed, "_draft_binding", None)
+        if binding is not None and binding.inner_kind == INNER_KIND_LONG_FORM:
+            return binding.profile_pubkey.lower() or account, details.identifier or binding.identifier
+        article = getattr(ed, "_published_article", None)
+        if binding is None and article is not None:
+            return ed._published_author, details.identifier or article.identifier
+        author = details.publication.author if details.publication is not None else account
+        name = details.identifier
+        if not name and getattr(ed, "_file_path", None):
+            made = window._link_name_for_file(ed._file_path, author)
+            if window._first_publications.get(author, made) or self._listed(author, made):
+                name = made
+        return author, name
+
+    def _article_out(self, ed) -> Optional[Published]:
+        """The article of ``ed`` as readers see it, None when none is known."""
+        window = self._window
+        author, name = self._article_named(ed)
+        record = window._article_details_of(ed).publication
+        known = [] if record is None else [Published(
+            record.author, record.event_id, record.identifier, record.published_at,
+            record.version_at or record.published_at, record.digest)]
+        listed = self._listed(author, name) if name else None
+        if listed is not None:
+            seen = ArticleDetails.from_published_event(
                 listed.event, first_published=listed.first_published).publication
-        if record is not None:
-            known = Published(record.author, record.event_id, record.identifier,
-                              record.published_at, record.version_at or record.published_at,
-                              record.digest)
-        else:
-            first = (window._first_publications.get(author, details.identifier)
-                     if details.identifier and author else None)
-            known = (Published(author, "", details.identifier, int(first), int(first))
-                     if first else None)
-        return known if known is not None and not self._is_gone(known) else short
+            known.append(Published(author, seen.event_id, name, seen.published_at,
+                                   seen.version_at, seen.digest))
+        here = getattr(ed, "_article_out", None)
+        if here is not None and (here.author, here.identifier) == (author, name):
+            known.append(here)
+        first = window._first_publications.get(author, name) if name and not known else None
+        if first:
+            known.append(Published(author, "", name, int(first), int(first)))
+        newest = max(known, key=lambda version: version.version_at, default=None)
+        if newest is not None and self._is_gone(newest):
+            newest = None
+        ed._article_out = newest
+        return newest
+
+    def _short_post_of(self, ed, digest: str) -> Optional[Published]:
+        post = getattr(ed, "_short_post", None)
+        if post is not None and post.digest == digest:
+            return post
+        account, memory = self._account(), self._window._first_publications
+        event_id = memory.short_post(account, digest) if account else ""
+        if not event_id:
+            return post
+        at = memory.version(event_id).at
+        return Published(account, event_id, "", at, at, digest)
 
     def _is_gone(self, known: Published) -> bool:
         return self._window._published.is_gone(PublishedItem({
@@ -84,44 +162,81 @@ class ReachHost(QObject):
                      if item.is_article and item.identifier == identifier
                      and item.pubkey == author), None)
 
-    def fingerprint_of(self, ed) -> str:
-        """What readers would see of the text if it went out now."""
-        window = self._window
-        content = window._publish_payload(ed, "markdown", keep_local=True)[0].rstrip()
-        details = window._article_details_of(ed)
-        return fingerprint(
-            content, title=details.title or default_title(content, window._preview_name),
-            summary=details.summary,
-            image=window._cover_sent(ed, details.image),
-            hashtags=details.hashtags)
+    def _may_be_out(self, ed) -> bool:
+        """Whether an article nothing is known of may be public all the
+        same: published on another computer, and the account's Published
+        list is not read, or it is another account's article."""
+        author, name = self._article_named(ed)
+        return bool(name) and not (author == self._account()
+                                   and self._window._published.state == READY)
 
-    def reach_of(self, ed) -> Reach:
-        published = self.published_of(ed)
-        if published is None:
-            return Reach.PRIVATE
-        now = self.fingerprint_of(ed)
+    def wants_published_list(self) -> bool:
+        """Whether the text in front has a name an article may be public
+        under, so the list is worth reading (_follow_account_in_published)."""
+        ed = self._window.current_editor()
+        return self._shows(ed) and bool(getattr(ed, "_file_path", None)
+                                        or self._article_named(ed)[1])
+
+    # -- what a text reads like --------------------------------------------------------
+
+    def _content(self, ed) -> str:
+        return self._window._publish_payload(ed, "markdown", keep_local=True)[0].rstrip()
+
+    def text_of(self, ed) -> str:
+        """The fingerprint of the text alone, as a short post goes out."""
+        return fingerprint(self._content(ed))
+
+    def fingerprint_of(self, ed, content: Optional[str] = None) -> str:
+        """What readers would see of the article if it went out now."""
+        window = self._window
+        content = self._content(ed) if content is None else content
+        details = window._article_details_of(ed)
+        return details.with_changes(
+            title=details.title or default_title(content, window._preview_name),
+            image=window._cover_sent(ed, details.image)).fingerprint(content)
+
+    def _reads_as(self, ed, article: Published, content: str) -> bool:
+        """Whether publishing ``ed`` would change nothing for readers."""
+        if self._article_named(ed)[1] != article.identifier:
+            return False                        # another address: another article
+        now = self.fingerprint_of(ed, content)
         same = getattr(ed, "_reads_as_published", None)
-        if same is None or same[0] != published.event_id:
-            # Not compared before: by the record's fingerprint, or, where
-            # there is none, taken as what readers see until it is changed.
-            same = ed._reads_as_published = (published.event_id, published.digest or now)
-        return Reach.PUBLIC if now in (same[1], published.digest) else Reach.CHANGED
+        if same is None or same[0] != article.event_id:
+            # Not compared before: by what is remembered of it, or, where
+            # nothing is, taken as what readers see until it is changed.
+            here = self._window._first_publications.version(article.event_id)
+            same = ed._reads_as_published = (
+                article.event_id, here.digest if here is not None else article.digest or now)
+        return now in (same[1], article.digest)
 
     def reads_as_published(self, ed) -> None:
-        """``ed`` shows what readers see, however its Markdown is written:
-        just published from it, or just opened from the Published list."""
-        published = self.published_of(ed)
-        if published is not None:
-            ed._reads_as_published = (published.event_id, self.fingerprint_of(ed))
-
-    def _keep_as_published(self, ed) -> None:
-        """The record says what the text read like here as it went out, so
-        its next draft is not taken for changed where publishing wrote
-        something of it another way (a mention, a picture's address)."""
+        """``ed`` shows the article as readers see it, however its Markdown
+        is written: just published from it, or just opened from the
+        Published list. Its record says so, and its next draft is not taken
+        for changed where publishing wrote something of it another way (a
+        mention, a picture's address)."""
+        article = self._article_out(ed)
+        if article is None:
+            return
+        digest = self.fingerprint_of(ed)
+        ed._reads_as_published = (article.event_id, digest)
+        own = getattr(ed, "_published_article", None)
         details = self._window._article_details_of(ed)
-        if details.publication is not None:
-            self._window._set_article_details(ed, details.with_changes(publication=replace(
-                details.publication, digest=self.fingerprint_of(ed))))
+        if own is not None and own is details:
+            ed._published_article = replace(own, publication=replace(own.publication,
+                                                                     digest=digest))
+        elif details.publication is not None:
+            self._window._set_article_details(ed, details.with_changes(
+                publication=replace(details.publication, digest=digest)))
+
+    def restore(self, ed, short_post: object) -> None:
+        """``ed`` came back after a restart: the short post it went out as
+        (recovery.tab_identity), by what this computer remembers of it."""
+        version = (self._window._first_publications.version(short_post)
+                   if isinstance(short_post, str) else None)
+        if version is not None and not version.identifier:
+            ed._short_post = Published(version.author, short_post, "", version.at, version.at,
+                                       version.digest)
 
     # -- showing it -------------------------------------------------------------------
 
@@ -133,23 +248,40 @@ class ReachHost(QObject):
         self._typing.stop()
         window = self._window
         ed = window.current_editor()
-        shown = (ed is not None and window.nostr_state.active and window._is_a_text(ed)
-                 and not window.submission_pill.sid)
-        reach = self.reach_of(ed) if shown else None
+        reach = self.reach_of(ed) if self._shows(ed) else None
+        # The answer is on its way: nothing is said until it is here.
+        asking = reach is Reach.UNKNOWN and window._published.state == LOADING
         # The empty lists offer to do something with this text, if there is one.
         text = ed is not None and window._is_a_text(ed)
         for view in (window._drafts_panel, window._published_view, window._submissions_view):
             view.set_text_in_front(text)
-        self.pill.show_reach(reach)
+        self.pill.show_reach(None if asking else reach,
+                             team=reach is not None and window._handed_in_to_standup(ed))
         self.button.show_reach(reach)
         self.fit()
+        if window._published.account is None and self.wants_published_list():
+            window._follow_account_in_published()
+
+    def _shows(self, ed) -> bool:
+        window = self._window
+        return (ed is not None and window.nostr_state.active and window._is_a_text(ed)
+                and not window.submission_pill.sid)
 
     def fit(self) -> None:
-        """What the tab row has room for: never at the cost of the tabs."""
-        width = self._window.width()
-        self.pill.set_compact(width < WORD_ROOM)
-        if self.pill.reach is not None:
-            self.button.setVisible(width >= BUTTON_ROOM)
+        """What the row of documents has room for, never at their cost: the
+        button goes first (Publish is in its menu), then the pill's word."""
+        corner = self.pill.parentWidget()
+        if corner is None or self.button.reach is None:
+            return
+        row = corner.layout()
+        others = [row.itemAt(i).widget() for i in range(row.count())]
+        others = sum(widget.sizeHint().width() + row.spacing() for widget in others
+                     if widget not in (None, self.pill, self.button) and not widget.isHidden())
+        room = self._window.tabs.width() - others - TABS_ROOM
+        self.pill.set_compact(False)
+        word = 0 if self.pill.isHidden() else self.pill.sizeHint().width() + row.spacing()
+        self.pill.set_compact(room < word)
+        self.button.setVisible(room >= word + self.button.sizeHint().width() + row.spacing())
 
     def apply_theme(self, is_dark: bool) -> None:
         self.pill.apply_theme(is_dark)
@@ -161,10 +293,17 @@ class ReachHost(QObject):
         return profile.display_name if profile is not None else ""
 
     def lines(self, ed) -> List[Line]:
-        reach, published = self.reach_of(ed), self.published_of(ed)
+        reach, published = self.read(ed)
         place = self._place(ed, reach)
+        if reach is Reach.UNKNOWN:
+            return [Line("lock", _("Your draft"),
+                         _("Whether it is public already can’t be checked right now")), place]
         if published is None:
-            return [Line("lock", _("Only you"), _("Private until you publish it")), place]
+            # What an editorial team was sent stays with it, whatever it said.
+            return [Line("lock", _("Only you and the editorial team"),
+                         _("It keeps what you sent it"))
+                    if self._window._handed_in_to_standup(ed) else
+                    Line("lock", _("Only you"), _("Private until you publish it")), place]
         name = self._name(published.author)
         under = _("under the name {name}").format(name=name) if name else ""
         link = dict(action=_("Copy Link"), key="copy")
@@ -179,8 +318,10 @@ class ReachHost(QObject):
                           _("Everyone reads the version of {date}").format(date=version),
                           under[:1].upper() + under[1:], **link),
                      Line("lock", _("Only you see your changes"),
-                          _("Until you publish them") if published.identifier else
-                          _("Publishing them makes a second post"))]
+                          _("Publishing them makes a second post") if not published.identifier
+                          else _("Until you publish them")
+                          if published.identifier == self._article_named(ed)[1] else
+                          _("At this web address they become a second article"))]
         return lines + ([place] if place is not None else [])
 
     def _place(self, ed, reach: Reach) -> Optional[Line]:
@@ -190,14 +331,15 @@ class ReachHost(QObject):
         path = getattr(ed, "_file_path", None)
         save = dict(action=_("Save"), key="save")
         changed = _("Your last changes are not saved yet")
-        if binding is not None:
-            return Line("devices", _("On all your devices"),
-                        changed if unsaved else _("Saved: {when}").format(
-                            when=when_text(binding.created_at)), **(save if unsaved else {}))
+        # A file is what Save saves, also where the text has a draft too.
         if path:
             return Line("computer", _("On this computer"),
                         changed if unsaved else os.path.basename(path),
                         **(save if unsaved else {}))
+        if binding is not None:
+            return Line("devices", _("On all your devices"),
+                        changed if unsaved else _("Saved: {when}").format(
+                            when=when_text(binding.created_at)), **(save if unsaved else {}))
         if reach is Reach.PUBLIC:
             return None                     # readers have it, and so does its writer
         return Line("computer", _("Not saved yet"), _("Save it to keep it"),
@@ -255,9 +397,15 @@ class ReachHost(QObject):
         has no room for the pill."""
         if not shiboken6.isValid(ed) or self._window._editor_widget_index(ed) < 0:
             return False
-        ed._short_post = short_post
-        self.reads_as_published(ed)
-        self._keep_as_published(ed)
+        if short_post is not None:
+            ed._short_post = short_post
+        else:
+            self.reads_as_published(ed)
+        out = short_post or self._article_out(ed)
+        if out is not None:
+            self._window._first_publications.went_out(out.event_id, Version(
+                out.author, out.identifier, out.version_at,
+                out.digest if short_post is not None else self.fingerprint_of(ed)))
         self.refresh()
         if ed is not self._window.current_editor() or not self.pill.isVisible():
             return False
@@ -269,13 +417,19 @@ class ReachHost(QObject):
         window = self._window
         if item.is_article:
             window._first_publications.forget(item.pubkey, item.identifier)
+        else:
+            window._first_publications.forget_post(item.id)
         for ed in window._all_editors():
-            published = self.published_of(ed)
-            if published is None or published.author != item.pubkey:
-                continue
-            if item.is_article and published.identifier == item.identifier:
-                window._set_article_details(
-                    ed, window._article_details_of(ed).with_changes(publication=None))
-            elif published.event_id == item.id:
+            post = getattr(ed, "_short_post", None)
+            if post is not None and post.event_id == item.id:
                 ed._short_post = None
+            details = window._article_details_of(ed)
+            if not item.is_article or self._article_named(ed)[0] != item.pubkey:
+                continue
+            here = getattr(ed, "_article_out", None)
+            if here is not None and here.identifier == item.identifier:
+                ed._article_out = None
+            if (details.publication is not None
+                    and details.publication.identifier == item.identifier):
+                window._set_article_details(ed, details.with_changes(publication=None))
         self.refresh()

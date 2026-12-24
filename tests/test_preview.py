@@ -62,7 +62,7 @@ def test_a_person_reads_as_their_name_or_a_short_key():
 
 def test_notes_and_articles_read_as_labelled_links():
     nevent = bech32.encode_note("ef" * 32)
-    assert pv.reference_label(f"nostr:{nevent}", names) == "Quoted note"
+    assert pv.reference_label(f"nostr:{nevent}", names) == "Quoted short post"
 
 
 def test_references_in_code_stay_as_written():

@@ -334,7 +334,7 @@ from nostr.ui.drafts_panel import DraftsPanel
 from nostr.draft_relays import PrivateDraftRelays
 from nostr.listed_once import ListedOnce
 from nostr.published import PublishedList
-from nostr.reach import Published
+from nostr.reach import Published, Reach
 from nostr.ui.draft_relays_sheet import DraftRelaysSheet
 from nostr.ui.published_view import PANEL_VIEW as PUBLISHED_VIEW
 from nostr.ui.published_view import PublishedView, add_to_panel as add_published_view
@@ -600,7 +600,7 @@ class MainWindow(QMainWindow):
         self.publish_button = PublishButton(is_dark=self.is_dark_theme)
         self._reach = ReachHost(self, self.reach_pill, self.publish_button)
         self.submission_pill.changed.connect(self._reach.refresh)
-        _WidthWatcher(self, self._reach.fit)
+        _WidthWatcher(self.tabs, self._reach.fit)
         corner = QWidget()
         corner_row = QHBoxLayout(corner)
         corner_row.setContentsMargins(0, 0, 4, 0)
@@ -2977,10 +2977,10 @@ class MainWindow(QMainWindow):
             triggered=lambda: self._ask_mention(self.current_editor(), -1))
         # A note or an article quoted in the text, as a paragraph of its own.
         self.act_insert_reference = add(
-            Command("nostr.insert_reference", _("Insert Note or Article…"), NOSTR,
+            Command("nostr.insert_reference", _("Insert Short Post or Article…"), NOSTR,
                     "Ctrl+Shift+R", nostr=True,
-                    keywords=(_("quote"), _("embed"), _("note"), _("article")),
-                    slash_section=slash_menu.INSERT, insert_title=_("Note or Article…")),
+                    keywords=(_("quote"), _("embed"), _("post"), _("note"), _("article")),
+                    slash_section=slash_menu.INSERT, insert_title=_("Short Post or Article…")),
             triggered=lambda: self._ask_reference(self.current_editor()))
         # Article Details: the inspector beside the document, as in Pages
         # (View > Inspector, Option-Command-I there); elsewhere Ctrl+F5,
@@ -3592,7 +3592,8 @@ class MainWindow(QMainWindow):
         self._drafts_panel.draft_relays_requested.connect(self._open_draft_relays)
         # The second view: what the account published, to edit, open,
         # share or delete. It reads the relays once the panel is shown
-        # (_follow_account_in_published), not when MyEditor starts.
+        # (_follow_account_in_published) or a text in front may be in it, not
+        # when MyEditor starts.
         # Where published posts open on the web (Settings), Standup Discover
         # unless another reading app was chosen; Discover is asked first
         # whether it has an article's page (nostr/web_readers.py).
@@ -3638,7 +3639,10 @@ class MainWindow(QMainWindow):
         self._published_view.open_public_requested.connect(
             lambda item: self._on_published_open(item, public_version=True))
         # An article is listed once, with what was changed in its draft.
-        self._listed_once = ListedOnce(self._draft_store, self._published, parent=self)
+        self._listed_once = ListedOnce(
+            self._draft_store, self._published, parent=self,
+            went_out_as=lambda event_id: getattr(
+                self._first_publications.version(event_id), "digest", ""))
         self._listed_once.drafts_changed.connect(
             lambda: self._drafts_panel.set_public_drafts(self._listed_once.public()))
         self._published_view.set_changes(self._listed_once.changes_of,
@@ -3929,6 +3933,7 @@ class MainWindow(QMainWindow):
             ed, backup.get("draft"), backup.get("article"), backup.get("article_author"),
             backup.get("details"), backup.get("front_matter"), backup.get("newline"),
             draft_type=DraftBinding, language_link=backup.get("language_link"))
+        self._reach.restore(ed, backup.get("short_post"))
         self._attach_highlighter(ed, ed._file_path)
 
         container, notice = self._editor_container(ed)
@@ -10484,7 +10489,9 @@ class MainWindow(QMainWindow):
             is_dark=self.is_dark_theme,
         )
         # Composed for sharing, as a share sheet is: the document is not
-        # changed by what is changed in it.
+        # changed by what is changed in it. What it was as the page opened
+        # is what goes out, whatever comes to it from another device since.
+        dialog.text_shown = self._reach.text_of(ed)
         return dialog
 
     def _toggle_ticks(self) -> None:
@@ -11639,6 +11646,7 @@ class MainWindow(QMainWindow):
         signer = event.get("pubkey", "")
         if link and link.get("owner") and link["owner"] != signer:
             return
+        self._published.add(event)
         self._multilingual.source_published(target, event)
         d = next((tag[1] for tag in event.get("tags", []) if len(tag) > 1 and tag[0] == "d"), "")
         source_id = (link or {}).get("source", {}).get("dTag")
@@ -11859,7 +11867,7 @@ class MainWindow(QMainWindow):
             avatar_of=self._avatars.get, request_logo=self._publication_logos.request,
             logo_of=self._publication_logos.get,
             is_dark=lambda: self.is_dark_theme, window=lambda: self,
-            open_article=self._open_article_named,
+            open_article=self._open_article_named, published=self._published.add,
             zap_address=lambda pubkey, answer: zap_address(
                 self._relay_pool, self._relay_directory, pubkey, "", answer, parent=self),
             edit_profile=self._on_edit_profile)
@@ -12013,14 +12021,15 @@ class MainWindow(QMainWindow):
         if window.page is window.pages.get(AS_SHORT_POST):
             now = int(posted.event["created_at"])
             short_post = Published(posted.event["pubkey"], posted.event["id"], "", now, now,
-                                   self._reach.fingerprint_of(ed))
-            if posted.as_written:
-                self._drop_short_post_draft(ed)
+                                   window.page.text_shown)
+            ed._short_post_is_all = posted.as_written
         self._drafts_panel.account_published()
         if not self._reach.went_out(ed, short_post):
             self.status.showMessage(_("Your text is public now."), 8000, nostr=True)
         if short_post is None:
             self._save_published_draft(ed)
+        else:
+            self._drop_short_post_draft(ed)
 
     def _save_published_draft(self, ed) -> None:
         """An article published from its draft: the draft is saved as it
@@ -12039,14 +12048,25 @@ class MainWindow(QMainWindow):
     def _drop_short_post_draft(self, ed) -> None:
         """A short post that went out as it was written needs no draft any
         more: it cannot be changed, so it is listed once, as published. An
-        article keeps its draft, to be changed in."""
+        article keeps its draft, to be changed in, and so does a text that
+        holds anything the post does not: formatting, a title, words that
+        came since. While the draft is being saved this waits for it
+        (_on_draft_stashed). A file is saved or not as before."""
         profile = self._profile_store.default()
         binding = getattr(ed, "_draft_binding", None)
+        post = getattr(ed, "_short_post", None)
         if (profile is None or binding is None or binding.inner_kind == INNER_KIND_LONG_FORM
-                or binding.profile_pubkey.lower() != profile.user_pubkey.lower()):
+                or binding.profile_pubkey.lower() != profile.user_pubkey.lower()
+                or self._is_stash_in_flight_for(ed)
+                or post is None or not getattr(ed, "_short_post_is_all", False)
+                or post.digest != self._reach.text_of(ed)
+                or self._article_details_of(ed) != ArticleDetails()
+                or loses_formatting(self._publish_text(ed, "markdown"),
+                                    self._publish_text(ed, "note"))):
             return
         ed._draft_binding = None
-        ed.document().setModified(False)
+        if not getattr(ed, "_file_path", None):
+            ed.document().setModified(False)
         self._update_tab_title(ed)
         self._run_draft_deletion(profile, [(binding.identifier, binding.inner_kind)], quiet=True)
 
@@ -12497,16 +12517,17 @@ class MainWindow(QMainWindow):
     def _follow_account_in_published(self, *_view) -> None:
         """The Published view shows the account in use. It reads the
         relays only while the panel is shown, in Drafts too, which leaves
-        out what is public (nostr/listed_once.py): shown, it gets the
-        account now; hidden, it lets go of another account's items at
-        once and reads when the panel is shown next."""
+        out what is public (nostr/listed_once.py), and once the text in
+        front may be public (reach_host.py): then it gets the account now;
+        else it lets go of another account's items at once and reads when
+        it is needed next."""
         self._follow_submissions()
         view = getattr(self, "_published_view", None)
         if view is None:
             return
         profile = self._profile_store.default()
         held = view.model.account
-        if self._drafts_panel.isVisible():
+        if self._drafts_panel.isVisible() or self._reach.wants_published_list():
             view.set_account(profile)
         elif held is not None and (profile is None or profile.user_pubkey.lower()
                                    != held.user_pubkey.lower()):
@@ -12537,7 +12558,8 @@ class MainWindow(QMainWindow):
         author = str(item.event.get("pubkey") or "").lower()
         for i in range(self.tabs.count()):
             ed = self._editor_from_widget(self.tabs.widget(i))
-            if ed is not None and self._edits_article(ed, item.identifier, author):
+            if (ed is not None and self._edits_article(ed, item.identifier, author)
+                    and not (public_version and self._reach.reach_of(ed) is not Reach.PUBLIC)):
                 self.tabs.setCurrentIndex(i)
                 return
         draft = self._listed_once.draft_of(item)
@@ -12583,6 +12605,7 @@ class MainWindow(QMainWindow):
         ed._published_author = str(item.event.get("pubkey") or "").lower()
         ed._published_event = dict(item.event)
         self._reach.reads_as_published(ed)
+        self._reach.refresh()
         self._multilingual.note_public(ed._published_event)
         self._update_tab_title()
 
@@ -13031,6 +13054,7 @@ class MainWindow(QMainWindow):
         in_the_account = (getattr(ed, "_draft_binding", None) is not None
                           or self._published_article_of(ed) is not None)
         dlg = SaveDestinationDialog(
+            is_public=self._reach.published_of(ed) is not None,
             default=SaveDestination.NOSTR_DRAFT if in_the_account else SaveDestination.LOCAL,
             is_dark=self.is_dark_theme, parent=self)
         if dlg.exec() != QDialog.Accepted:
@@ -13459,6 +13483,8 @@ class MainWindow(QMainWindow):
         if not typed_on:
             ed.document().setModified(False)
         self._update_tab_title()
+        # A text that went out as a short post meanwhile needs no draft.
+        self._drop_short_post_draft(ed)
         # A note or an article now, with the draft's address.
         self._article_headers.update(ed)
         if ed is self.current_editor():

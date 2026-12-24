@@ -117,10 +117,10 @@ def normalize_reference(raw: str) -> Tuple[Optional[Reference], str]:
     ``(None, reason)`` with a sentence to show next to the field."""
     text = (raw or "").strip()
     if not text:
-        return None, _("Paste a link to a note or an article.")
+        return None, _("Paste a link to a short post or an article.")
     found = _ENTITY_IN.search(text)
     if found is None:
-        return None, _("That is not a link to a note or an article on Nostr.")
+        return None, _("That is not a link to a short post or an article on Nostr.")
     reference = read_entity(found.group(1))
     if reference is None:
         return None, _("That link is damaged: a part of it is missing or mistyped.")
@@ -156,7 +156,7 @@ def reference_label(entity: str,
     if reference is None:
         return entity
     if reference.kind == NOTE:
-        return _("Quoted note")
+        return _("Quoted short post")
     if reference.kind == ARTICLE:
         return _("Article")
     return "@" + person_name(reference.entity, names)

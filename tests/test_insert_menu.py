@@ -201,10 +201,10 @@ def test_the_insert_menu_says_what_it_inserts_without_insert(tmp_path):
     with one key and one state."""
     r = run_window_script(WORDING_SCRIPT, tmp_path)
     assert r["insert"] == ["Link…", "Image…", "Table…", "Divider", "Code Block", "Equation",
-                           "Footnote", "Mention…", "Note or Article…", "From Media Library…",
+                           "Footnote", "Mention…", "Short Post or Article…", "From Media Library…",
                            "Audio or Video…"]
     assert r["link_key"] == "Ctrl+K" and r["same_actions"]
     assert r["after"] == ["Add Link…", "Insert Mention…", "Insert from Media Library…"]
     assert r["slash"] == ["Link…", "Equation", "Footnote", "Image…", "Photo Group…",
-                          "From Media Library…", "Mention…", "Note or Article…", "Audio or Video…"]
+                          "From Media Library…", "Mention…", "Short Post or Article…", "Audio or Video…"]
     assert not any(title.startswith("Insert") for title in r["context"])

@@ -2106,7 +2106,7 @@ class HtmlEditor(QTextEdit):
         self.window().activateWindow()
         self.setFocus()
 
-    @_named_step(N_("Note or Article"))
+    @_named_step(N_("Short Post or Article"))
     def insert_reference(self, uri: str) -> None:
         """The reference ``uri`` (``nostr:nevent1…``, ``nostr:naddr1…``) in
         a paragraph of its own, as written: readers show it as a card only

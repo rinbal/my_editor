@@ -14,9 +14,14 @@ nostr/ui/reach_host.py, reach_pill.py).
   Without an account in use, in code, and while an editorial team has the
   text, nothing of it is shown.
 
+  "Private" is never said of a text others read: with another account in
+  use, of a file published under its name, of a short post opened again,
+  or while nobody could tell (then it is a draft).
+
   After publishing, the popover opens with the link at hand. A short post
-  that went out as written gives up its draft; an article keeps it. A
-  deleted article is private again.
+  that went out as written gives up its draft; an article keeps it, and so
+  does a text that holds more than the post. A deleted article is private
+  again.
 """
 
 import os
@@ -27,6 +32,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from nostr.article_details import ArticleDetails  # noqa: E402
 from nostr.article_publication import ArticlePublication  # noqa: E402
+from nostr.first_publications import FirstPublications, Version  # noqa: E402
 from nostr.reach import fingerprint  # noqa: E402
 from tests.app_process import run_window_script  # noqa: E402
 
@@ -38,6 +44,30 @@ def test_the_fingerprint_is_what_readers_see():
     assert one == fingerprint("A text.", title="T", hashtags=("winter", "brot"))
     assert one != fingerprint("A text!", title="T", hashtags=("winter", "brot"))
     assert one != fingerprint("A text.", title="T", summary="S", hashtags=("winter", "brot"))
+    # Another paragraph is seen, and so is who wrote it, in which language.
+    assert fingerprint("One.\n\n\nTwo.") == fingerprint("One.\n \nTwo.\n")
+    assert fingerprint("One.\n\nTwo.") != fingerprint("One.\nTwo.")
+    article = ArticleDetails(identifier="t", title="T")
+    assert len({article.fingerprint("Text."), article.with_language("de").fingerprint("Text."),
+                article.with_changes(coauthors=((PK, ""),)).fingerprint("Text."),
+                article.with_changes(zaps=(("zap", PK, "", "1"),)).fingerprint("Text.")}) == 4
+
+
+def test_what_went_out_is_known_again_after_a_restart(tmp_path):
+    path = tmp_path / "known.json"
+    memory = FirstPublications(path)
+    memory.remember(PK, "trip", 1_700_000_000)
+    memory.remember_author("b2" * 32)
+    memory.went_out("e" * 64, Version(PK, "trip", 1_800_000_000, "aa"))
+    memory.went_out("c" * 64, Version(PK, "", 1_800_000_000, "bb"))
+    again = FirstPublications(path)
+    assert again.version("e" * 64).digest == "aa" and again.short_post(PK, "bb") == "c" * 64
+    assert again.short_post(PK, "aa") == again.short_post("b2" * 32, "bb") == ""
+    again.forget(PK, "trip")
+    again.forget_post("c" * 64)
+    last = FirstPublications(path)
+    assert last.get(PK, "trip") is last.version("e" * 64) is last.version("c" * 64) is None
+    assert last.has_published("b2" * 32)
 
 
 def test_a_picture_is_the_same_one_before_and_after_it_is_public():
@@ -89,6 +119,7 @@ w.resize(1100, 700)
 w.show()
 listed, deleted, copied, read = [], [], [], []
 w._published.set_account = lambda *a: None
+w._published._state = "ready"
 w._published.items = lambda: listed
 w._published.item = lambda event_id: next((i for i in listed if i.id == event_id), None)
 w._run_draft_deletion = lambda profile, which, quiet=False: deleted.append(which)
@@ -174,14 +205,14 @@ inner = build_inner_event(kind=1, content="Good morning.", pubkey_hex=PK, tags=[
 w._draft_store.bind_profile(PK)
 w._on_draft_stashed(ed, choice, "c" * 64, 1_800_000_000, inner)
 r["kept"] = said()[-1].startswith("On all your devices")
-page = types.SimpleNamespace(posted=Posted(
+page = types.SimpleNamespace(text_shown=w._reach.text_of(ed), posted=Posted(
     {"id": "b" * 64, "pubkey": PK, "created_at": int(time.time()), "kind": 1,
      "content": "Good morning.", "tags": []}, ("wss://a.example",)))
 window = types.SimpleNamespace(pages={"note": page}, page=page, result=lambda: QDialog.Accepted)
 w._publish_window_closed(window, ed)
 settle()
 w._reach.popover.close()
-r["short"] = [reach(), deleted, ed._draft_binding, ed.document().isModified()]
+r["short"] = [reach(), list(deleted), ed._draft_binding, ed.document().isModified()]
 ed.insertPlainText("Hello. ")
 w._reach.refresh()
 r["short_changed"] = [reach(), "second post" in " ".join(said())]
@@ -202,6 +233,102 @@ w._save_published_draft(ed)
 w._on_draft_stashed(ed, saves[1][0], "8" * 64, 1_800_000_001, saves[1][1])
 r["saved_after"] = [saves[1][2], "Rye." in saves[1][1]["content"], ed.document().isModified()]
 
+# Changed, and sent out as a short post: readers of the article still have
+# its old words.
+def short_post(ed, words, shown=None):
+    page = types.SimpleNamespace(text_shown=shown or w._reach.text_of(ed), posted=Posted(
+        {"id": os.urandom(32).hex(), "pubkey": PK, "created_at": int(time.time()), "kind": 1,
+         "content": words, "tags": []}, ("wss://a.example",)))
+    w._publish_window_closed(types.SimpleNamespace(
+        pages={"note": page}, page=page, result=lambda: QDialog.Accepted), ed)
+    settle()
+    if w._reach.popover is not None:
+        w._reach.popover.close()
+
+
+def out_as(name, words="Text."):
+    ed = tab(f"<p>{words}</p>")
+    event = {"id": os.urandom(32).hex(), "pubkey": PK, "created_at": int(time.time()) - 9,
+             "kind": 30023, "content": words, "tags": [["d", name], ["title", name]]}
+    w._set_article_details(ed, ArticleDetails.from_published_event(event))
+    w._reach.refresh()
+    return ed
+
+
+ed = out_as("walk")
+ed.insertPlainText("New. ")
+short_post(ed, "New. Text.")
+r["article_and_post"] = [reach()]
+ed.insertPlainText("Newer. ")
+w._reach.refresh()
+r["article_and_post"] += [reach(), "the version of" in said()[0]]
+
+# What else readers would see changed: another language, another address.
+ed = out_as("sea")
+r["seen"] = [reach()]
+details = w._article_details_of(ed)
+for changed in (details.with_language("de"), details.with_changes(identifier="sea-2")):
+    w._set_article_details(ed, changed)
+    w._reach.refresh()
+    r["seen"].append(reach())
+r["seen"].append("second article" in " ".join(said()))
+
+# A text that holds more than the post keeps its draft; a file is saved or
+# not as before.
+def with_draft(html, name):
+    ed = tab(html)
+    inner = build_inner_event(kind=1, content="x", pubkey_hex=PK, tags=[])
+    w._on_draft_stashed(ed, StashChoice(StashKind.NOTE, name), "c" * 64, 1_800_000_000, inner)
+    return ed
+
+
+deleted.clear()
+ed = with_draft("<p>A <b>bold</b> word.</p>", "bold")
+short_post(ed, "A bold word.")
+r["formatting"] = [ed._draft_binding is not None, list(deleted)]
+ed = with_draft("<p>Morning.</p>", "phone")
+shown = w._reach.text_of(ed)
+ed.insertPlainText("From the phone. ")
+short_post(ed, "Morning.", shown)
+r["arrived"] = [ed._draft_binding is not None, list(deleted), reach()]
+ed = with_draft("<p>First thought.</p>", "file")
+ed._file_path = os.path.join(os.environ["HOME"], "thought.md")
+ed.insertPlainText("More. ")
+short_post(ed, "More. First thought.")
+r["file"] = [ed._draft_binding is None, deleted, ed.document().isModified()]
+
+# Opened again: known by what it says. A file is known by its name.
+tab("<p>Good morning.</p>")
+r["again"] = [reach()]
+w._first_publications.remember(PK, "old-post", 1_700_000_000)
+ed = tab("<p>From last year.</p>")
+ed._file_path = os.path.join(os.environ["HOME"], "Old Post.md")
+w._reach.refresh()
+r["again"] += [reach(), said()[-1]]
+
+# Another account in use: the first one's article stays public.
+article_tab = out_as("trip")
+in_use[0] = Profile(user_pubkey="c3" * 32, bunker_pubkey="b2" * 32, display_name="Work",
+                    bunker_relays=["wss://bunker.example"], local_secret_hex="1" * 64)
+w._reach.refresh()
+r["other_account"] = [reach()]
+in_use[0] = account
+
+# An article published elsewhere, and nobody could tell yet.
+ed = tab("<p>Lisbon.</p>")
+w._set_article_details(ed, ArticleDetails(identifier="lisbon", title="Lisbon"))
+for state in ("loading", "unreachable", "ready"):
+    w._published._state = state
+    w._reach.refresh()
+    r[state] = [reach(), w.publish_button.isVisible(), said()[0].split()[0]]
+
+# What an editorial team was sent is not said to be the writer's alone.
+handed = w._handed_in_to_standup
+w._handed_in_to_standup = lambda ed: True
+w._reach.refresh()
+r["team"] = [reach(), said()[0], w.reach_pill.accessibleName()]
+w._handed_in_to_standup = handed
+
 # An editorial team has it: its pill says who reads.
 w.submission_pill.sid = "s1"
 w.submission_pill.changed.emit()
@@ -210,7 +337,8 @@ w.submission_pill.clear()
 r["back"] = reach()
 w.resize(640, 700)
 settle()
-r["narrow"] = [w.width() < 720, reach() != "", w.publish_button.isVisible()]
+r["narrow"] = [reach() != "", w.publish_button.isVisible(),
+               w.tabs.width() - w.tabs.cornerWidget().sizeHint().width() >= 200]
 for i in range(w.tabs.count()):
     e = w._editor_from_widget(w.tabs.widget(i))
     if e is not None:
@@ -235,5 +363,15 @@ def test_the_tab_row_says_who_can_read_the_text(tmp_path):
     assert r["short"] == ["public", [[["note-1", 1]]], None, False]
     assert r["short_changed"] == ["changed", True]
     assert r["typed_on"] and r["saved_after"] == [True, True, False]
+    assert r["article_and_post"] == ["public", "changed", True]
+    assert r["seen"] == ["public", "changed", "changed", True]
+    assert r["formatting"] == [True, []] and r["arrived"] == [True, [], "changed"]
+    assert r["file"] == [True, [[["file", 1]]], True]
+    assert r["again"] == ["public", "public", "On this computer Old Post.md"]
+    assert r["other_account"] == ["public"]
+    assert r["loading"] == ["", True, "Your"] and r["unreachable"] == ["unknown", True, "Your"]
+    assert r["ready"] == ["private", True, "Only"]
+    assert r["team"] == ["private", "Only you and the editorial team It keeps what you sent it",
+                         "Private. Only you and the editorial team can read this text."]
     assert r["submitted"] == ["", False] and r["back"] == "private"
-    assert r["narrow"] == [True, True, False]
+    assert r["narrow"] == [True, False, True]

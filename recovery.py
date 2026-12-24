@@ -132,9 +132,9 @@ def tab_identity(editor) -> dict:
     fields), the published article it edits (``article``, its tags, and
     ``article_author``, whose it is), the article details set in the
     tab (``details``, as tags: Article Details, the publish window, a
-    file's front matter), its file's front matter as written, and the line
-    ending its file's text is saved with (``newline``). Empty for a plain
-    document."""
+    file's front matter), the short post it went out as (``short_post``, the
+    event), its file's front matter as written, and the line ending its
+    file's text is saved with (``newline``). Empty for a plain document."""
     identity: dict = {}
     binding = getattr(editor, "_draft_binding", None)
     if binding is not None:
@@ -150,6 +150,9 @@ def tab_identity(editor) -> dict:
     link = private_link(getattr(editor, "_language_link", None))
     if link is not None:
         identity["language_link"] = link
+    post = getattr(editor, "_short_post", None)
+    if post is not None:
+        identity["short_post"] = post.event_id
     front = getattr(editor, "_front_matter", None)
     if front is not None:
         # A Markdown file's front matter as written, every byte of it.

@@ -42,7 +42,7 @@ While a Nostr account is in use, type `@` at the start of a word in a document (
 
 The people a note or an article will tag are shown in the publish sheets under **People**, by name, from the event the publisher builds: those the text mentions, the authors of what it quotes, and an article's co-authors. Mentions are made in the text itself; there is no second list of them. Inline `nostr:n…` links you paste yourself are tagged too, each person once.
 
-A note or article that quotes another one (a `nostr:` link to a note or an article in its text) carries a `q` tag for each (NIP-18: the note's id, a relay hint and its author; the article's address), and a `p` tag for each quoted author, once, also when mentioned. A link inside code is text and quotes nothing. `Insert > Note or Article…` puts such a link into the text as a paragraph of its own (NIP-27), where readers show the note or article as a card.
+A note or article that quotes another one (a `nostr:` link to a note or an article in its text) carries a `q` tag for each (NIP-18: the note's id, a relay hint and its author; the article's address), and a `p` tag for each quoted author, once, also when mentioned. A link inside code is text and quotes nothing. `Insert > Short Post or Article…` puts such a link into the text as a paragraph of its own (NIP-27), where readers show the note or article as a card.
 
 ## Co-authors and zap splits
 

@@ -37,10 +37,12 @@ _SYMBOL = 15
 _ROW_SYMBOL = 18
 
 WORDS = {Reach.PRIVATE: N_("Private"), Reach.PUBLIC: N_("Public"),
-         Reach.CHANGED: N_("Public, changed")}
+         Reach.CHANGED: N_("Public, changed"), Reach.UNKNOWN: N_("Draft")}
 _SPOKEN = {Reach.PRIVATE: N_("Private. Only you can read this text."),
            Reach.PUBLIC: N_("Public. Everyone can read this text."),
-           Reach.CHANGED: N_("Public. Everyone reads the version before your changes.")}
+           Reach.CHANGED: N_("Public. Everyone reads the version before your changes."),
+           Reach.UNKNOWN: N_("Draft. Whether it is public already can’t be checked right now.")}
+_WITH_A_TEAM = N_("Private. Only you and the editorial team can read this text.")
 
 
 def is_today(timestamp: int) -> bool:
@@ -85,11 +87,13 @@ class ReachPill(QToolButton):
         self.apply_theme(is_dark)
         self.hide()
 
-    def show_reach(self, reach: Optional[Reach]) -> None:
+    def show_reach(self, reach: Optional[Reach], *, team: bool = False) -> None:
+        """``team``: an editorial team was sent the text."""
         self.reach = reach
         if reach is not None:
             self.setText(_(WORDS[reach]))
-            self.setAccessibleName(_(_SPOKEN[reach]))
+            self.setAccessibleName(_(_WITH_A_TEAM if team and reach is Reach.PRIVATE
+                                     else _SPOKEN[reach]))
             self.setToolTip(_("Who can read this?"))
             self._draw()
         self.setVisible(reach is not None)
@@ -102,7 +106,7 @@ class ReachPill(QToolButton):
     def _draw(self) -> None:
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly if self._compact
                                 else Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        name = "lock" if self.reach in (None, Reach.PRIVATE) else "globe"
+        name = "globe" if self.reach in (Reach.PUBLIC, Reach.CHANGED) else "lock"
         self.setIcon(QIcon(symbol_pixmap(name, _SYMBOL,
                                          QColor(appearance.roles(self._is_dark).icon))))
 
@@ -127,10 +131,11 @@ class PublishButton(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.views = False
-        self.apply_theme(is_dark)
-        self.hide()
+        self._is_dark = bool(is_dark)
+        self.show_reach(None)
 
     def show_reach(self, reach: Optional[Reach]) -> None:
+        self.reach = reach
         self.views = reach is Reach.PUBLIC
         self.setText(_("View") if self.views else _("Publish"))
         self.setToolTip(_("Read it as everyone sees it") if self.views else "")

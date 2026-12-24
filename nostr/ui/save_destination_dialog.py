@@ -89,14 +89,17 @@ class _DestinationCard(QFrame):
 
 class SaveDestinationDialog(QDialog):
     """Asks where the text should live; ``destination`` after ``exec()``
-    returned ``QDialog.Accepted``."""
+    returned ``QDialog.Accepted``. ``is_public``: readers have a version
+    of the text already."""
 
     def __init__(self, *, default: SaveDestination = SaveDestination.LOCAL,
-                 is_dark: bool = True, parent: Optional[QWidget] = None) -> None:
+                 is_public: bool = False, is_dark: bool = True,
+                 parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.setWindowTitle(_("Save"))
         self.setModal(True)
         self._is_dark = is_dark
+        self._is_public = is_public
         self._destination = default
         self._build_ui()
         self.apply_theme(is_dark)
@@ -119,7 +122,9 @@ class SaveDestinationDialog(QDialog):
         title = QLabel(_("Where should the text live?"))
         title.setObjectName("save_dest_title")
         root.addWidget(title)
-        private = QLabel(_("Both are private. Only you can read the text."))
+        private = QLabel(_("Only you see what you save. Readers see it once you publish it.")
+                         if self._is_public else
+                         _("Both are private. Only you can read the text."))
         private.setObjectName("save_dest_hint")
         private.setWordWrap(True)
         root.addWidget(private)

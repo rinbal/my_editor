@@ -149,7 +149,7 @@ def preview_record_of(item: PublishedItem) -> PublishedRecord:
 def kind_word(item: PublishedItem) -> str:
     if item.is_curation:
         return _("Curation")
-    return _("Article") if item.is_article else _("Note")
+    return _("Article") if item.is_article else _("Short Post")
 
 
 def web_kind(item: PublishedItem) -> str:
@@ -215,7 +215,7 @@ def _summary(item: PublishedItem) -> str:
 
 def accessible_text(item: PublishedItem, deletion: str = "", changes=None) -> str:
     """What a screen reader says for a row, in reading order."""
-    sentences = [display_title(item), kind_word(item),
+    sentences = [getattr(changes, "title", "") or display_title(item), kind_word(item),
                  _("First published {time}").format(
                      time=format_absolute_time(item.first_published))]
     if deletion == DELETING:
@@ -275,7 +275,8 @@ class _Rows(QAbstractListModel):
         self.changes = lambda item: None
 
     def set_search(self, text: str) -> None:
-        """Show only the items whose title or text holds ``text``."""
+        """Show only the items whose title or text holds ``text``, as
+        readers see them or as they were changed since."""
         self._needle = " ".join(text.split()).casefold()
         self.reload()
 
@@ -290,7 +291,11 @@ class _Rows(QAbstractListModel):
     def _matches(self, item: PublishedItem) -> bool:
         if not self._needle:
             return True
-        return self._needle in f"{item.title} {item.event.get('content') or ''}".casefold()
+        changes = self.changes(item)
+        words = f"{item.title} {item.event.get('content') or ''}"
+        if changes is not None:
+            words += f" {changes.title} {changes.content}"
+        return self._needle in words.casefold()
 
     def _lines(self) -> List[_Shown]:
         if self._model.state != READY:
@@ -370,7 +375,7 @@ class _Rows(QAbstractListModel):
         if role == Qt.ItemDataRole.DisplayRole:
             return display_title(item)
         if role == Qt.ItemDataRole.AccessibleTextRole:
-            return accessible_text(item, state)
+            return accessible_text(item, state, self.changes(item))
         if role == ITEM_ROLE:
             return item
         if role == STATE_ROLE:

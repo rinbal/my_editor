@@ -393,8 +393,8 @@ def test_a_title_reads_every_kind_of_reference_never_as_a_key():
                                 relays=[])
     assert default_title(f"Thanks (nostr:{NPUB}) and nostr:{nprofile}!", names) \
         == "Thanks (@DrShift) and @DrShift!"
-    assert default_title(f"nostr:{nevent}\n\nWhy it matters.", names) == "Quoted note"
-    assert default_title(f"As nostr:{note} says", names) == "As Quoted note says"
+    assert default_title(f"nostr:{nevent}\n\nWhy it matters.", names) == "Quoted short post"
+    assert default_title(f"As nostr:{note} says", names) == "As Quoted short post says"
     assert default_title(f"Read nostr:{naddr} first", names) == "Read Article first"
     for title in (default_title(f"x nostr:{e}") for e in (NPUB, nprofile, nevent, note, naddr)):
         assert "nostr:" not in title and max(len(word) for word in title.split()) < 20

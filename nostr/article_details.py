@@ -166,10 +166,16 @@ class ArticleDetails:
         first = first_published or details.published_at or event["created_at"]
         publication = ArticlePublication(
             author, details.identifier, first, event["id"], int(event["created_at"]),
-            fingerprint(str(event.get("content") or ""), title=details.title,
-                        summary=details.summary, image=details.image,
-                        hashtags=details.hashtags))
+            details.fingerprint(str(event.get("content") or "")))
         return replace(details, published_at=first, publication=publication)
+
+    def fingerprint(self, content: str) -> str:
+        """What readers see of the article with ``content`` as its text
+        (reach.fingerprint)."""
+        return fingerprint(content, title=self.title, summary=self.summary, image=self.image,
+                           hashtags=self.hashtags, language=self.language,
+                           people=[pubkey for pubkey, _hint in self.coauthors],
+                           shares=self.zaps)
 
     def publication_for(self, author: str, identifier: str) -> Optional[ArticlePublication]:
         if self.publication and self.publication.matches(author, identifier):

@@ -57,7 +57,7 @@ def test_an_article_is_read_with_its_address():
 
 @pytest.mark.parametrize("pasted, words", [
     ("", "Paste a link"),
-    ("https://example.com/page", "not a link to a note or an article"),
+    ("https://example.com/page", "not a link to a short post or an article"),
     (f"nostr:{NPUB}", "a link to a person"),
     (NEVENT[:-3] + "qqq", "damaged"),
 ])

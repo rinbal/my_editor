@@ -66,7 +66,7 @@ The original stays beside your writing as a read-only reference. The reference i
 ## Mention people and quote posts
 
 - **Mention**: type `@` at the start of a word, or choose **Insert > Mention…**. A list opens with the people you follow first; type a name to narrow it and choose one. "@Name" goes into the text as a link to the person, who hears about it. **Backspace** right after a mention removes it whole.
-- **Quote a post or an article**: choose **Insert > Note or Article…** and paste its link (a `nostr:` link, or the address njump.me, Primal or YakiHonne shows it at). Readers show it as a card.
+- **Quote a post or an article**: choose **Insert > Short Post or Article…** and paste its link (a `nostr:` link, or the address njump.me, Primal or YakiHonne shows it at). Readers show it as a card.
 - **Audio and video**: **Insert > Audio or Video…**, or drop the file on the window. It shows as a card and goes to your media servers as a picture does; readers show a player. Nothing is published while an upload is still on its way.
 
 ## Pictures

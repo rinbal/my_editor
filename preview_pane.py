@@ -100,7 +100,7 @@ class PreviewPane(QWidget):
         label = QLabel(_("Preview As:"))
         self.kind_box = QComboBox()
         self.kind_box.addItem(_("Article"), ARTICLE)
-        self.kind_box.addItem(_("Note"), NOTE)
+        self.kind_box.addItem(_("Short Post"), NOTE)
         self.kind_box.setCurrentIndex(1 if note else 0)
         label.setBuddy(self.kind_box)
         # Its list, when it opens, is named too (Qt leaves it unnamed).

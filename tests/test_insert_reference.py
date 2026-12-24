@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pins Insert > Note or Article (rich_text.insert_own_paragraph, the
+"""Pins Insert > Short Post or Article (rich_text.insert_own_paragraph, the
 editor's insert_reference, nostr/ui/reference_popover.py, the window's
 command).
 
@@ -162,7 +162,7 @@ def offered():
     w._fill_insert_menu()
     return "nostr.insert_reference" in [a.objectName() for a in w.m_insert.actions()]
 r = {"menu_without": offered(),
-     "slash_without": "Insert Note or Article…" in [c.title for c in w.commands.rank(
+     "slash_without": "Insert Short Post or Article…" in [c.title for c in w.commands.rank(
          "article", nostr=w.nostr_state.active)]}
 w._ask_reference(ed)
 r["panel_without"] = any(type(child).__name__ == "ReferencePopover"
@@ -170,7 +170,7 @@ r["panel_without"] = any(type(child).__name__ == "ReferencePopover"
 w.nostr_state._active = True
 w._update_nostr_commands()
 r["menu_with"] = offered()
-r["slash_with"] = "Insert Note or Article…" in [c.title for c in w.commands.rank(
+r["slash_with"] = "Insert Short Post or Article…" in [c.title for c in w.commands.rank(
     "article", nostr=True)]
 w._ask_reference(ed)
 app.processEvents()

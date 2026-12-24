@@ -114,7 +114,7 @@ These are for the **Publish** menu. Most work while an account is in use; withou
 | Media Library… | **⇧⌘M** | **Ctrl+Shift+M** |
 | Insert from Media Library… | **⇧⌘I** | **Ctrl+Shift+I** |
 | Insert Mention… | **@** at the start of a word | **@** at the start of a word |
-| Insert Note or Article… | **⇧⌘R** | **Ctrl+Shift+R** |
+| Insert Short Post or Article… | **⇧⌘R** | **Ctrl+Shift+R** |
 | Insert Audio or Video… | **⇧⌘J** | **Ctrl+Shift+J** |
 | Article Details | **⌥⌘I** | **Ctrl+F5** |
 | Write in Another Language… | **⌥⌘L** | **Ctrl+F8** |
