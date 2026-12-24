@@ -924,6 +924,11 @@ class NostrPreview(QTextBrowser):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._center_column()
+        # The margins make the view narrower, and Qt says nothing of it
+        # while the view is only just being shown: text it already held
+        # then ran out of its column at the right.
+        if self.document().textWidth() != self.viewport().width():
+            self.document().setTextWidth(self.viewport().width())
 
     def _center_column(self) -> None:
         """Keep the text in a readable column, as the reading apps do, and
