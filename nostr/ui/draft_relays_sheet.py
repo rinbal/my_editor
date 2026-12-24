@@ -292,7 +292,7 @@ class DraftRelaysSheet(AssistantWindow):
             return
         if relays is None:
             # Said once: what did not happen, its cause (lessons 36).
-            message = (_("Your key app didn’t decrypt it: open it and try again.")
+            message = (_("Your key app didn’t open it: open the app and try again.")
                        if self._relays.last_failure == UNDECRYPTED
                        else _(failures.CHECK_CONNECTION))
             self._set_state(READ_FAILED, error=message,

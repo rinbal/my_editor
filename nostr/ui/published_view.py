@@ -804,8 +804,8 @@ class PublishedView(QWidget):
             return
         if alerts.confirm_destructive(
                 self, title=_("Delete “{title}”?").format(title=short_title(item)),
-                message=_("Relays that keep it are asked to remove it. People and apps that "
-                          "already saved a copy may still have it. Your draft stays."),
+                message=_("It disappears from the network. People and apps that saved a copy "
+                          "may still have it. Your draft stays."),
                 action=_("Delete"), caution=True, is_dark=self._is_dark, nostr=True):
             self._model.delete(item.id)
 

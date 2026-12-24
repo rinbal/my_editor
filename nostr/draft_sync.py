@@ -220,7 +220,7 @@ class DraftSync(QObject):
         gen = self._generation  # captured for callbacks below
         self._store.bind_profile(profile.user_pubkey)
         self._store.set_loading(True)
-        self.status_changed.emit(_("Looking up your relay list…"))
+        self.status_changed.emit(_("Loading your drafts…"))
         # Where this account chose to keep its drafts, if it did: read
         # first, and every draft relay question waits for it, so nothing is
         # saved or looked for elsewhere in the meantime.
@@ -417,7 +417,8 @@ class DraftSync(QObject):
 
         self._read_relays = list(relays)
 
-        self.status_changed.emit(_("Connecting to your key app…"))
+        if not self._profile.is_local:
+            self.status_changed.emit(_("Connecting to your key app…"))
         self._check_signer()
 
     def _on_relay_list_changed(self, pubkey: str) -> None:
@@ -563,9 +564,10 @@ class DraftSync(QObject):
     def _on_eose(self) -> None:
         self._store.set_loading(False)
         count = len(self._store)
+        # With none, the empty list says it.
         self.status_changed.emit(
             ngettext("Loaded {n} draft.", "Loaded {n} drafts.", count).format(n=count)
-        )
+            if count else "")
         self._follow_locked_draft_relays()
         self._move_drafts_left_behind()
 
@@ -849,7 +851,7 @@ class DraftSync(QObject):
         """Stop hammering a signer that has no NIP-44 support."""
         self._bunker_unsupported = True
         self.bunker_error.emit(
-            _("Your key app can’t decrypt drafts, so they can’t be shown for this account.")
+            _("Your key app can’t open drafts, so they can’t be shown for this account.")
         )
         # Mark every loading record so the panel can render the
         # locked / unavailable state per row.
@@ -857,7 +859,7 @@ class DraftSync(QObject):
             if record.state is DraftState.LOADING:
                 self._store.set_failed(
                     record.identifier,
-                    _("Your key app can’t decrypt drafts"),
+                    _("Your key app can’t open drafts"),
                 )
         self._decrypt_queue.clear()
         self._pending.clear()

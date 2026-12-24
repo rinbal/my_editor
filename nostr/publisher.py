@@ -43,7 +43,7 @@ from PySide6.QtCore import QObject, Signal
 
 import media_files
 import url_safety
-from i18n import N_, _, ngettext
+from i18n import N_, _
 
 from . import CLIENT_NAME
 from .article_details import AUTHOR_MARKER, imeta_url
@@ -951,7 +951,7 @@ class DraftPublishJob(QObject):
         """Kick off the stash. Safe to call once per instance."""
         if self._inner_event is None:
             raise ValueError("no inner event to stash")
-        self._emit_status(_("Looking up your relay list…"))
+        self._emit_status(_("Saving the draft…"))
         ask_draft_relays(self._relay_directory, self._profile,
                          self._on_relays_ready, entitled=self._entitled_relays)
 
@@ -969,7 +969,7 @@ class DraftPublishJob(QObject):
                 or d_tag != self._identifier
                 or not verify_event(signed_event)):
             raise ValueError("not a signed draft of this account and identifier")
-        self._emit_status(_("Looking up your relay list…"))
+        self._emit_status(_("Saving the draft…"))
         ask_draft_relays(
             self._relay_directory, self._profile,
             lambda relays: self._on_signed(signed_event, relays, checkpoint=False),
@@ -1006,7 +1006,8 @@ class DraftPublishJob(QObject):
     def _on_relays_ready(self, publish_relays: List[str]) -> None:
         if self._cancelled:
             return
-        self._emit_status(_("Connecting to your key app…"))
+        if not self._profile.is_local:
+            self._emit_status(_("Connecting to your key app…"))
         self._session_pool.get(
             self._profile,
             on_ready=lambda client: self._on_bunker_ready(client, publish_relays),
@@ -1034,9 +1035,9 @@ class DraftPublishJob(QObject):
         if too_large:
             self._refuse(too_large)             # one sentence that says so (lessons 36)
             return
-        self._emit_status(
-            _("Encrypting the draft. Approve the request in your key app if it asks…")
-        )
+        if not self._profile.is_local:
+            self._emit_status(
+                _("Saving the draft. Approve the request in your key app if it asks…"))
         client.nip44_encrypt_self(
             plaintext,
             on_success=lambda ct: self._on_encrypted(ct, client, publish_relays),
@@ -1068,9 +1069,8 @@ class DraftPublishJob(QObject):
                               _(DRAFT_NOT_PREPARED))
             return
 
-        self._emit_status(
-            _("Waiting for your key app. Approve the request there…")
-        )
+        if not self._profile.is_local:
+            self._emit_status(_("Waiting for your key app. Approve the request there…"))
         client.sign_event(
             self._wrap_unsigned,
             on_success=lambda signed: self._on_signed(signed, publish_relays),
@@ -1174,7 +1174,7 @@ class DraftDeleteJob(QObject):
     # -- public API --------------------------------------------------------
 
     def start(self) -> None:
-        self._emit_status(_("Looking up your relay list…"))
+        self._emit_status(_("Deleting the draft…"))
         # Wherever the draft may be, including the relays it went to while
         # the account's own list was unknown: the tombstone replaces it there.
         ask_draft_relays(self._relay_directory, self._profile,
@@ -1220,9 +1220,8 @@ class DraftDeleteJob(QObject):
             pubkey_hex=self._profile.user_pubkey,
             client_name=CLIENT_NAME,
         )
-        self._emit_status(
-            _("Waiting for your key app. Approve the deletion there…")
-        )
+        if not self._profile.is_local:
+            self._emit_status(_("Waiting for your key app. Approve the deletion there…"))
         client.sign_event(
             unsigned,
             on_success=lambda signed: self._on_signed(signed, publish_relays, client),
@@ -1267,7 +1266,8 @@ class DraftDeleteJob(QObject):
         request = build_deletion_request(pubkey_hex=self._profile.user_pubkey,
                                          identifier=self._identifier,
                                          wrap_id=self._replaced_wrap_id)
-        self._emit_status(_("Waiting for your key app. Approve the deletion there…"))
+        if not self._profile.is_local:
+            self._emit_status(_("Waiting for your key app. Approve the deletion there…"))
         client.sign_event(request,
                           on_success=lambda signed: self._send(signed, publish_relays),
                           on_failure=self._emit_failed)
@@ -1277,10 +1277,7 @@ class DraftDeleteJob(QObject):
         if self._cancelled:
             return
         self.tombstoned.emit(self._identifier, signed_event["id"])
-        self._emit_status(ngettext(
-            "Removing draft from {n} relay…", "Removing draft from {n} relays…",
-            len(publish_relays),
-        ).format(n=len(publish_relays)))
+        self._emit_status(_("Deleting the draft…"))
         job = self._relay_pool.publish(publish_relays, signed_event)
         job.all_done.connect(self._on_publish_done)
         # The tombstone first, then the request that names the draft.
@@ -1290,11 +1287,8 @@ class DraftDeleteJob(QObject):
     def _on_publish_done(self, results: List[PublishResult]) -> None:
         if self._cancelled:
             return
-        accepted = sum(1 for _url, ok, _message in results if ok)
-        self._emit_status(ngettext(
-            "Draft removed on {accepted}/{total} relay.",
-            "Draft removed on {accepted}/{total} relays.", len(results),
-        ).format(accepted=accepted, total=len(results)))
+        if any(ok for _url, ok, _message in results):
+            self._emit_status(_("Draft deleted."))
         self.completed.emit(results)
 
 

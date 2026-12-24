@@ -315,7 +315,9 @@ def test_an_article_this_computer_published_says_update_and_try_again_after_a_fa
     record.remember(PK, "t", 1_700_000_000)
     sheet = article(tmp_path, default_title="T", default_slug="t", first_publications=record)
     assert sheet._publish_btn.text() == "Update"
+    assert sheet._public.words.text() == "After this, everyone sees your changes."
     sheet._publish("t", sheet._body, 1_700_000_000)
+    assert sheet.posted_changes
     sheet._on_completed([("wss://a.example", False, "publish timeout")])
     assert sheet._publish_btn.text() == "Try Again"
     # Red team K5: another link name is another article, never tried before.

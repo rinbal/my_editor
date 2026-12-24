@@ -95,6 +95,7 @@ def test_the_editor_save_passes_no_expiration(monkeypatch):
     monkeypatch.setattr(main_window, "DraftPublishJob", RecordingJob)
     host = types.SimpleNamespace(
         _is_stash_in_flight_for=lambda _ed: False, _relay_pool=None,
+        _note_versions=lambda *_which: None,
         _relay_directory=FakeRelayDirectory(), _session_pool=None,
         _entitled_relays=lambda: (), status=types.SimpleNamespace(showMessage=print),
         _attach_active_stash=lambda _ed, _job: None)

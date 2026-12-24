@@ -346,7 +346,7 @@ def _control_height() -> int:
 def _display_title(record: DraftRecord) -> str:
     """Line 1 of a row. Shared so the row and its announcement agree."""
     if record.state is DraftState.LOADING:
-        return _("Decrypting…")
+        return _("Loading…")
     return record.title or _("(no title)")
 
 
@@ -359,9 +359,9 @@ def _display_meta(record: DraftRecord) -> str:
     the head of the line.
     """
     if record.state is DraftState.LOADING:
-        return _("Decrypting")
+        return _("Loading")
     if record.state is DraftState.FAILED:
-        reason = record.failure_reason or _("Could not decrypt")
+        reason = record.failure_reason or _("Couldn’t be opened")
         # With the ciphertext still in hand a retry is one double-click
         # away, so the row says so rather than looking permanently broken.
         if record.ciphertext:
@@ -410,9 +410,9 @@ def _accessible_row_text(record: DraftRecord, *, now: Optional[int] = None) -> s
     """
     sentences = [_display_title(record).rstrip("…")]
     if record.state is DraftState.LOADING:
-        sentences.append(_("Decrypting"))
+        sentences.append(_("Loading"))
     elif record.state is DraftState.FAILED:
-        sentences.append(record.failure_reason or _("Could not decrypt"))
+        sentences.append(record.failure_reason or _("Couldn’t be opened"))
         if record.ciphertext:
             sentences.append(_("Press Return to retry"))
     else:
@@ -1758,7 +1758,7 @@ class DraftsPanel(QFrame):
         actually reading the list.
         """
         if self._signer_unsupported:
-            return _("Your key app can’t decrypt drafts"), True
+            return _("Your key app can’t open drafts"), True
         # Outranks both the failure count and the decrypting count: it is
         # the one thing standing between the person and those drafts, and
         # its remedy is somewhere other than this app. Said as a state, not
@@ -1787,7 +1787,7 @@ class DraftsPanel(QFrame):
         if self._loading or self._sync_message:
             return self._sync_message or _("Refreshing drafts"), False
         if total and ready < total:
-            text = _("Decrypting {ready} of {total}")
+            text = _("Loading {ready} of {total}")
             return text.format(ready=ready, total=total), False
         return "", False
 
@@ -1829,7 +1829,7 @@ class DraftsPanel(QFrame):
                   "devices."))
             return True
         if self._signer_unsupported:
-            say(_("Your key app can’t decrypt drafts"),
+            say(_("Your key app can’t open drafts"),
                 _("Connect one that can, such as Amber or nsec.app."), symbol="alert")
             return True
         if self._store is None or all(r.identifier in self._public for r in self._store):
@@ -1844,7 +1844,7 @@ class DraftsPanel(QFrame):
             say(_("Your drafts live here"), _("Private, and on all your devices."),
                 symbol="pages",
                 button=("keep", _("Keep This Text Here")) if self._text_in_front else None,
-                link=("blog", _("Bring Your Blog…")))
+                link=("blog", _("Import Posts…")))
             return True
         # Drafts that all wait for the signer app leave the list empty
         # without a search: the line over it says it, once.
@@ -2215,7 +2215,7 @@ class DraftsPanel(QFrame):
             # For a failed row the *only* useful primary action is to
             # retry decryption. Promote it to the top of the menu so
             # right-click → Enter is the recovery path.
-            act_retry = QAction(_("Retry Decryption"), menu)
+            act_retry = QAction(_("Try Again"), menu)
             act_retry.setData(("retry", identifier))
             act_retry.setEnabled(bool(record.ciphertext))
             menu.addAction(act_retry)
@@ -2232,12 +2232,6 @@ class DraftsPanel(QFrame):
         act_publish.setData(("publish", identifier))
         act_publish.setEnabled(record.state is DraftState.READY)
         menu.addAction(act_publish)
-
-        menu.addSeparator()
-        act_copy_id = QAction(_("Copy Event ID"), menu)
-        act_copy_id.setData(("copy_id", identifier))
-        act_copy_id.setEnabled(bool(record.event_id))
-        menu.addAction(act_copy_id)
 
         menu.addSeparator()
         # Right-clicking inside the selection acts on the selection;

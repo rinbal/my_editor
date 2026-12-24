@@ -406,7 +406,7 @@ def test_a_post_is_measured_again_once_the_signer_and_its_bound_are_known():
             super().get(profile, on_ready, on_error)
 
     client = FakeClient()
-    profile = SimpleNamespace(user_pubkey=PK, signer="remote",
+    profile = SimpleNamespace(user_pubkey=PK, signer="remote", is_local=False,
                               bunker_relays=["wss://late.example"])
     event = {"kind": 1, "pubkey": PK, "content": "x" * 45_000, "tags": [], "created_at": 1}
     job = PublishJob(relay_pool=FakePool(), relay_directory=FakeRelayDirectory(),

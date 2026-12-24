@@ -24,12 +24,12 @@ msgstr "Details"
 
 #: alerts.py:219
 #: alerts.py:226
-#: nostr/ui/publish_article_dialog.py:689
+#: nostr/ui/publish_article_dialog.py:690
 msgid "Show Details"
 msgstr "Details einblenden"
 
 #: alerts.py:226
-#: nostr/ui/publish_article_dialog.py:689
+#: nostr/ui/publish_article_dialog.py:690
 msgid "Hide Details"
 msgstr "Details ausblenden"
 
@@ -40,7 +40,7 @@ msgstr "Details ausblenden"
 #: main_window.py:6037
 #: main_window.py:5685
 #: main_window.py:7658
-#: main_window.py:13609
+#: main_window.py:13612
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -271,7 +271,7 @@ msgstr "Einzug verkleinern"
 #: editor.py:2497
 #: editor.py:3280
 #: main_window.py:2347
-#: main_window.py:12180
+#: main_window.py:12182
 #: sheet_tab.py:2746
 #: sheet_tab.py:2472
 msgid "Paste"
@@ -302,7 +302,7 @@ msgstr "Kurzbeitrag oder Artikel"
 
 #: editor.py:2138
 #: main_window.py:5172
-#: main_window.py:12200
+#: main_window.py:12202
 msgid "Link"
 msgstr "Link"
 
@@ -1959,15 +1959,15 @@ msgstr "Wenn du MyEditor jetzt beendest, wird das Hochladen abgebrochen, und die
 msgid "On this computer only. Publishing uploads it to your media servers."
 msgstr "Nur auf diesem Computer. Beim Veröffentlichen wird es auf deine Medienserver hochgeladen."
 
-#: main_window.py:12652
+#: main_window.py:12655
 msgid "Drafts are saved on your usual relays again."
 msgstr "Entwürfe werden wieder auf deinen üblichen Relays gespeichert."
 
-#: main_window.py:12737
+#: main_window.py:12740
 msgid "Trying again. Approve the request in your key app…"
 msgstr "Neuer Versuch. Bestätige die Anfrage in deiner Schlüssel-App …"
 
-#: main_window.py:12794
+#: main_window.py:12797
 #: main_window.py:2377
 #: main_window.py:8463
 #: nostr/ui/media_library_dialog.py:776
@@ -1976,29 +1976,29 @@ msgstr "Neuer Versuch. Bestätige die Anfrage in deiner Schlüssel-App …"
 msgid "Delete"
 msgstr "Löschen"
 
-#: main_window.py:12805
+#: main_window.py:12808
 msgid "It is deleted on all your devices. This can’t be undone."
 msgid_plural "They are deleted on all your devices. This can’t be undone."
 msgstr[0] "Er wird auf all deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen."
 msgstr[1] "Sie werden auf all deinen Geräten gelöscht. Das lässt sich nicht rückgängig machen."
 
-#: main_window.py:12910
+#: main_window.py:12913
 msgid "Your draft wasn’t deleted"
 msgstr "Dein Entwurf wurde nicht gelöscht"
 
-#: main_window.py:12911
+#: main_window.py:12914
 msgid "Some drafts weren’t deleted"
 msgstr "Einige Entwürfe wurden nicht gelöscht"
 
-#: main_window.py:12911
+#: main_window.py:12914
 msgid "Your drafts weren’t deleted"
 msgstr "Deine Entwürfe wurden nicht gelöscht"
 
-#: main_window.py:13534
+#: main_window.py:13537
 msgid "Already saving this draft - wait for it to finish."
 msgstr "Dieser Entwurf wird schon gespeichert. Warte, bis das fertig ist."
 
-#: main_window.py:13597
+#: main_window.py:13600
 msgid "(unknown account)"
 msgstr "(unbekanntes Konto)"
 
@@ -2062,7 +2062,7 @@ msgstr "Öffnen …"
 #: main_window.py:422
 #: nostr/ui/draft_relays_sheet.py:624
 #: nostr/ui/profile_window.py:411
-#: nostr/ui/reach_host.py:351
+#: nostr/ui/reach_host.py:352
 #: nostr/ui/save_destination_dialog.py:99
 #: nostr/ui/save_destination_dialog.py:179
 msgid "Save"
@@ -2384,6 +2384,7 @@ msgid "Where Drafts Are Kept…"
 msgstr "Speicherort der Entwürfe …"
 
 #: main_window.py:3057
+#: nostr/ui/drafts_panel.py:1847
 msgid "Import Posts…"
 msgstr "Beiträge importieren …"
 
@@ -2474,7 +2475,7 @@ msgstr "Es gibt keine Datei zum Löschen"
 
 #: main_window.py:4767
 #: main_window.py:5172
-#: main_window.py:12205
+#: main_window.py:12207
 #: main_window.py:5153
 #: media_files.py:110
 #: nostr/ui/media_library_dialog.py:1399
@@ -2525,15 +2526,15 @@ msgstr "Ein anderer Export lädt noch seine Bilder."
 #: main_window.py:6150
 #: nostr/ui/article_details_panel.py:236
 #: nostr/ui/article_header.py:270
-#: nostr/ui/article_header.py:353
-#: nostr/ui/publish_article_dialog.py:542
+#: nostr/ui/article_header.py:361
+#: nostr/ui/publish_article_dialog.py:543
 msgid "Title"
 msgstr "Titel"
 
 #: main_window.py:6150
 #: nostr/ui/article_details_panel.py:241
 #: nostr/ui/article_header.py:278
-#: nostr/ui/publish_article_dialog.py:558
+#: nostr/ui/publish_article_dialog.py:559
 msgid "Summary"
 msgstr "Zusammenfassung"
 
@@ -2547,14 +2548,14 @@ msgstr "Titelbild"
 #: main_window.py:6151
 #: nostr/ui/article_details_panel.py:261
 #: nostr/ui/article_details_panel.py:263
-#: nostr/ui/publish_article_dialog.py:565
+#: nostr/ui/publish_article_dialog.py:566
 msgid "Hashtags"
 msgstr "Hashtags"
 
 #: main_window.py:6151
 #: nostr/readiness.py:55
 #: nostr/ui/article_details_panel.py:291
-#: nostr/ui/publish_article_dialog.py:614
+#: nostr/ui/publish_article_dialog.py:615
 msgid "Web address"
 msgstr "Webadresse"
 
@@ -2712,7 +2713,7 @@ msgstr "Bilder hinzufügen"
 #: nostr/ui/media_library_dialog.py:766
 #: nostr/ui/published_view.py:980
 #: nostr/ui/published_view.py:889
-#: nostr/ui/reach_host.py:328
+#: nostr/ui/reach_host.py:329
 msgid "Copy Link"
 msgstr "Link kopieren"
 
@@ -2801,7 +2802,7 @@ msgid "There is nothing to publish yet"
 msgstr "Hier gibt es noch nichts zu veröffentlichen"
 
 #: main_window.py:10432
-#: main_window.py:13096
+#: main_window.py:13099
 #: main_window.py:11805
 msgid "Write something first."
 msgstr "Schreib zuerst etwas."
@@ -2813,11 +2814,11 @@ msgstr "Artikeldetails gehören zu einem Dokument, das hier geschrieben wird."
 #: main_window.py:10784
 #: main_window.py:11182
 #: media_tabs.py:206
+#: nostr/ui/drafts_panel.py:349
 #: nostr/ui/media_library_dialog.py:612
 #: nostr/ui/media_viewer.py:118
 #: nostr/ui/published_view.py:231
 #: nostr/ui/submission_detail.py:656
-#: nostr/ui/submissions_view.py:374
 msgid "Loading…"
 msgstr "Wird geladen …"
 
@@ -2898,70 +2899,66 @@ msgstr "Das ist ein geheimer Schlüssel"
 msgid "Anyone who has it can publish as its owner and read their private messages, and once published it can never be taken back. MyEditor did not paste it. Keep it in a password manager or a key app."
 msgstr "Wer ihn hat, kann im Namen seines Besitzers veröffentlichen und dessen private Nachrichten lesen, und einmal veröffentlicht, lässt er sich nie mehr zurückholen. MyEditor hat ihn nicht eingesetzt. Bewahre ihn in einem Passwortmanager oder einer Schlüssel-App auf."
 
-#: main_window.py:12031
-msgid "Your text is public now."
-msgstr "Dein Text ist jetzt öffentlich."
-
-#: main_window.py:12234
-#: main_window.py:12248
+#: main_window.py:12236
+#: main_window.py:12250
 msgid "That link cannot be inserted."
 msgstr "Dieser Link kann nicht eingefügt werden."
 
-#: main_window.py:12318
+#: main_window.py:12320
 msgid "Your file wasn’t uploaded"
 msgstr "Deine Datei wurde nicht hochgeladen"
 
-#: main_window.py:12319
+#: main_window.py:12321
 msgid "Some files weren’t uploaded"
 msgstr "Einige Dateien wurden nicht hochgeladen"
 
-#: main_window.py:12343
+#: main_window.py:12345
 msgid "That image could not be added."
 msgstr "Dieses Bild konnte nicht hinzugefügt werden."
 
-#: main_window.py:12670
-msgid "Draft isn't ready to open yet - still decrypting."
-msgstr "Der Entwurf lässt sich noch nicht öffnen: Er wird noch entschlüsselt."
+#: main_window.py:12673
+msgid "This draft is still loading."
+msgstr "Dieser Entwurf wird noch geladen."
 
-#: main_window.py:12779
+#: main_window.py:12782
 msgid "MyEditor can’t read it well enough to delete it. Delete it in the app that made it."
 msgstr "MyEditor kann ihn nicht gut genug lesen, um ihn zu löschen. Lösche ihn in der App, aus der er stammt."
 
-#: main_window.py:12793
+#: main_window.py:12796
 msgid "Delete this draft?"
 msgstr "Diesen Entwurf löschen?"
 
-#: main_window.py:12879
+#: main_window.py:12882
 msgid "Deleting drafts…"
 msgstr "Entwürfe werden gelöscht …"
 
-#: main_window.py:12879
+#: main_window.py:12882
 #: latex/window.py:133
 #: nostr/ui/media_library_dialog.py:318
 #: nostr/ui/media_preview.py:165
 msgid "Stop"
 msgstr "Stoppen"
 
-#: main_window.py:12880
+#: main_window.py:12883
 msgid "Deleting drafts"
 msgstr "Entwürfe werden gelöscht"
 
-#: main_window.py:13095
+#: main_window.py:13098
 msgid "There is nothing to save yet"
 msgstr "Hier gibt es noch nichts zu speichern"
 
-#: main_window.py:13141
+#: main_window.py:13144
 #: nostr/ui/draft_media.py:101
 msgid "The draft was not saved: another account is in use."
 msgstr "Der Entwurf wurde nicht gespeichert: Ein anderes Konto ist aktiv."
 
-#: main_window.py:13188
+#: main_window.py:13191
 msgid "Replacing it overwrites its text on all your devices."
 msgstr "Beim Ersetzen wird sein Text auf all deinen Geräten überschrieben."
 
-#: main_window.py:13189
+#: main_window.py:13192
 #: main_window.py:7345
-#: main_window.py:13782
+#: main_window.py:13785
 #: sheet_window.py:151
 #: update_flow.py:141
 #: update_flow.py:172
@@ -2969,7 +2966,7 @@ msgstr "Beim Ersetzen wird sein Text auf all deinen Geräten überschrieben."
 msgid "Replace"
 msgstr "Ersetzen"
 
-#: main_window.py:13615
+#: main_window.py:13618
 msgid "Saving under the current account would create a separate draft. How would you like to handle it?"
 msgstr "Wenn du unter dem aktuellen Konto speicherst, entsteht ein eigener Entwurf. Wie möchtest du vorgehen?"
 
@@ -3478,34 +3475,42 @@ msgstr "Es wurde nichts eingereicht."
 msgid "Article"
 msgstr "Artikel"
 
-#: main_window.py:12648
+#: main_window.py:12032
+msgid "Your changes are public now."
+msgstr "Deine Änderungen sind jetzt öffentlich."
+
+#: main_window.py:12033
+msgid "Your text is public now."
+msgstr "Dein Text ist jetzt öffentlich."
+
+#: main_window.py:12651
 msgid "Drafts are now saved only on the relay you chose."
 msgid_plural "Drafts are now saved only on the {count} relays you chose."
 msgstr[0] "Entwürfe werden jetzt nur auf dem Relay gespeichert, das du gewählt hast."
 msgstr[1] "Entwürfe werden jetzt nur auf den {count} Relays gespeichert, die du gewählt hast."
 
-#: main_window.py:12796
+#: main_window.py:12799
 #, python-brace-format
 msgid "Delete {count} draft?"
 msgid_plural "Delete {count} drafts?"
 msgstr[0] "{count} Entwurf löschen?"
 msgstr[1] "{count} Entwürfe löschen?"
 
-#: main_window.py:12798
+#: main_window.py:12801
 #, python-brace-format
 msgid "Delete {count} Draft"
 msgid_plural "Delete {count} Drafts"
 msgstr[0] "{count} Entwurf löschen"
 msgstr[1] "{count} Entwürfe löschen"
 
-#: main_window.py:12832
+#: main_window.py:12835
 msgid "An imported draft takes a second request, which tells other apps it is gone."
 msgid_plural "Imported drafts take a second request each, which tells other apps they are gone."
 msgstr[0] "Ein importierter Entwurf braucht eine zweite Anfrage, die anderen Apps sagt, dass er gelöscht ist."
 msgstr[1] "Importierte Entwürfe brauchen je eine zweite Anfrage, die anderen Apps sagt, dass sie gelöscht sind."
 
-#: main_window.py:13086
-#: nostr/ui/publish_article_dialog.py:1048
+#: main_window.py:13089
+#: nostr/ui/publish_article_dialog.py:1050
 #: nostr/ui/secret_key_check.py:63
 #: nostr/ui/secret_key_check.py:52
 #: nostr/ui/secret_key_check.py:57
@@ -4262,85 +4267,86 @@ msgstr "Noch nicht hochgeladen. Beim Veröffentlichen wird es hochgeladen."
 msgid "“{name}” wasn’t added to your Media Library."
 msgstr "„{name}“ wurde deiner Mediathek nicht hinzugefügt."
 
-#: main_window.py:12575
+#: main_window.py:12577
 msgid "This article has a draft that can’t be shown yet."
 msgstr "Zu diesem Artikel gibt es einen Entwurf, der sich noch nicht anzeigen lässt."
 
-#: main_window.py:12657
+#: main_window.py:12660
 #, python-brace-format
 msgid "Copied event id {id}…"
 msgstr "Kennung {id}… kopiert"
 
-#: main_window.py:12776
+#: main_window.py:12779
 msgid "This draft was made in another app"
 msgid_plural "These {count} drafts were made in other apps"
 msgstr[0] "Dieser Entwurf stammt aus einer anderen App"
 msgstr[1] "Diese {count} Entwürfe stammen aus einer anderen App"
 
-#: main_window.py:12790
+#: main_window.py:12793
 #, python-brace-format
 msgid "Delete the draft “{name}”?"
 msgstr "Den Entwurf „{name}“ löschen?"
 
-#: main_window.py:12809
+#: main_window.py:12812
 #, python-brace-format
 msgid "The web address of {count} draft holds a secret key. Another app may still show that draft."
 msgid_plural "The web addresses of {count} drafts hold a secret key. Another app may still show those drafts."
 msgstr[0] "In der Webadresse von {count} Entwurf steht ein geheimer Schlüssel. Eine andere App zeigt diesen Entwurf vielleicht weiterhin."
 msgstr[1] "In den Webadressen von {count} Entwürfen steht ein geheimer Schlüssel. Eine andere App zeigt diese Entwürfe vielleicht weiterhin."
 
-#: main_window.py:12825
+#: main_window.py:12828
 #, python-brace-format
 msgid "Your key app will ask you to approve each one, so expect {count} request. You can stop partway through."
 msgid_plural "Your key app will ask you to approve each one, so expect {count} requests. You can stop partway through."
 msgstr[0] "Deine Schlüssel-App fragt bei jedem einzeln nach, rechne also mit {count} Anfrage. Du kannst zwischendurch aufhören."
 msgstr[1] "Deine Schlüssel-App fragt bei jedem einzeln nach, rechne also mit {count} Anfragen. Du kannst zwischendurch aufhören."
 
-#: main_window.py:12839
+#: main_window.py:12842
 #, python-brace-format
 msgid "{count} draft from another app is not included, and will be left alone."
 msgid_plural "{count} drafts from another app are not included, and will be left alone."
 msgstr[0] "{count} Entwurf aus einer anderen App ist nicht dabei und bleibt unverändert."
 msgstr[1] "{count} Entwürfe aus einer anderen App sind nicht dabei und bleiben unverändert."
 
-#: main_window.py:12868
+#: main_window.py:12871
 msgid "These drafts can’t be deleted from here: delete them in the app that made them."
 msgstr "Diese Entwürfe lassen sich hier nicht löschen: Lösche sie in der App, mit der sie erstellt wurden."
 
-#: main_window.py:12957
+#: main_window.py:12960
+#: nostr/publisher.py:1291
 msgid "Draft deleted."
 msgid_plural "{count} drafts deleted."
 msgstr[0] "Entwurf gelöscht."
 msgstr[1] "{count} Entwürfe gelöscht."
 
-#: main_window.py:13186
+#: main_window.py:13189
 #, python-brace-format
 msgid "A draft named “{name}” already exists. Do you want to replace it?"
 msgstr "Es gibt schon einen Entwurf namens „{name}“. Möchtest du ihn ersetzen?"
 
-#: main_window.py:13221
-#: main_window.py:13443
+#: main_window.py:13224
+#: main_window.py:13446
 msgid "Couldn't prepare the draft"
 msgstr "Der Entwurf konnte nicht vorbereitet werden"
 
-#: main_window.py:13222
+#: main_window.py:13225
 msgid "Its contents could not be prepared for encryption."
 msgstr "Sein Inhalt konnte nicht für die Verschlüsselung vorbereitet werden."
 
-#: main_window.py:13282
+#: main_window.py:13285
 msgid "Draft saved."
 msgstr "Entwurf gespeichert."
 
-#: main_window.py:13612
+#: main_window.py:13615
 #, python-brace-format
 msgid "This draft was last saved as {original}, but you're signed in as {active}"
 msgstr "Dieser Entwurf wurde zuletzt als {original} gespeichert, aber du bist als {active} angemeldet"
 
-#: main_window.py:13781
+#: main_window.py:13784
 msgid "Replace this draft with the newer version?"
 msgstr "Diesen Entwurf durch die neuere Version ersetzen?"
 
-#: main_window.py:13782
+#: main_window.py:13785
 msgid "Your unsaved changes will be lost."
 msgstr "Deine nicht gespeicherten Änderungen gehen verloren."
 
@@ -4498,47 +4504,47 @@ msgstr[1] "Beenden bricht auch das Speichern von {count} Dateien ab."
 msgid "“{name}” wasn’t added to your Media Library. {reason}"
 msgstr "„{name}“ wurde deiner Mediathek nicht hinzugefügt. {reason}"
 
-#: main_window.py:12576
-msgid "Its draft couldn’t be decrypted: double-click it in the Drafts panel to try again, or open the version that is published now."
-msgstr "Sein Entwurf konnte nicht entschlüsselt werden: Doppelklicke in der Seitenleiste „Entwürfe“ darauf, um es erneut zu versuchen, oder öffne jetzt die veröffentlichte Fassung."
+#: main_window.py:12578
+msgid "Its draft couldn’t be opened: double-click it in the Drafts panel to try again, or open the version that is published now."
+msgstr "Sein Entwurf konnte nicht geöffnet werden: Doppelklicke in der Seitenleiste „Entwürfe“ darauf, um es erneut zu versuchen, oder öffne jetzt die veröffentlichte Fassung."
 
-#: main_window.py:12579
-msgid "Its draft is still being decrypted: choose Edit again once its title shows in the Drafts panel, or open the version that is published now."
-msgstr "Sein Entwurf wird noch entschlüsselt: Wähle erneut „Bearbeiten“, sobald sein Titel in der Seitenleiste „Entwürfe“ erscheint, oder öffne jetzt die veröffentlichte Fassung."
+#: main_window.py:12582
+msgid "Its draft is still loading: choose Edit again once its title shows in the Drafts panel, or open the version that is published now."
+msgstr "Sein Entwurf wird noch geladen: Wähle erneut „Bearbeiten“, sobald sein Titel in der Seitenleiste „Entwürfe“ erscheint, oder öffne jetzt die veröffentlichte Fassung."
 
-#: main_window.py:12588
+#: main_window.py:12591
 msgid "This article has a draft with changes you haven’t published."
 msgstr "Zu diesem Artikel gibt es einen Entwurf mit Änderungen, die du noch nicht veröffentlicht hast."
 
-#: main_window.py:12590
+#: main_window.py:12593
 msgid "Open the draft to go on with it, or open the version that is published."
 msgstr "Öffne den Entwurf, um daran weiterzuarbeiten, oder öffne die veröffentlichte Fassung."
 
-#: main_window.py:12847
+#: main_window.py:12850
 msgid "Not included:"
 msgstr "Nicht dabei:"
 
-#: main_window.py:12890
+#: main_window.py:12893
 #, python-brace-format
 msgid "Deleting draft {current} of {total}…"
 msgstr "Entwurf {current} von {total} wird gelöscht …"
 
-#: main_window.py:13049
+#: main_window.py:13052
 #: main_window.py:5722
 msgid "That account isn’t signed in anymore"
 msgstr "Dieses Konto ist nicht mehr angemeldet"
 
-#: main_window.py:13050
+#: main_window.py:13053
 #: main_window.py:5723
 msgid "Add it again in Publish > Account to save here."
 msgstr "Füge es unter Veröffentlichen > Konto wieder hinzu, um hier zu speichern."
 
-#: main_window.py:13604
+#: main_window.py:13607
 #, python-brace-format
 msgid "Switch to {name} and Save"
 msgstr "Zu {name} wechseln und speichern"
 
-#: main_window.py:13607
+#: main_window.py:13610
 #, python-brace-format
 msgid "Save a Copy as {name}"
 msgstr "Kopie als {name} speichern"
@@ -4584,8 +4590,8 @@ msgstr "„{name}“ konnte nicht gespeichert werden"
 msgid "{error} Check that it's turned on and connected, then try again."
 msgstr "{error} Prüfe, ob der Drucker eingeschaltet und verbunden ist, und versuche es dann erneut."
 
-#: main_window.py:12581
-#: main_window.py:12593
+#: main_window.py:12584
+#: main_window.py:12596
 msgid "Open Published Version"
 msgstr "Veröffentlichte Fassung öffnen"
 
@@ -4594,7 +4600,7 @@ msgstr "Veröffentlichte Fassung öffnen"
 msgid "Couldn't reload “{name}”"
 msgstr "„{name}“ konnte nicht neu geladen werden"
 
-#: main_window.py:12594
+#: main_window.py:12597
 msgid "Open Draft"
 msgstr "Entwurf öffnen"
 
@@ -4683,9 +4689,9 @@ msgstr "Referenz"
 #: multilingual_authoring.py:225
 #: multilingual_authoring.py:1126
 #: picture_crop.py:77
-#: nostr/ui/publish_article_dialog.py:864
-#: nostr/ui/publish_article_dialog.py:780
-#: nostr/ui/publish_article_dialog.py:1077
+#: nostr/ui/publish_article_dialog.py:865
+#: nostr/ui/publish_article_dialog.py:781
+#: nostr/ui/publish_article_dialog.py:1086
 msgid "Original"
 msgstr "Original"
 
@@ -4721,14 +4727,14 @@ msgid "Article language"
 msgstr "Artikelsprache"
 
 #: multilingual_authoring.py:445
-#: nostr/ui/publish_article_dialog.py:903
+#: nostr/ui/publish_article_dialog.py:904
 msgid "Use the account that owns these versions."
 msgstr "Verwende das Konto, dem diese Fassungen gehören."
 
 #: multilingual_authoring.py:730
 #: multilingual_authoring.py:758
 #: multilingual_authoring.py:719
-#: nostr/publish_pipeline.py:338
+#: nostr/publish_pipeline.py:344
 msgid "Checking the published version…"
 msgstr "Veröffentlichte Fassung wird geprüft …"
 
@@ -6925,7 +6931,7 @@ msgid_plural "{n} more"
 msgstr[0] "{n} weiteres"
 msgstr[1] "{n} weitere"
 
-#: tab_row.py:756
+#: tab_row.py:759
 #: tab_row.py:472
 #, python-brace-format
 msgid "{name} (edited)"
@@ -8064,8 +8070,8 @@ msgstr "Die Löschung wird erbeten …"
 #: nostr/draft_store.py:320
 #: nostr/ui/drafts_panel.py:364
 #: nostr/ui/drafts_panel.py:415
-msgid "Could not decrypt"
-msgstr "Nicht entschlüsselt"
+msgid "Couldn’t be opened"
+msgstr "Konnte nicht geöffnet werden"
 
 #: nostr/draft_sync.py:103
 msgid "Your drafts couldn’t be read"
@@ -8076,59 +8082,55 @@ msgid "Your drafts can’t be opened yet"
 msgstr "Deine Entwürfe lassen sich noch nicht öffnen"
 
 #: nostr/draft_sync.py:223
-#: nostr/publisher.py:954
-#: nostr/publisher.py:972
-#: nostr/publisher.py:1177
-msgid "Looking up your relay list…"
-msgstr "Deine Relay-Liste wird abgerufen …"
+msgid "Loading your drafts…"
+msgstr "Deine Entwürfe werden geladen …"
 
 #: nostr/draft_sync.py:298
 msgid "Refreshing drafts…"
 msgstr "Entwürfe werden aktualisiert …"
 
-#: nostr/draft_sync.py:420
-#: nostr/publish_pipeline.py:231
-#: nostr/publish_pipeline.py:460
-#: nostr/publisher.py:1009
+#: nostr/draft_sync.py:854
+msgid "Your key app can’t open drafts, so they can’t be shown for this account."
+msgstr "Deine Schlüssel-App kann Entwürfe nicht öffnen, daher können sie für dieses Konto nicht angezeigt werden."
+
+#: nostr/draft_sync.py:421
+#: nostr/publish_pipeline.py:293
+#: nostr/publisher.py:1010
 msgid "Connecting to your key app…"
 msgstr "Verbindung zu deiner Schlüssel-App wird hergestellt …"
 
-#: nostr/draft_sync.py:852
-msgid "Your key app can’t decrypt drafts, so they can’t be shown for this account."
-msgstr "Deine Schlüssel-App kann Entwürfe nicht entschlüsseln, daher können sie für dieses Konto nicht angezeigt werden."
-
-#: nostr/draft_sync.py:584
+#: nostr/draft_sync.py:586
 msgid "Drafts kept where you chose stay hidden until signing in there works: new drafts are saved with your posts meanwhile."
 msgstr "Entwürfe am gewählten Ort bleiben verborgen, bis die Anmeldung dort klappt: Neue Entwürfe werden solange bei deinen Beiträgen gespeichert."
 
-#: nostr/draft_sync.py:731
+#: nostr/draft_sync.py:733
 msgid "Saved by another account"
 msgstr "Von einem anderen Konto gespeichert"
 
-#: nostr/draft_sync.py:776
+#: nostr/draft_sync.py:778
 msgid "Your key app declined to open it"
 msgstr "Deine Schlüssel-App hat das Öffnen abgelehnt"
 
-#: nostr/draft_sync.py:778
+#: nostr/draft_sync.py:780
 msgid "Your key app couldn’t open it"
 msgstr "Deine Schlüssel-App konnte ihn nicht öffnen"
 
-#: nostr/draft_sync.py:567
+#: nostr/draft_sync.py:717
+msgid "This draft is damaged"
+msgstr "Dieser Entwurf ist beschädigt"
+
+#: nostr/draft_sync.py:862
+#: nostr/ui/drafts_panel.py:1761
+#: nostr/ui/drafts_panel.py:1832
+msgid "Your key app can’t open drafts"
+msgstr "Schlüssel-App liest keine Entwürfe"
+
+#: nostr/draft_sync.py:569
 #, python-brace-format
 msgid "Loaded {n} draft."
 msgid_plural "Loaded {n} drafts."
 msgstr[0] "{n} Entwurf geladen."
 msgstr[1] "{n} Entwürfe geladen."
-
-#: nostr/draft_sync.py:715
-msgid "This draft is damaged"
-msgstr "Dieser Entwurf ist beschädigt"
-
-#: nostr/draft_sync.py:860
-#: nostr/ui/drafts_panel.py:1761
-#: nostr/ui/drafts_panel.py:1832
-msgid "Your key app can’t decrypt drafts"
-msgstr "Schlüssel-App liest keine Entwürfe"
 
 #: nostr/drafts.py:186
 msgid "draft payload must be a JSON object"
@@ -8367,7 +8369,7 @@ msgstr "Vorsicht"
 
 #: nostr/preview.py:655
 #: nostr/ui/drafts_preview.py:471
-#: nostr/ui/publish_article_dialog.py:762
+#: nostr/ui/publish_article_dialog.py:763
 #, python-brace-format
 msgid "{n} min read"
 msgid_plural "{n} min read"
@@ -8395,35 +8397,35 @@ msgid "MyEditor couldn’t find your profile: set it up in Edit Profile first, t
 msgstr "MyEditor hat dein Profil nicht gefunden: Richte es zuerst unter „Profil bearbeiten“ ein und versuche es dann erneut."
 
 #: nostr/publish_pipeline.py:262
-#: nostr/publisher.py:1072
+#: nostr/publisher.py:1073
 msgid "Waiting for your key app. Approve the request there…"
 msgstr "Warten auf deine Schlüssel-App. Bestätige die Anfrage dort …"
 
 #: nostr/publish_pipeline.py:267
-#: nostr/publish_pipeline.py:328
+#: nostr/publish_pipeline.py:334
 #: nostr/ui/membership_window.py:1093
 #: nostr/ui/standup_publish_words.py:17
 msgid "Publishing…"
 msgstr "Wird veröffentlicht …"
 
-#: nostr/publish_pipeline.py:522
+#: nostr/publish_pipeline.py:528
 msgid "The publication could not be saved on this computer. Check free disk space, then try again."
 msgstr "Die Veröffentlichung konnte auf diesem Computer nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut."
 
-#: nostr/publish_pipeline.py:316
+#: nostr/publish_pipeline.py:322
 msgid "Your key app signed something other than what was asked: nothing was sent, so try again."
 msgstr "Deine Schlüssel-App hat etwas anderes signiert als erbeten: Es wurde nichts gesendet, versuche es also noch einmal."
 
-#: nostr/publish_pipeline.py:358
-#: nostr/publish_pipeline.py:385
+#: nostr/publish_pipeline.py:364
+#: nostr/publish_pipeline.py:391
 msgid "The published version could not be checked. Try again when connected."
 msgstr "Die veröffentlichte Fassung konnte nicht geprüft werden. Versuche es erneut, sobald eine Verbindung besteht."
 
-#: nostr/publish_pipeline.py:415
+#: nostr/publish_pipeline.py:421
 msgid "This article changed elsewhere. Open its latest version before publishing."
 msgstr "Dieser Artikel wurde anderswo geändert. Öffne vor dem Veröffentlichen die aktuelle Fassung."
 
-#: nostr/publish_pipeline.py:426
+#: nostr/publish_pipeline.py:432
 msgid "The published version is newer. Reopen the article and try again."
 msgstr "Die veröffentlichte Fassung ist neuer. Öffne den Artikel erneut und versuche es noch einmal."
 
@@ -8452,52 +8454,45 @@ msgstr "unbekannter Fehler"
 msgid "Published."
 msgstr "Veröffentlicht."
 
-#: nostr/publisher.py:1038
-msgid "Encrypting the draft. Approve the request in your key app if it asks…"
-msgstr "Der Entwurf wird verschlüsselt. Bestätige die Anfrage in deiner Schlüssel-App, wenn sie fragt …"
-
+#: nostr/publisher.py:954
+#: nostr/publisher.py:972
 #: nostr/publisher.py:1093
 msgid "Saving the draft…"
 msgstr "Entwurf wird gespeichert …"
 
-#: nostr/publisher.py:1475
+#: nostr/publisher.py:1177
+#: nostr/publisher.py:1280
+msgid "Deleting the draft…"
+msgstr "Entwurf wird gelöscht …"
+
+#: nostr/publisher.py:1469
 msgid "no relay accepted the deletion"
 msgstr "kein Relay hat das Löschen angenommen"
 
-#: nostr/publisher.py:1263
+#: nostr/publisher.py:1040
+msgid "Saving the draft. Approve the request in your key app if it asks…"
+msgstr "Entwurf wird gespeichert. Bestätige in deiner Schlüssel-App, falls sie fragt …"
+
+#: nostr/publisher.py:1262
 msgid "This draft’s web address holds a secret key, and its latest version isn’t known here yet: refresh your drafts and try again."
 msgstr "Die Webadresse dieses Entwurfs enthält einen geheimen Schlüssel, und seine neueste Fassung ist hier noch nicht bekannt: Aktualisiere deine Entwürfe und versuche es erneut."
 
-#: nostr/publisher.py:1280
-#, python-brace-format
-msgid "Removing draft from {n} relay…"
-msgid_plural "Removing draft from {n} relays…"
-msgstr[0] "Der Entwurf wird von {n} Relay entfernt …"
-msgstr[1] "Der Entwurf wird von {n} Relays entfernt …"
-
-#: nostr/publisher.py:1294
-#, python-brace-format
-msgid "Draft removed on {accepted}/{total} relay."
-msgid_plural "Draft removed on {accepted}/{total} relays."
-msgstr[0] "Entwurf auf {accepted}/{total} Relay entfernt."
-msgstr[1] "Entwurf auf {accepted}/{total} Relays entfernt."
-
-#: nostr/publisher.py:1473
+#: nostr/publisher.py:1467
 #, python-brace-format
 msgid "no relay accepted the deletion ({reasons})"
 msgstr "kein Relay hat das Löschen angenommen ({reasons})"
 
-#: nostr/publisher.py:1031
+#: nostr/publisher.py:1032
 #, python-brace-format
 msgid "Could not serialize draft: {reason}"
 msgstr "Der Entwurf konnte nicht vorbereitet werden: {reason}"
 
-#: nostr/publisher.py:1067
+#: nostr/publisher.py:1068
 #, python-brace-format
 msgid "Couldn’t prepare the draft: {reason}"
 msgstr "Der Entwurf konnte nicht vorbereitet werden: {reason}"
 
-#: nostr/publisher.py:1044
+#: nostr/publisher.py:1045
 #, python-brace-format
 msgid "Could not encrypt draft: {reason}"
 msgstr "Der Entwurf konnte nicht verschlüsselt werden: {reason}"
@@ -10845,7 +10840,7 @@ msgstr "Vor dem Veröffentlichen"
 
 #: nostr/ui/article_details_panel.py:235
 #: nostr/ui/article_details_panel.py:537
-#: nostr/ui/publish_article_dialog.py:541
+#: nostr/ui/publish_article_dialog.py:542
 msgid "Article title"
 msgstr "Titel des Artikels"
 
@@ -10876,7 +10871,7 @@ msgid "Check Again"
 msgstr "Erneut prüfen"
 
 #: nostr/ui/article_details_panel.py:350
-#: nostr/ui/publish_article_dialog.py:1097
+#: nostr/ui/publish_article_dialog.py:1105
 msgid "Kept as written in the file."
 msgstr "Bleibt so, wie es in der Datei steht."
 
@@ -10885,7 +10880,7 @@ msgid "Choose language…"
 msgstr "Sprache wählen …"
 
 #: nostr/ui/article_details_panel.py:546
-#: nostr/ui/publish_article_dialog.py:649
+#: nostr/ui/publish_article_dialog.py:650
 msgid "Not published yet."
 msgstr "Noch nicht veröffentlicht."
 
@@ -10898,20 +10893,20 @@ msgid "Check"
 msgstr "Prüfen"
 
 #: nostr/ui/article_details_panel.py:598
-#: nostr/ui/publish_article_dialog.py:613
+#: nostr/ui/publish_article_dialog.py:614
 msgid "my-article"
 msgstr "mein-artikel"
 
 #: nostr/ui/article_details_panel.py:224
 #: nostr/ui/imports_badge.py:27
 #: nostr/ui/media_library_dialog.py:354
-#: nostr/ui/publish_article_dialog.py:1038
+#: nostr/ui/publish_article_dialog.py:1040
 #: nostr/ui/readiness_view.py:135
 msgid "Show"
 msgstr "Anzeigen"
 
 #: nostr/ui/article_details_panel.py:544
-#: nostr/ui/publish_article_dialog.py:647
+#: nostr/ui/publish_article_dialog.py:648
 #, python-brace-format
 msgid "First published {moment}"
 msgstr "Zuerst veröffentlicht am {moment}"
@@ -10936,7 +10931,7 @@ msgstr "Zusammenfassung hinzufügen"
 msgid "Show in Article Details"
 msgstr "In Artikeldetails anzeigen"
 
-#: nostr/ui/article_header.py:401
+#: nostr/ui/article_header.py:409
 msgid "Cover from the web"
 msgstr "Titelbild aus dem Web"
 
@@ -10965,7 +10960,7 @@ msgid "Step {number}, failed"
 msgstr "Schritt {number}, fehlgeschlagen"
 
 #: nostr/ui/authors_section.py:110
-#: nostr/ui/publish_article_dialog.py:595
+#: nostr/ui/publish_article_dialog.py:596
 msgid "Add Co-Author…"
 msgstr "Mitautor hinzufügen …"
 
@@ -11496,8 +11491,8 @@ msgid "Reading where your drafts are kept…"
 msgstr "Es wird gelesen, wo deine Entwürfe liegen …"
 
 #: nostr/ui/draft_relays_sheet.py:295
-msgid "Your key app didn’t decrypt it: open it and try again."
-msgstr "Deine Schlüssel-App hat sie nicht entschlüsselt: Öffne sie und versuche es erneut."
+msgid "Your key app didn’t open it: open the app and try again."
+msgstr "Deine Schlüssel-App hat sie nicht geöffnet: Öffne sie und versuche es erneut."
 
 #: nostr/ui/draft_relays_sheet.py:325
 msgid "Enter a relay’s address. It starts with wss://."
@@ -11596,10 +11591,6 @@ msgid_plural "Moving {count} drafts…"
 msgstr[0] "{count} Entwurf zieht um …"
 msgstr[1] "{count} Entwürfe ziehen um …"
 
-#: nostr/ui/drafts_panel.py:349
-msgid "Decrypting…"
-msgstr "Wird entschlüsselt …"
-
 #: nostr/ui/drafts_panel.py:350
 #: nostr/ui/drafts_preview.py:249
 msgid "(no title)"
@@ -11607,8 +11598,9 @@ msgstr "(ohne Titel)"
 
 #: nostr/ui/drafts_panel.py:362
 #: nostr/ui/drafts_panel.py:413
-msgid "Decrypting"
-msgstr "Wird entschlüsselt"
+#: nostr/ui/empty_view.py:125
+msgid "Loading"
+msgstr "Wird geladen"
 
 #: nostr/ui/drafts_panel.py:389
 #, python-brace-format
@@ -11641,7 +11633,7 @@ msgstr "Alle Entwürfe auswählen"
 #: nostr/ui/drafts_panel.py:1099
 #: nostr/ui/drafts_panel.py:1126
 #: nostr/ui/drafts_panel.py:1693
-#: nostr/ui/drafts_panel.py:2256
+#: nostr/ui/drafts_panel.py:2250
 msgid "Delete Draft"
 msgstr "Entwurf löschen"
 
@@ -11658,8 +11650,8 @@ msgstr[1] "{n} Entwürfe sind gesperrt, bis deine Schlüssel-App antwortet."
 
 #: nostr/ui/drafts_panel.py:1790
 #, python-brace-format
-msgid "Decrypting {ready} of {total}"
-msgstr "Entschlüsselt: {ready} von {total}"
+msgid "Loading {ready} of {total}"
+msgstr "Geladen: {ready} von {total}"
 
 #: nostr/ui/drafts_panel.py:2205
 msgid "Show Preview"
@@ -11670,12 +11662,7 @@ msgstr "Vorschau anzeigen"
 msgid "Continue Editing"
 msgstr "Weiter bearbeiten"
 
-#: nostr/ui/drafts_panel.py:2237
-#: nostr/ui/drafts_panel.py:1692
-msgid "Copy Event ID"
-msgstr "Event-ID kopieren"
-
-#: nostr/ui/drafts_panel.py:2253
+#: nostr/ui/drafts_panel.py:2247
 #: nostr/ui/drafts_panel.py:1125
 #, python-brace-format
 msgid "Delete {n} Draft"
@@ -11720,10 +11707,6 @@ msgstr "Privat und auf all deinen Geräten."
 msgid "Check the spelling or try a new search."
 msgstr "Überprüfe die Schreibweise oder starte eine neue Suche."
 
-#: nostr/ui/drafts_panel.py:2218
-msgid "Retry Decryption"
-msgstr "Erneut entschlüsseln"
-
 #: nostr/ui/drafts_panel.py:368
 #, python-brace-format
 msgid "{reason}. Double-click to retry."
@@ -11739,14 +11722,13 @@ msgstr "Drücke Eingabe, um es noch einmal zu versuchen"
 msgid "Saved {time}"
 msgstr "Gespeichert am {time}"
 
+#: nostr/ui/drafts_panel.py:1692
+msgid "Copy Event ID"
+msgstr "Event-ID kopieren"
+
 #: nostr/ui/drafts_panel.py:1788
 msgid "Refreshing drafts"
 msgstr "Entwürfe werden aktualisiert"
-
-#: nostr/ui/drafts_panel.py:1847
-#: nostr/ui/imports_tab.py:721
-msgid "Bring Your Blog…"
-msgstr "Deinen Blog mitbringen …"
 
 #: nostr/ui/drafts_panel.py:1853
 #: nostr/ui/media_library_dialog.py:609
@@ -11844,10 +11826,6 @@ msgstr "Veröffentlicht am {date}"
 #: nostr/ui/drafts_preview.py:2026
 msgid "Open in New Window"
 msgstr "In neuem Fenster öffnen"
-
-#: nostr/ui/empty_view.py:125
-msgid "Loading"
-msgstr "Wird geladen"
 
 #: nostr/ui/file_preview.py:32
 msgid "File preview"
@@ -12603,6 +12581,10 @@ msgstr[1] "{count} Beiträge wiederhergestellt."
 #: nostr/ui/imports_tab.py:600
 msgid "Remove from List"
 msgstr "Aus der Liste entfernen"
+
+#: nostr/ui/imports_tab.py:721
+msgid "Bring Your Blog…"
+msgstr "Deinen Blog mitbringen …"
 
 #: nostr/ui/imports_tab.py:723
 #, python-brace-format
@@ -13672,7 +13654,7 @@ msgid "This computer couldn’t write the file there: choose another place and t
 msgstr "Dieser Computer konnte die Datei dort nicht schreiben: Wähle einen anderen Ort und versuche es erneut."
 
 #: nostr/ui/mention_picker.py:227
-#: nostr/ui/publish_article_dialog.py:599
+#: nostr/ui/publish_article_dialog.py:600
 #: nostr/ui/publish_note_dialog.py:297
 msgid "People"
 msgstr "Personen"
@@ -13904,68 +13886,68 @@ msgstr "Dein Artikel wurde nicht veröffentlicht"
 msgid "Publish as Article"
 msgstr "Als Artikel veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:490
+#: nostr/ui/publish_article_dialog.py:491
 msgid "Open original"
 msgstr "Original öffnen"
 
-#: nostr/ui/publish_article_dialog.py:552
+#: nostr/ui/publish_article_dialog.py:553
 msgid "Title:"
 msgstr "Titel:"
 
-#: nostr/ui/publish_article_dialog.py:557
+#: nostr/ui/publish_article_dialog.py:558
 msgid "Short summary (one sentence)"
 msgstr "Kurze Zusammenfassung (ein Satz)"
 
-#: nostr/ui/publish_article_dialog.py:561
+#: nostr/ui/publish_article_dialog.py:562
 msgid "Summary:"
 msgstr "Zusammenfassung:"
 
-#: nostr/ui/publish_article_dialog.py:567
+#: nostr/ui/publish_article_dialog.py:568
 msgid "Hashtags:"
 msgstr "Hashtags:"
 
-#: nostr/ui/publish_article_dialog.py:593
+#: nostr/ui/publish_article_dialog.py:594
 msgid "Cover image:"
 msgstr "Titelbild:"
 
-#: nostr/ui/publish_article_dialog.py:601
+#: nostr/ui/publish_article_dialog.py:602
 #: nostr/ui/publish_note_dialog.py:293
 msgid "People:"
 msgstr "Personen:"
 
-#: nostr/ui/publish_article_dialog.py:633
+#: nostr/ui/publish_article_dialog.py:634
 msgid "A saved or published article keeps its web address; publishing it under another one makes another article."
 msgstr "Ein gespeicherter oder veröffentlichter Artikel behält seine Webadresse; unter einer anderen veröffentlicht, wird er ein anderer Artikel."
 
-#: nostr/ui/publish_article_dialog.py:640
+#: nostr/ui/publish_article_dialog.py:641
 msgid "Web address:"
 msgstr "Webadresse:"
 
-#: nostr/ui/publish_article_dialog.py:642
+#: nostr/ui/publish_article_dialog.py:643
 msgid "Cover image address"
 msgstr "Adresse des Titelbilds"
 
-#: nostr/ui/publish_article_dialog.py:644
+#: nostr/ui/publish_article_dialog.py:645
 msgid "Cover image address:"
 msgstr "Adresse des Titelbilds:"
 
-#: nostr/ui/publish_article_dialog.py:862
-#: nostr/ui/publish_article_dialog.py:1459
-#: nostr/ui/publish_article_dialog.py:1079
+#: nostr/ui/publish_article_dialog.py:863
+#: nostr/ui/publish_article_dialog.py:1468
+#: nostr/ui/publish_article_dialog.py:1088
 msgid "This version"
 msgstr "Diese Fassung"
 
-#: nostr/ui/publish_article_dialog.py:1037
+#: nostr/ui/publish_article_dialog.py:1039
 #: nostr/ui/secret_key_check.py:69
 msgid "Replace with Public Key"
 msgstr "Durch öffentlichen Schlüssel ersetzen"
 
-#: nostr/ui/publish_article_dialog.py:1084
+#: nostr/ui/publish_article_dialog.py:1092
 msgctxt "an article published before"
 msgid "Update"
 msgstr "Aktualisieren"
 
-#: nostr/ui/publish_article_dialog.py:1084
+#: nostr/ui/publish_article_dialog.py:1092
 #: nostr/ui/publish_note_dialog.py:310
 #: nostr/ui/publish_note_dialog.py:404
 #: nostr/ui/publish_sheet.py:414
@@ -13976,143 +13958,143 @@ msgstr "Aktualisieren"
 msgid "Publish"
 msgstr "Veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1174
+#: nostr/ui/publish_article_dialog.py:1182
 msgid "Checking whether this article was published before…"
 msgstr "Prüfe, ob dieser Artikel schon veröffentlicht wurde …"
 
-#: nostr/ui/publish_article_dialog.py:1262
+#: nostr/ui/publish_article_dialog.py:1270
 msgid "Publish both versions?"
 msgstr "Beide Fassungen veröffentlichen?"
 
-#: nostr/ui/publish_article_dialog.py:1267
+#: nostr/ui/publish_article_dialog.py:1275
 msgid "Publish Both"
 msgstr "Beide veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1269
+#: nostr/ui/publish_article_dialog.py:1277
 msgid "Replace the published article?"
 msgstr "Veröffentlichten Artikel ersetzen?"
 
-#: nostr/ui/publish_article_dialog.py:1272
+#: nostr/ui/publish_article_dialog.py:1280
 msgid "Replace Article"
 msgstr "Artikel ersetzen"
 
-#: nostr/ui/publish_article_dialog.py:509
+#: nostr/ui/publish_article_dialog.py:510
 msgid "Publication options"
 msgstr "Veröffentlichungsoptionen"
 
-#: nostr/ui/publish_article_dialog.py:512
+#: nostr/ui/publish_article_dialog.py:513
 msgid "Publish this language"
 msgstr "Diese Sprachfassung veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:513
+#: nostr/ui/publish_article_dialog.py:514
 msgid "Publish both…"
 msgstr "Beide veröffentlichen …"
 
-#: nostr/ui/publish_article_dialog.py:874
+#: nostr/ui/publish_article_dialog.py:875
 msgid "Reference unavailable. Only this version will be published."
 msgstr "Die Referenz ist nicht verfügbar. Nur diese Fassung wird veröffentlicht."
 
-#: nostr/ui/publish_article_dialog.py:1235
+#: nostr/ui/publish_article_dialog.py:1243
 msgid "Couldn't check whether this article was published before"
 msgstr "Es konnte nicht geprüft werden, ob dieser Artikel schon veröffentlicht wurde"
 
-#: nostr/ui/publish_article_dialog.py:1460
+#: nostr/ui/publish_article_dialog.py:1469
 msgid "The original"
 msgstr "Das Original"
 
-#: nostr/ui/publish_article_dialog.py:866
-#: nostr/ui/publish_article_dialog.py:872
+#: nostr/ui/publish_article_dialog.py:867
+#: nostr/ui/publish_article_dialog.py:873
 #, python-brace-format
 msgid "{language} will be public."
 msgstr "{language} wird öffentlich."
 
-#: nostr/ui/publish_article_dialog.py:923
+#: nostr/ui/publish_article_dialog.py:924
 msgid "The original can’t go out yet."
 msgstr "Das Original kann noch nicht veröffentlicht werden."
 
-#: nostr/ui/publish_article_dialog.py:1050
+#: nostr/ui/publish_article_dialog.py:1052
 #: nostr/ui/secret_key_check.py:59
 msgid "Anyone who has it can publish as its owner, and once published it can never be taken back. Remove it before publishing."
 msgstr "Wer ihn hat, kann im Namen seines Besitzers veröffentlichen, und einmal veröffentlicht, lässt er sich nie mehr zurückholen. Entferne ihn vor dem Veröffentlichen."
 
-#: nostr/ui/publish_article_dialog.py:1225
+#: nostr/ui/publish_article_dialog.py:1233
 #, python-brace-format
 msgid "To avoid replacing an article under the old web address “{name}” or the new one, try again."
 msgstr "Versuche es erneut, damit du weder unter der alten Webadresse „{name}“ noch unter der neuen einen Artikel versehentlich ersetzt."
 
-#: nostr/ui/publish_article_dialog.py:1230
+#: nostr/ui/publish_article_dialog.py:1238
 #, python-brace-format
 msgid "To avoid replacing an article at “{name}” and changing its date, try again."
 msgstr "Versuche es erneut, damit du unter „{name}“ keinen Artikel versehentlich ersetzt und sein Datum änderst."
 
-#: nostr/ui/publish_article_dialog.py:1232
+#: nostr/ui/publish_article_dialog.py:1240
 msgid "Publish Anyway"
 msgstr "Trotzdem veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1263
+#: nostr/ui/publish_article_dialog.py:1271
 #, python-brace-format
 msgid "This will replace any articles already published at “{original}” and “{translation}”. You may lose access to the previous versions."
 msgstr "Damit ersetzt du Artikel, die du unter „{original}“ und „{translation}“ bereits veröffentlicht hast. Die bisherigen Fassungen sind danach womöglich nicht mehr verfügbar."
 
-#: nostr/ui/publish_article_dialog.py:1270
+#: nostr/ui/publish_article_dialog.py:1278
 #, python-brace-format
 msgid "Readers will see this version at “{name}”. You may lose access to the previous version."
 msgstr "Unter „{name}“ ist dann diese Fassung zu lesen. Die bisherige Fassung ist danach womöglich nicht mehr verfügbar."
 
-#: nostr/ui/publish_article_dialog.py:1274
+#: nostr/ui/publish_article_dialog.py:1282
 msgid "To keep both articles, choose a new web address."
 msgstr "Wähle eine neue Webadresse, wenn du beide Artikel behalten möchtest."
 
-#: nostr/ui/publish_article_dialog.py:1329
+#: nostr/ui/publish_article_dialog.py:1337
 msgid "Something in Article Details can’t be used: check it and try again."
 msgstr "Etwas in den Artikeldetails lässt sich nicht verwenden: Prüfe sie und versuche es noch einmal."
 
-#: nostr/ui/publish_article_dialog.py:1461
+#: nostr/ui/publish_article_dialog.py:1470
 #, python-brace-format
 msgid "{language} wasn’t published"
 msgstr "{language} wurde nicht veröffentlicht"
 
-#: nostr/ui/publish_article_dialog.py:1462
+#: nostr/ui/publish_article_dialog.py:1471
 #, python-brace-format
 msgid "{source} is public. Try again to publish {target}."
 msgstr "{source} ist öffentlich. Versuche es erneut, um {target} zu veröffentlichen."
 
-#: nostr/ui/publish_article_dialog.py:868
+#: nostr/ui/publish_article_dialog.py:869
 #, python-brace-format
 msgid "{source} and {target} will be public."
 msgstr "{source} und {target} werden öffentlich."
 
-#: nostr/ui/publish_article_dialog.py:1078
+#: nostr/ui/publish_article_dialog.py:1087
 #, python-brace-format
 msgid "Publish {source} and {target}"
 msgstr "{source} und {target} veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1275
+#: nostr/ui/publish_article_dialog.py:1283
 msgid "Choose New Web Address…"
 msgstr "Neue Webadresse wählen …"
 
-#: nostr/ui/publish_article_dialog.py:1376
+#: nostr/ui/publish_article_dialog.py:1384
 msgid "Open the original to check its article details."
 msgstr "Öffne das Original, um seine Artikeldetails zu prüfen."
 
-#: nostr/ui/publish_article_dialog.py:870
+#: nostr/ui/publish_article_dialog.py:871
 #, python-brace-format
 msgid "{target} will be public. {source} stays unpublished."
 msgstr "{target} wird öffentlich. {source} bleibt unveröffentlicht."
 
-#: nostr/ui/publish_article_dialog.py:1082
+#: nostr/ui/publish_article_dialog.py:1090
 #, python-brace-format
 msgctxt "an article published before"
 msgid "Update {language}"
 msgstr "{language} aktualisieren"
 
-#: nostr/ui/publish_article_dialog.py:1083
+#: nostr/ui/publish_article_dialog.py:1091
 #, python-brace-format
 msgid "Publish {language}"
 msgstr "{language} veröffentlichen"
 
-#: nostr/ui/publish_article_dialog.py:1227
-#: nostr/ui/publish_article_dialog.py:1228
+#: nostr/ui/publish_article_dialog.py:1235
+#: nostr/ui/publish_article_dialog.py:1236
 #, python-brace-format
 msgid "Publish as “{name}”"
 msgstr "Als „{name}“ veröffentlichen"
@@ -14210,8 +14192,8 @@ msgid "Publish as Short Post"
 msgstr "Als Kurzbeitrag veröffentlichen"
 
 #: nostr/ui/publish_note_dialog.py:263
-msgid "A short post is plain text: headings, bold text, lists and links lose their form."
-msgstr "Ein Kurzbeitrag ist einfacher Text: Überschriften, Fettes, Listen und Links verlieren ihre Form."
+msgid "A short post is plain text: headings, bold text, lists and links become ordinary words."
+msgstr "Ein Kurzbeitrag ist einfacher Text: Aus Überschriften, fetter Schrift, Listen und Links werden normale Wörter."
 
 #: nostr/ui/publish_note_dialog.py:277
 msgid "Short post"
@@ -14233,11 +14215,7 @@ msgstr "{count} · lang für einen Kurzbeitrag, als Artikel liest er sich besser
 msgid "What it is published as"
 msgstr "Als was der Text veröffentlicht wird"
 
-#: nostr/ui/publish_sheet.py:458
-msgid "After this, everyone can read it. It can’t be taken back completely."
-msgstr "Danach können ihn alle lesen. Ganz zurückholen lässt er sich nicht."
-
-#: nostr/ui/publish_sheet.py:557
+#: nostr/ui/publish_sheet.py:563
 #: nostr/ui/standup_publish_sheet.py:147
 #, python-brace-format
 msgid "Under the name {name}"
@@ -14254,6 +14232,14 @@ msgstr "zitiert"
 #: nostr/ui/publish_sheet.py:347
 msgid "co-author"
 msgstr "Mitautor"
+
+#: nostr/ui/publish_sheet.py:466
+msgid "After this, everyone sees your changes."
+msgstr "Danach sehen alle deine Änderungen."
+
+#: nostr/ui/publish_sheet.py:467
+msgid "After this, everyone can read it. It can’t be taken back completely."
+msgstr "Danach können ihn alle lesen. Ganz zurückholen lässt er sich nicht."
 
 #: nostr/ui/publish_sheet.py:348
 #, python-brace-format
@@ -14274,11 +14260,11 @@ msgstr "Mit Titel, Bildern und Formatierung"
 msgid "A few lines of plain text"
 msgstr "Ein paar Zeilen einfacher Text"
 
-#: nostr/ui/publish_sheet.py:565
+#: nostr/ui/publish_sheet.py:571
 msgid "Under the name"
 msgstr "Unter dem Namen"
 
-#: nostr/ui/publish_sheet.py:599
+#: nostr/ui/publish_sheet.py:605
 msgid "(no accounts)"
 msgstr "(keine Konten)"
 
@@ -14380,8 +14366,8 @@ msgid "Standup doesn’t show this article yet, so its njump link was copied."
 msgstr "Standup zeigt diesen Artikel noch nicht, darum wurde sein njump-Link kopiert."
 
 #: nostr/ui/published_view.py:807
-msgid "Relays that keep it are asked to remove it. People and apps that already saved a copy may still have it. Your draft stays."
-msgstr "Relays, die es speichern, werden gebeten, es zu entfernen. Menschen und Apps, die schon eine Kopie gespeichert haben, können sie weiterhin haben. Dein Entwurf bleibt erhalten."
+msgid "It disappears from the network. People and apps that saved a copy may still have it. Your draft stays."
+msgstr "Er verschwindet aus dem Netz. Wer eine Kopie gespeichert hat, kann sie behalten. Dein Entwurf bleibt."
 
 #: nostr/ui/published_view.py:965
 #: nostr/ui/published_view.py:891
@@ -14439,107 +14425,111 @@ msgstr "Was du veröffentlichst, erscheint hier, mit seinem Link."
 msgid "Publish This Text…"
 msgstr "Diesen Text veröffentlichen …"
 
-#: nostr/ui/reach_host.py:352
+#: nostr/ui/reach_host.py:353
 msgid "Your last changes are not saved yet"
 msgstr "Deine letzten Änderungen sind noch nicht gespeichert"
 
-#: nostr/ui/reach_host.py:364
+#: nostr/ui/reach_host.py:365
 msgid "Not saved yet"
 msgstr "Noch nicht gespeichert"
 
-#: nostr/ui/reach_host.py:364
+#: nostr/ui/reach_host.py:365
 msgid "Save it to keep it"
 msgstr "Speichere den Text, um ihn zu behalten"
 
-#: nostr/ui/reach_host.py:355
+#: nostr/ui/reach_host.py:356
 #: nostr/ui/save_destination_dialog.py:133
 msgid "On this computer"
 msgstr "Auf diesem Computer"
 
-#: nostr/ui/reach_host.py:359
+#: nostr/ui/reach_host.py:360
 #: nostr/ui/save_destination_dialog.py:135
 msgid "On all your devices"
 msgstr "Auf all deinen Geräten"
 
-#: nostr/ui/reach_host.py:365
+#: nostr/ui/reach_host.py:366
 msgid "Save…"
 msgstr "Speichern …"
 
-#: nostr/ui/reach_host.py:374
+#: nostr/ui/reach_host.py:375
 #: nostr/ui/reach_pill.py:84
 #: nostr/ui/reach_pill.py:97
 msgid "Who can read this?"
 msgstr "Wer kann das lesen?"
 
-#: nostr/ui/reach_host.py:318
+#: nostr/ui/reach_host.py:319
 msgid "Your draft"
 msgstr "Dein Entwurf"
 
-#: nostr/ui/reach_host.py:319
+#: nostr/ui/reach_host.py:320
 msgid "Whether it is public already can’t be checked right now"
 msgstr "Ob er schon öffentlich ist, lässt sich gerade nicht prüfen"
 
-#: nostr/ui/reach_host.py:327
+#: nostr/ui/reach_host.py:328
 #, python-brace-format
 msgid "under the name {name}"
 msgstr "unter dem Namen {name}"
 
-#: nostr/ui/reach_host.py:330
+#: nostr/ui/reach_host.py:331
 #, python-brace-format
 msgid "Since {when}"
 msgstr "Seit {when}"
 
-#: nostr/ui/reach_host.py:331
+#: nostr/ui/reach_host.py:332
 msgid "Everyone can read it"
 msgstr "Alle können ihn lesen"
 
-#: nostr/ui/reach_host.py:339
+#: nostr/ui/reach_host.py:340
 msgid "Only you see your changes"
 msgstr "Deine Änderungen siehst nur du"
 
-#: nostr/ui/reach_host.py:427
-msgid "Your text is public now"
-msgstr "Dein Text ist jetzt öffentlich"
-
-#: nostr/ui/reach_host.py:322
+#: nostr/ui/reach_host.py:323
 msgid "Only you and the editorial team"
 msgstr "Nur du und die Redaktion"
 
-#: nostr/ui/reach_host.py:323
+#: nostr/ui/reach_host.py:324
 msgid "It keeps what you sent it"
 msgstr "Was du ihr geschickt hast, bleibt bei ihr"
 
-#: nostr/ui/reach_host.py:325
+#: nostr/ui/reach_host.py:326
 msgid "Only you"
 msgstr "Nur du"
 
-#: nostr/ui/reach_host.py:325
+#: nostr/ui/reach_host.py:326
 msgid "Private until you publish it"
 msgstr "Privat, bis du den Text veröffentlichst"
 
-#: nostr/ui/reach_host.py:340
+#: nostr/ui/reach_host.py:341
 msgid "Publishing them makes a second post"
 msgstr "Beim Veröffentlichen entsteht ein zweiter Beitrag"
 
-#: nostr/ui/reach_host.py:341
+#: nostr/ui/reach_host.py:430
+msgid "Your changes are public now"
+msgstr "Deine Änderungen sind jetzt öffentlich"
+
+#: nostr/ui/reach_host.py:430
+msgid "Your text is public now"
+msgstr "Dein Text ist jetzt öffentlich"
+
+#: nostr/ui/reach_host.py:342
 msgid "Until you publish them"
 msgstr "Bis du sie veröffentlichst"
 
-#: nostr/ui/reach_host.py:343
+#: nostr/ui/reach_host.py:344
 msgid "At this web address they become a second article"
 msgstr "Unter dieser Webadresse wird daraus ein zweiter Artikel"
 
-#: nostr/ui/reach_host.py:360
+#: nostr/ui/reach_host.py:361
 #, python-brace-format
 msgid "Saved: {when}"
 msgstr "Gespeichert: {when}"
 
-#: nostr/ui/reach_host.py:335
+#: nostr/ui/reach_host.py:336
 #, python-brace-format
 msgid "Everyone reads the version of {time}"
 msgstr "Alle lesen die Fassung von {time} Uhr"
 
-#: nostr/ui/reach_host.py:337
+#: nostr/ui/reach_host.py:338
 #, python-brace-format
 msgid "Everyone reads the version of {date}"
 msgstr "Alle lesen die Fassung vom {date}"

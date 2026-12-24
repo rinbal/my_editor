@@ -291,6 +291,7 @@ class ArticleHeader(HeaderWidget):
         self.readiness.clicked.connect(self.readiness_requested)
         self.readiness.hide()
         self._readiness_result = None
+        self._public = False
         column.addWidget(self.readiness, 0, Qt.AlignmentFlag.AlignLeft)
 
         self._rule = QFrame(self)
@@ -339,13 +340,20 @@ class ArticleHeader(HeaderWidget):
         """The Publication Check's verdict (nostr.readiness.Result) in a
         line, or none."""
         self._readiness_result = result
-        if result is None:
+        if result is None or (self._public and result.ready):
             self.readiness.hide()
             return
         self.readiness.setText(headline_line(result))
         self.readiness.setAccessibleName(headline_line(result))
         self.readiness.setIcon(QIcon(verdict_symbol(result.ready, self._dark, self.devicePixelRatioF())))
         self.readiness.show()
+
+    def show_public(self, public: bool) -> None:
+        """Readers see the article as it is now: it is not said to be
+        ready to publish then."""
+        if public != self._public:
+            self._public = public
+            self.show_readiness(self._readiness_result)
 
     def set_derived_title(self, title: str) -> None:
         """The title the article publishes with while none is typed (its

@@ -317,7 +317,7 @@ class DraftStore(QObject):
         if record is None:
             return
         record.state = DraftState.FAILED
-        record.failure_reason = reason or _("Could not decrypt")
+        record.failure_reason = reason or _("Couldn’t be opened")
         self.record_changed.emit(identifier)
 
     def apply_deletion(self, identifier: str, created_at: int, event_id: str, *,

@@ -43,7 +43,8 @@ def _windows_deleted():
 
 
 PK = "ab" * 32
-PROFILE = SimpleNamespace(user_pubkey=PK, bunker_relays=[], display_name="Ada", signer="remote")
+PROFILE = SimpleNamespace(user_pubkey=PK, bunker_relays=[], display_name="Ada", signer="remote",
+                          is_local=False)
 
 
 class Jobs:

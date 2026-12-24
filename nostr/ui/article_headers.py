@@ -92,6 +92,15 @@ class ArticleHeaders(QObject):
             header.set_derived_title(title)
             header.show_readiness(result)
 
+    def show_public(self, ed, public: bool) -> None:
+        """Whether readers see ``ed``'s article as it is now."""
+        if ed is None:
+            return
+        ed._article_is_public = public
+        header = self.header_of(ed)
+        if header is not None:
+            header.show_public(public)
+
     def show_own_cover(self, ed) -> None:
         """A private cover came from the media servers, or did not: the
         head of ``ed``'s article shows its own as it is now."""
@@ -109,6 +118,7 @@ class ArticleHeaders(QObject):
     def _make(self, ed) -> ArticleHeader:
         header = ArticleHeader(media_store=self._media_store, own_covers=self._own_covers,
                                is_dark=self._is_dark)
+        header.show_public(getattr(ed, "_article_is_public", False))
         header.edited.connect(lambda title, summary, e=ed: self._set_details(
             e, self._details_of(e).with_changes(title=title, summary=summary)))
         header.cover_removed.connect(lambda e=ed: self._set_details(

@@ -261,7 +261,7 @@ class PublishNoteDialog(QDialog):
         layout.addWidget(self.head)
         # Said only where it takes something away.
         hint = QLabel(_("A short post is plain text: headings, bold text, lists and links "
-                        "lose their form."))
+                        "become ordinary words."))
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         hint.setVisible(self._loses_formatting)

@@ -7,7 +7,7 @@
      Private, and on all your     at most one short line
              devices.
         [ Keep This Text Here ]   the one thing to do next
-           Bring Your Blog…       a second way, as a quiet link
+           Import Posts…       a second way, as a quiet link
 
 One widget for every such place, so an empty view always looks the same,
 says little and leads on. Its owner says what it reads (:meth:`say`) and
@@ -17,7 +17,7 @@ hears which way was taken (``chosen``):
     empty.chosen.connect(self._on_empty)       # "keep" or "bring"
     empty.say(_("Your drafts live here"), _("Private, and on all your devices."),
               symbol="pages", button=("keep", _("Keep This Text Here")),
-              link=("bring", _("Bring Your Blog…")))
+              link=("bring", _("Import Posts…")))
 
 States that are not a beginning (loading, could not be read, nothing
 found) use it too: ``main=False`` keeps their button plain, ``busy``

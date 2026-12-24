@@ -47,6 +47,7 @@ def qt_app():
 def _make_profile(pubkey: str = PK):
     p = MagicMock()
     p.user_pubkey = pubkey
+    p.is_local = False
     p.bunker_pubkey = "b" * 64
     p.bunker_relays = ["wss://bunker.test/"]
     p.local_secret_hex = "0" * 64
@@ -142,7 +143,7 @@ def _note_of_bytes(size: int) -> dict:
 
 def _local_profile():
     profile = _make_profile()
-    profile.signer = "local"
+    profile.signer, profile.is_local = "local", True
     return profile
 
 
@@ -208,6 +209,23 @@ def test_the_same_draft_with_the_key_here_is_encrypted():
     fake_signer = MagicMock()
     job._on_bunker_ready(fake_signer, publish_relays=["wss://r/"])
     fake_signer.nip44_encrypt_self.assert_called_once()
+
+
+@pytest.mark.parametrize("profile, says", [
+    (_local_profile(), ["Saving the draft…"]),
+    (_make_profile(), ["Saving the draft…", "Connecting to your key app…",
+                       "Saving the draft. Approve the request in your key app if it asks…"])],
+    ids=["key here", "key app"])
+def test_only_who_uses_a_key_app_is_told_of_one(profile, says):
+    directory, pool, said = MagicMock(), MagicMock(), []
+    job = DraftPublishJob(
+        relay_pool=MagicMock(), relay_directory=directory, session_pool=pool, profile=profile,
+        inner_event=_note_of_bytes(20), identifier="n")
+    job.status_changed.connect(said.append)
+    job.start()
+    job._on_relays_ready(["wss://r/"])
+    job._on_bunker_ready(MagicMock(), ["wss://r/"])
+    assert said == says
 
 
 def test_the_signer_apps_limit_is_said_in_german_too():
@@ -485,6 +503,7 @@ def _save_host(monkeypatch, *, try_again=False):
         said=[], informed=[], saved=[], statuses=[],
         _is_stash_in_flight_for=lambda ed: getattr(ed, "_active_stash_job", None) is not None,
         _key_vault=types.SimpleNamespace(has=lambda _pk: True),
+        _note_versions=lambda *_which: None,
         _relay_pool=None, _relay_directory=None, _session_pool=None,
         _entitled_relays=lambda: ())
     host.status = types.SimpleNamespace(

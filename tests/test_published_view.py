@@ -469,8 +469,8 @@ def test_delete_asks_first_with_the_owners_words_and_cancel_as_the_default(answe
     QTest.keyClick(view._list, Qt.Key.Key_Delete)
     (asked,) = answered_alerts.asked
     assert asked["title"] == "Delete “Essay”?"
-    assert asked["message"] == ("Relays that keep it are asked to remove it. People and apps "
-                                "that already saved a copy may still have it. Your draft stays.")
+    assert asked["message"] == ("It disappears from the network. People and apps that saved a "
+                                "copy may still have it. Your draft stays.")
     assert relays.published == [] and len(model.items()) == 1
     # The real alert, built from what the view asked for.
     dialog = REAL_ALERT(None, title=asked["title"], message=asked["message"],

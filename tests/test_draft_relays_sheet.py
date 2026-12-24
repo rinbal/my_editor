@@ -230,8 +230,8 @@ def said(sheet) -> str:
 def test_a_list_the_signer_could_not_decrypt_says_so():
     sheet, _saved = open_sheet(Lists([], readable=False, failure=UNDECRYPTED))
     assert sheet.state == READ_FAILED and sheet._error.text() == (
-        "<b>Where your drafts are kept couldn’t be read</b><br>Your key app didn’t decrypt "
-        "it: open it and try again.")
+        "<b>Where your drafts are kept couldn’t be read</b><br>Your key app didn’t open "
+        "it: open the app and try again.")
 
 
 def test_a_list_that_could_not_be_read_is_not_edited_and_offers_try_again():

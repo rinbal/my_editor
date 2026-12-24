@@ -432,7 +432,7 @@ def test_loading_and_failed_rows_are_told_apart():
     rows = {panel._list.item(i).data(Qt.UserRole): row_of(panel, i)
             for i in range(panel._list.count())}
     # d0 never decrypted, d1 failed, d2 is ready.
-    assert rows["d0"].state == "loading" and rows["d0"].title == "Decrypting…"
+    assert rows["d0"].state == "loading" and rows["d0"].title == "Loading…"
     assert rows["d1"].state == "failed" and rows["d1"].mark == "alert"
     assert rows["d2"].state == "ready" and rows["d2"].mark == ""
     assert "retry" in rows["d1"].detail.lower()
@@ -534,8 +534,7 @@ def test_menu_commands_use_title_style_capitalisation():
         / "nostr" / "ui" / "drafts_panel.py"
     ).read_text(encoding="utf-8")
     for command in (
-        "Retry Decryption", "Continue Editing", "Publish…",
-        "Copy Event ID", "Delete Draft",
+        "Try Again", "Continue Editing", "Publish…", "Delete Draft",
     ):
         assert f'QAction(_("{command}")' in source
 
@@ -576,7 +575,7 @@ def test_an_empty_list_leads_on_to_the_first_draft():
     panel.set_text_in_front(True)
     assert empty.button.text() == "Keep This Text Here" and empty.button.isVisibleTo(panel)
     empty.button.click()
-    assert empty.link.text() == "Bring Your Blog…"
+    assert empty.link.text() == "Import Posts…"
     empty.link.click()
     assert heard == ["keep", "blog"]
 
@@ -621,9 +620,9 @@ def test_an_unsupported_signer_outranks_everything_else():
     store = populated_store()
     panel = bound_panel(store)
     panel.set_signer_unsupported(True)
-    assert panel._status_label.full_text() == "Your key app can’t decrypt drafts"
+    assert panel._status_label.full_text() == "Your key app can’t open drafts"
     assert panel._status_label.property("error") == "true"
-    assert panel._empty.title.text() == "Your key app can’t decrypt drafts"
+    assert panel._empty.title.text() == "Your key app can’t open drafts"
     assert panel._empty.line.text() == "Connect one that can, such as Amber or nsec.app."
 
 
@@ -658,7 +657,7 @@ def test_the_resting_status_returns_once_a_narration_expires():
     # The timer is what hands the line back; fire it directly rather
     # than sleeping for its whole lifetime.
     panel._on_status_expired()
-    assert panel._status_label.full_text() == "Decrypting 1 of 2"
+    assert panel._status_label.full_text() == "Loading 1 of 2"
 
 
 def test_a_long_banner_line_neither_clips_nor_widens_the_panel():
@@ -686,7 +685,7 @@ def test_a_long_banner_line_neither_clips_nor_widens_the_panel():
 def test_decrypt_progress_only_shows_while_work_is_outstanding():
     store = healthy_store()
     panel = bound_panel(store)
-    assert panel._status_label.full_text() == "Decrypting 1 of 2"
+    assert panel._status_label.full_text() == "Loading 1 of 2"
     store.set_decrypted("h1", inner={"kind": 1, "content": "Second body", "tags": []})
     # "2/2 decrypted" said nothing, and it said it for the whole time the
     # user was actually reading the list: with nothing left to do, the
@@ -751,12 +750,12 @@ def test_the_announcement_tracks_the_row_through_a_state_change():
     store.bind_profile(PK)
     store.upsert_skeleton(wrap_meta("d0"))
     panel = bound_panel(store)
-    assert "Decrypting" in panel._items["d0"].data(Qt.AccessibleTextRole)
+    assert "Loading" in panel._items["d0"].data(Qt.AccessibleTextRole)
 
     store.set_decrypted("d0", inner={"kind": 1, "content": "Real title\n\nbody", "tags": []})
     spoken = panel._items["d0"].data(Qt.AccessibleTextRole)
     assert spoken.startswith("Real title")
-    assert "Decrypting" not in spoken
+    assert "Loading" not in spoken
 
 
 def test_row_announcements_are_composed_from_the_same_text_the_row_shows():

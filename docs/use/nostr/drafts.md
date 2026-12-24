@@ -33,7 +33,7 @@ They are as private as the text. When you save a draft, MyEditor encrypts each n
 
 With a key app, it is that app that opens your drafts. While it does not answer (the phone is asleep, or the app is closed), the Drafts panel lists the drafts that are open and says the rest in one line, for example "48 drafts are locked until your key app answers.", with **Try Again**. MyEditor asks again every minute, and when you come back to it; the drafts open as soon as it answers.
 
-If you dismissed a request in your key app by accident, the draft shows as failed. Double-click it, or choose **Retry Decryption**.
+If you dismissed a request in your key app by accident, the draft shows as failed. Double-click it, or choose **Try Again**.
 
 ## Choose where drafts are kept
 

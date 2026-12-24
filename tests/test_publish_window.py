@@ -68,7 +68,7 @@ app.processEvents()
 sheet = w._publish_sheet
 r["short"] = [type(sheet.page).__name__, sheet.isVisible(), sheet.page.window() is sheet]
 r["says"] = ["everyone can read it" in " ".join(words(sheet)),
-             "lose their form" in " ".join(words(sheet))]
+             "become ordinary words" in " ".join(words(sheet))]
 sheet.page._text_edit.setPlainText("Good evening.")
 press(sheet, "article")
 r["article"] = [type(sheet.page).__name__, len(sheet.pages),
@@ -92,7 +92,7 @@ app.processEvents()
 sheet = w._publish_sheet
 r["long"] = [type(sheet.page).__name__, sheet.page.head.control.isVisible()]
 press(sheet, "note")
-r["loses"] = "lose their form" in " ".join(words(sheet))
+r["loses"] = "become ordinary words" in " ".join(words(sheet))
 sheet.close()
 
 out = tab("<h1>Out</h1><p>Already.</p>")

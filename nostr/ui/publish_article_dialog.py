@@ -357,6 +357,7 @@ class PublishArticleDialog(QDialog):
         self._signed_event_id: Optional[str] = None
         # What a relay took (Posted), for the document's window.
         self.posted: Optional[Posted] = None
+        self.posted_changes = False                 # readers had a version of it before
         self._details = details or ArticleDetails()
         # A document can carry its original date even before its first
         # Nostr publication (an import or a Markdown file). Keep that
@@ -1004,6 +1005,7 @@ class PublishArticleDialog(QDialog):
         if self._pair_source:
             self._publication_options.setEnabled(self._job is None and not self._looking_up)
         self._publish_btn.setText(self._button_label())
+        self._public.set_changes(self._is_out())
 
     def _order_tabs(self) -> None:
         """Tab goes top to bottom: the fields, the check's controls (made
@@ -1062,6 +1064,13 @@ class PublishArticleDialog(QDialog):
         self._scroll.ensureWidgetVisible(field)
         field.setFocus(Qt.FocusReason.OtherFocusReason)
 
+    def _is_out(self) -> bool:
+        """Whether readers have the article already: known here or found
+        on relays for this account and web address, or the language
+        version that is replaced."""
+        return (bool(self._known_date(self._account.profile().user_pubkey, self._slug()))
+                or bool((self._language_context or {}).get("expected_event_id")))
+
     def _button_label(self) -> str:
         """The one label of the Publish button: Try Again after no relay
         took it; for a language version both languages when both go out,
@@ -1070,14 +1079,13 @@ class PublishArticleDialog(QDialog):
         name, else Publish."""
         if self._try_again:
             return _("Try Again")
-        out = bool(self._known_date(self._account.profile().user_pubkey, self._slug()))
+        out = self._is_out()
         if self._language_context:
             target = language_name(self._details.language)
             if self._publish_pair and not self._pair_source_out:
                 source = language_name(self._pair_source["details"].language) or _("Original")
                 return _("Publish {source} and {target}").format(
                     source=source, target=target or _("This version"))
-            out = out or bool(self._language_context.get("expected_event_id"))
             if target:
                 return (pgettext("an article published before", "Update {language}")
                         if out else _("Publish {language}")).format(language=target)
@@ -1400,6 +1408,7 @@ class PublishArticleDialog(QDialog):
             self._job.version_published.connect(self._pair_version_out)
         else:
             self._job = PublishJob(unsigned_event=unsigned, **options)
+        self.posted_changes = self._is_out()
         self._job.status_changed.connect(self._set_status)
         self._job.signed.connect(self._on_signed)
         self._job.completed.connect(self._on_completed)

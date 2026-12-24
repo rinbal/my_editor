@@ -728,6 +728,9 @@ class DocumentTabBar(QTabBar):
         QTimer.singleShot(0, self, self._arrange_if_changed)
 
     def resizeEvent(self, event) -> None:
+        # The widths first: Qt scrolls a row that seems too long for its
+        # new width, and leaves it scrolled once the tabs fit again.
+        self._arrange_if_changed()
         super().resizeEvent(event)
         QTimer.singleShot(0, self, self._arrange_if_changed)
 

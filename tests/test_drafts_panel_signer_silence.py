@@ -230,7 +230,7 @@ def test_when_the_signer_answers_the_line_goes_and_the_drafts_open():
     assert not p._locked_line.label.isVisibleTo(p)
     assert try_again_buttons(p) == []
     assert len(listed(p)) == 3
-    assert status_of(p) == ("Decrypting 0 of 3", False)
+    assert status_of(p) == ("Loading 0 of 3", False)
 
 
 def test_with_nothing_locked_there_is_no_line():
@@ -245,7 +245,7 @@ def test_with_nothing_locked_there_is_no_line():
 def test_an_incapable_signer_still_wins_because_no_retry_can_help():
     p = waiting(locked_store(2))
     p.set_signer_unsupported(True)
-    assert status_of(p)[0] == "Your key app can’t decrypt drafts"
+    assert status_of(p)[0] == "Your key app can’t open drafts"
     assert not p._locked_line.label.isVisibleTo(p)
     assert try_again_buttons(p) == []
 

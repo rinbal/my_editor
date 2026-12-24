@@ -125,7 +125,10 @@ w._published.item = lambda event_id: next((i for i in listed if i.id == event_id
 w._run_draft_deletion = lambda profile, which, quiet=False: deleted.append(which)
 w._published_view.copy_link = lambda item: copied.append(item.nostr_address()[:5])
 w._published_view.read = lambda item: read.append(item.identifier)
-r = {}
+asked = []
+main_window.inform = lambda parent, **alert: asked.append(alert["title"])
+w._on_nostr_publish_article()           # the welcome page is nobody's text
+r = {"welcome": asked}
 
 
 def settle():
@@ -163,11 +166,13 @@ event = {"id": "e" * 64, "pubkey": PK, "created_at": int(time.time()), "kind": 3
          "tags": [["d", "a-trip"], ["title", "A trip"]]}
 out = ArticleDetails.from_published_event(event)
 page = types.SimpleNamespace(details_changed=lambda: True, details=lambda: out,
-                             posted=Posted(event, ("wss://a.example",)))
+                             posted=Posted(event, ("wss://a.example",)), posted_changes=False)
 window = types.SimpleNamespace(pages={"article": page}, page=page,
                                result=lambda: QDialog.Accepted)
 w._publish_window_closed(window, ed)
 settle()
+ready = w._article_headers.header_of(ed).readiness
+r["check"] = [not ready.isHidden()]     # it is public: nothing to get ready
 popover = w._reach.popover
 r["public"] = [reach(), w.publish_button.text(), popover.title.text(), sorted(popover.buttons)]
 popover.buttons["copy"].click()
@@ -176,10 +181,15 @@ r["link"] = [copied, read]
 ed.moveCursor(ed.textCursor().MoveOperation.End)
 ed.insertPlainText(" Twice.")
 w._reach.refresh()
+r["check"].append(not ready.isHidden())
 r["changed"] = [reach(), w.publish_button.text(), len(said())]
 ed.undo()
 w._reach.refresh()
 r["undone"] = reach()
+page.posted_changes = True
+w._publish_window_closed(window, ed)
+settle()
+r["updated"] = w._reach.popover.title.text()
 
 # Another device published a newer version.
 listed.append(PublishedItem({**event, "id": "f" * 64, "content": "Something else.",
@@ -350,11 +360,13 @@ print("RESULT " + json.dumps(r))
 
 def test_the_tab_row_says_who_can_read_the_text(tmp_path):
     r = run_window_script(SCRIPT, tmp_path)
+    assert r["welcome"] == ["There is nothing to publish yet"]
     assert r["no_account"] == ["", False]
     assert r["private"][:2] == ["private", "Publish"]
     assert r["private"][2] == ["Only you Private until you publish it",
                                "Not saved yet Save it to keep it"]
     assert r["public"] == ["public", "View", "Your text is public now", ["copy"]]
+    assert r["check"] == [False, True] and r["updated"] == "Your changes are public now"
     assert r["link"] == [["naddr"], ["a-trip"]]
     assert r["changed"] == ["changed", "Publish", 3] and r["undone"] == "public"
     assert r["elsewhere"] == "changed" and r["deleted"] == ["private", True]

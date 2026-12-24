@@ -273,6 +273,7 @@ class ReachHost(QObject):
         self.pill.show_reach(None if asking else reach,
                              team=reach is not None and window._handed_in_to_standup(ed))
         self.button.show_reach(reach)
+        window._article_headers.show_public(ed, reach is Reach.PUBLIC)
         self.fit()
         if window._published.account is None and self.wants_published_list():
             window._follow_account_in_published()
@@ -410,10 +411,11 @@ class ReachHost(QObject):
         if key == "copy" and item is not None:
             self._window._published_view.copy_link(item)
 
-    def went_out(self, ed, short_post: Optional[Published] = None) -> bool:
-        """``ed``'s text was published just now. Says so at the tab, with
-        its link at hand; False when the tab is not in front or the window
-        has no room for the pill."""
+    def went_out(self, ed, short_post: Optional[Published] = None, *,
+                 changes: bool = False) -> bool:
+        """``ed``'s text was published just now, ``changes`` to one readers
+        had before. Says so at the tab, with its link at hand; False when
+        the tab is not in front or the window has no room for the pill."""
         if not shiboken6.isValid(ed) or self._window._editor_widget_index(ed) < 0:
             return False
         if short_post is not None:
@@ -424,7 +426,8 @@ class ReachHost(QObject):
         self.refresh()
         if ed is not self._window.current_editor() or not self.pill.isVisible():
             return False
-        QTimer.singleShot(0, self, lambda: self.open(_("Your text is public now")))
+        QTimer.singleShot(0, self, lambda: self.open(
+            _("Your changes are public now") if changes else _("Your text is public now")))
         return True
 
     def taken_back(self, item: PublishedItem) -> None:

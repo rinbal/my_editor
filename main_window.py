@@ -10418,7 +10418,7 @@ class MainWindow(QMainWindow):
         something to publish and a name to publish it under. The words come
         first: nobody is asked for a name to publish nothing."""
         ed = self.current_editor()
-        if ed is None or not ed.toPlainText().strip():
+        if ed is None or is_pristine_welcome(ed) or not ed.toPlainText().strip():
             self._say_nothing_to_publish()
             return
 
@@ -12027,8 +12027,10 @@ class MainWindow(QMainWindow):
                                    window.page.text_shown)
             ed._short_post_is_all = posted.as_written
         self._drafts_panel.account_published()
-        if not self._reach.went_out(ed, short_post):
-            self.status.showMessage(_("Your text is public now."), 8000, nostr=True)
+        changes = short_post is None and window.page.posted_changes
+        if not self._reach.went_out(ed, short_post, changes=changes):
+            self.status.showMessage(_("Your changes are public now.") if changes else
+                                    _("Your text is public now."), 8000, nostr=True)
         if short_post is None:
             self._save_published_draft(ed)
         else:
@@ -12573,11 +12575,12 @@ class MainWindow(QMainWindow):
                 # nothing to open as the draft.
                 choice = ask(
                     self, title=_("This article has a draft that can’t be shown yet."),
-                    message=_("Its draft couldn’t be decrypted: double-click it in the Drafts "
-                              "panel to try again, or open the version that is published now.")
+                    message=_("Its draft couldn’t be opened: double-click it in the Drafts "
+                              "panel to try again, or open the version that is published "
+                              "now.")
                     if draft.state is DraftState.FAILED else
-                    _("Its draft is still being decrypted: choose Edit again once its title "
-                      "shows in the Drafts panel, or open the version that is published now."),
+                    _("Its draft is still loading: choose Edit again once its title shows "
+                      "in the Drafts panel, or open the version that is published now."),
                     buttons=(Button(_("Open Published Version"), "published", NORMAL),
                              Button(_("Cancel"), None, DEFAULT)), nostr=True)
             elif (by_content(draft.content) == by_content(str(item.event.get("content") or ""))
@@ -12667,7 +12670,7 @@ class MainWindow(QMainWindow):
         record = self._draft_store.get(identifier)
         if record is None or record.state is not DraftState.READY:
             self.status.showMessage(
-                _("Draft isn't ready to open yet - still decrypting."), 4000, nostr=True
+                _("This draft is still loading."), 4000, nostr=True
             )
             return
 

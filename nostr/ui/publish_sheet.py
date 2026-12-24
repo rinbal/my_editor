@@ -455,11 +455,17 @@ class PublicLine(QWidget):
         self._symbol = QLabel()
         self._symbol.setFixedSize(_GLOBE, _GLOBE)
         row.addWidget(self._symbol, 0, Qt.AlignmentFlag.AlignTop)
-        self.words = QLabel(_("After this, everyone can read it. It can’t be taken back "
-                              "completely."))
+        self.words = QLabel()
         self.words.setWordWrap(True)
+        self.set_changes(False)
         row.addWidget(self.words, 1)
         self.set_dark(is_dark)
+
+    def set_changes(self, changes: bool) -> None:
+        """``changes``: readers have a version of the text already."""
+        self.words.setText(_("After this, everyone sees your changes.") if changes else
+                           _("After this, everyone can read it. It can’t be taken back "
+                             "completely."))
 
     def set_dark(self, is_dark: bool) -> None:
         self._symbol.setPixmap(symbol_pixmap("globe", _GLOBE,
