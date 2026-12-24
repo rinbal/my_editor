@@ -21,7 +21,7 @@ nothing by halves (MainWindow._wait_on).
 from __future__ import annotations
 
 import re
-from typing import Callable, Dict, Iterable, List
+from typing import Callable, Dict, Iterable, List, Mapping
 
 from PySide6.QtCore import QObject, QRegularExpression, Signal
 from PySide6.QtGui import QPixmap, QTextFormat, QTextImageFormat
@@ -38,15 +38,16 @@ from ..blossom.store import MediaFile
 from ..draft_files import DraftFile, copies_only_of, file_shown, for_showing
 from ..draft_store import DraftState
 from ..media.draft_copies import ACCOUNT_LEFT, DraftCopies
+from . import media_card
 
 _NAME = re.compile(rf"{ASSET_KEY.pattern}(?:{WIDE_SUFFIX})?")
 _DESCRIBED = re.compile(r"!\[((?:[^\[\]\\]|\\.)*)\]\(")
 # A file in the text of a note, with the space the note is written with on
-# each side of it (MainWindow._publish_payload), and one in Markdown opened
-# as its text (MainWindow._load_markdown): a picture, or audio or video on
-# a line of its own.
+# each side of it (MainWindow._publish_payload), and one in Markdown: a
+# picture where it opened as its text (MainWindow._load_markdown), audio or
+# video anywhere, for Markdown has no word for them but their address.
 _IN_NOTE = rf" ?{_NAME.pattern} ?"
-_IN_MARKDOWN = rf"{_DESCRIBED.pattern}{_NAME.pattern}\)|^{_NAME.pattern}$"
+_IN_MARKDOWN = rf"!?{_DESCRIBED.pattern[1:]}{_NAME.pattern}\)|{_NAME.pattern}"
 
 
 class DraftMedia(QObject):
@@ -208,18 +209,25 @@ class DraftMedia(QObject):
         self.copies.expect(record.files)
 
     def show(self, ed, record) -> None:
-        """``ed`` holds ``record`` now: its pictures are fetched, and one its
-        text only names, in a note or in Markdown opened as its text, is
-        put there as the picture it is."""
-        if record.files and (not record.is_article or getattr(ed, "_markdown_source", False)):
-            _put_in_place(ed.document(), _IN_NOTE if not record.is_article else _IN_MARKDOWN)
+        """``ed`` holds ``record`` now: its pictures are fetched, and a file
+        its text only names is put there as the picture, audio or video it
+        is, wherever it stands: its name is never read or written as text."""
+        if record.files:
+            _put_in_place(ed.document(), _IN_MARKDOWN if record.is_article else _IN_NOTE,
+                          record.files)
+        ed._draft_files_shown = {*getattr(ed, "_draft_files_shown", ()), *record.files}
         self.copies.keep(record.files)
 
     # -- previews ----------------------------------------------------------------
 
-    def for_showing(self, text: str) -> str:
+    def for_showing(self, text: str, *, plain: bool = False) -> str:
         """``text`` with its files named as the previews find them."""
-        return for_showing(text, self.copies.type_of)
+        return for_showing(text, self.copies.type_of, self._name_of, plain=plain)
+
+    def _name_of(self, sha: str) -> str:
+        """What a file is called: in its draft, else as it was added."""
+        asset = self._window._asset_manager.get(sha)
+        return self.copies.name_of(sha) or (asset.alt if asset is not None else "")
 
     def load_url(self, url: str) -> None:
         """The cover of a preview: one of a draft's own files, or on the
@@ -238,9 +246,7 @@ class DraftMedia(QObject):
         mime = self.copies.type_of(sha) if sha else ""
         if media_files.kind_of(mime) is None:
             return None
-        asset = self._window._asset_manager.get(sha)
-        name = self.copies.name_of(sha) or (asset.alt if asset is not None else "") or sha[:12]
-        return MediaFile(hash=sha, url="", mime_type=mime), mime, name
+        return MediaFile(hash=sha, url="", mime_type=mime), mime, self._name_of(sha) or sha[:12]
 
     # -- deleting drafts -----------------------------------------------------------
 
@@ -279,18 +285,26 @@ class DraftMedia(QObject):
             window._media_store.delete_on_servers(pairs, lambda _gone: None, going=going)
 
 
-def _put_in_place(doc, pattern: str) -> None:
+def _put_in_place(doc, pattern: str, files: Mapping[str, DraftFile]) -> None:
     """Each file of this app ``pattern`` finds named in the plain text of
-    ``doc`` as the object it is, described as Markdown describes it."""
+    ``doc`` as the object it is: a picture described as Markdown describes
+    it, audio and video under their name."""
     places = QRegularExpression(pattern)
     cursor = doc.find(places, 0)
     while not cursor.isNull():
         written = cursor.selectedText()
+        name = _NAME.search(written).group(0)
+        file = files.get(parse_asset_key(without_wide(name)))
+        words = _DESCRIBED.search(written)
+        alt = re.sub(r"\\(.)", r"\1", words.group(1)) if words else ""
         image = QTextImageFormat()
-        image.setName(_NAME.search(written).group(0))
-        words = _DESCRIBED.match(written)
-        image.setProperty(QTextFormat.Property.ImageAltText,
-                          re.sub(r"\\(.)", r"\1", words.group(1)) if words else "")
+        image.setName(name)
+        if file is not None and media_files.kind_of(file.mime) is not None:
+            alt = file.name or alt
+            width, height = media_card.size_for(file.mime)
+            image.setWidth(width)
+            image.setHeight(height)
+        image.setProperty(QTextFormat.Property.ImageAltText, alt)
         cursor.insertImage(image)
         cursor = doc.find(places, cursor.position())
     # Undo starts here, as after any load: what was loaded is this.

@@ -207,14 +207,27 @@ def private_names_in(text: str) -> bool:
     return bool(_OPENS.search(text or "") or ASSET_KEY.search(text or ""))
 
 
-def for_showing(text: str, type_of: Callable[[str], str]) -> str:
+def for_showing(text: str, type_of: Callable[[str], str],
+                name_of: Callable[[str], str] = lambda _sha: "", *, plain: bool = False) -> str:
     """``text`` as the previews draw it: each file of this app named by an
     address that leads nowhere and says its type (``type_of(sha256)``, a
-    MIME type), as readers' apps know a picture or a player by one."""
+    MIME type), as readers' apps know a picture or a player by one. Audio
+    and video have a player only on a line of their own: among words they
+    are called by their name (``name_of(sha256)``), a link to it unless the
+    text is ``plain``, never by that address."""
+    text = text or ""
+
     def shown(match: "re.Match[str]") -> str:
-        sha = match.group(1)
-        return f"{_SHOWN}{sha}{media_files.extension_for(type_of(sha)) or '.png'}"
-    return ASSET_KEY.sub(shown, text or "")
+        sha, mime = match.group(1), type_of(match.group(1))
+        address = f"{_SHOWN}{sha}{media_files.extension_for(mime) or '.png'}"
+        line = text[text.rfind("\n", 0, match.start()) + 1:].split("\n", 1)[0]
+        if media_files.kind_of(mime) is None or line.strip() == match.group(0) \
+                or text.endswith("](", 0, match.start()):
+            return address
+        name = name_of(sha) or mime.split("/")[0]
+        words = re.sub(r"([][*_`\\])", r"\\\1", name)
+        return name if plain else f"[{words}]({address})"
+    return ASSET_KEY.sub(shown, text)
 
 
 def names_shown(html: str) -> bool:

@@ -54,6 +54,7 @@ from nostr.media.manager import AssetManager
 from nostr.ui.draft_media import DraftMedia
 
 from tests.media_fakes import (
+    NoDraftSaves,
     GIF_BYTES, PNG_BYTES, FakeBlobStore, FakeUploader, fake_alert,
 )
 
@@ -806,7 +807,7 @@ def test_a_draft_is_saved_only_under_the_account_it_was_asked_for(tmp_path):
         _profile_store=types.SimpleNamespace(
             default=lambda: types.SimpleNamespace(user_pubkey="b" * 64)),
         status=types.SimpleNamespace(showMessage=lambda text, **context: said.append(text)),
-        _fire_draft_publish_job=lambda *args: fired.append(args))
+        _draft_saves=NoDraftSaves(), _fire_draft_publish_job=lambda *args: fired.append(args))
 
     MainWindow._save_draft(window, HtmlEditor(), types.SimpleNamespace(user_pubkey="a" * 64),
                            types.SimpleNamespace(kind=None))

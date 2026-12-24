@@ -9311,7 +9311,7 @@ class MainWindow(QMainWindow):
             checks.append(_("Colors, highlights and underlines don’t reach readers."))
         if kind == NOTE:
             text = self._draft_media.for_showing(
-                self._publish_payload(ed, "note", keep_local=True)[0])
+                self._publish_payload(ed, "note", keep_local=True)[0], plain=True)
             return PreviewContent(NOTE, text, author=author, names=names, checks=tuple(checks))
         # A file of this app shows before it is uploaded, as readers see it.
         markdown = self._draft_media.for_showing(
@@ -11323,7 +11323,7 @@ class MainWindow(QMainWindow):
         line to its copy beside the document (a save of one on this
         computer only), back as the card it was written from: it reads,
         plays and publishes as it did. Nothing of the document counts as
-        edited for it."""
+        edited for it. (Those of a draft: DraftMedia.show.)"""
         if not self._may_insert_audio_video(ed):
             return
         doc = ed.document()
@@ -11333,11 +11333,6 @@ class MainWindow(QMainWindow):
             if block.textList() is not None or rich_text.is_code_block(block):
                 continue
             address = block.text().strip()
-            sha = parse_asset_key(address)
-            if sha is not None:
-                # One of a draft, private until it is published.
-                found.append((block.blockNumber(), lambda s=sha: self._asset_manager.get(s)))
-                continue
             if (address.lower().startswith(("https://", "http://"))
                     and not any(c.isspace() for c in address)
                     and url_safety.is_safe_media_url(address)):
@@ -11360,8 +11355,7 @@ class MainWindow(QMainWindow):
             image.setName(asset.key)
             # A copy's link words are the card's name, as written in the
             # file (saving writes them back); an address names none.
-            linked = parse_asset_key(words) is None \
-                and not words.lower().startswith(("https://", "http://"))
+            linked = not words.lower().startswith(("https://", "http://"))
             image.setProperty(QTextImageFormat.ImageAltText, words if linked else asset.alt)
             width, height = media_card.size_for(asset.mime)
             image.setWidth(width)
