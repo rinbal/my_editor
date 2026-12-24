@@ -74,7 +74,7 @@ The text and the conversation are encrypted end to end. The server sees titles a
 
 ## What you published
 
-Choose **Nostr > Published** (**⇧⌘B** / **Ctrl+Shift+B**) to see your notes and articles, newest first, in the Drafts panel's **Published** view. **Load More Notes** at the end brings older notes. **Nostr > Refresh Drafts** (**⌘R** / **F5**), which is named for the view shown, reads the list again. Right-click a row, or press the Menu key, for:
+Choose **Nostr > Published** (**⇧⌘B** / **Ctrl+Shift+B**) to see your notes and articles by month, newest first, in the Drafts panel's **Published** view. Two or more notes of a month share one line, **Short Posts**, with their number; click it, or press **Return** on it, to open or close it. Search looks through the closed ones too. **Load More Notes** at the end brings older notes. **Nostr > Refresh Drafts** (**⌘R** / **F5**), which is named for the view shown, reads the list again. Right-click a row, or press the Menu key, for:
 
 - **Edit Article**: opens it in a tab. Publishing it again replaces it and keeps its address and first date.
 - **Open in Standup Discover** (**Open in njump** for a note), or in the reader you chose under **Settings > Open posts on the web in**: shows it on the web. **Open With** offers the other readers, such as njump, YakiHonne, Primal and noStrudel.

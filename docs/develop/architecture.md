@@ -16,6 +16,8 @@ Several rules live in exactly one module, so that two places can never disagree.
 | Every file write: atomic, keeps permissions, Finder tags and line endings | `atomic_file.py` |
 | Every text a person sees, in their language | `i18n.py` and `locale/` ([translating.md](translating.md)) |
 | Whether Nostr is in use | `nostr/state.py` ([decision 2](../decisions/0002-nostr-is-opt-in.md)) |
+| The sections of the Drafts and Published lists, and which of them are open | `nostr/ui/panel_sections.py` |
+| How an empty Nostr view looks: a drawing, a few words, one button | `nostr/ui/empty_view.py` |
 | How a photo group is laid out | `photo_layout.py`, shared with STANDUP ([decision 3](../decisions/0003-photo-groups-follow-standup.md)) |
 | Where the app keeps its own files: `~/.config/my_editor` and `~/.cache/my_editor` | `user_dirs.py` |
 | Which addresses the app may fetch or open | `url_safety.py` |

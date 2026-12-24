@@ -7,7 +7,11 @@ A Nostr draft is a private copy of your work, kept on your relays and encrypted 
 - **Save a tab as a draft**: choose **File > Save As…** (**⇧⌘S** / **Ctrl+Shift+S**). While an account is in use, MyEditor asks **Where do you want to save?**: **Save to disk** or **Save as private Nostr draft**. **Remember this choice for this tab** skips the question next time.
 - **Save again**: **⌘S** / **Ctrl+S** on a draft's tab saves the draft again, without a question, just like a file.
 - **The Drafts panel**: **Nostr > Drafts** (**⇧⌘D** / **Ctrl+Shift+D**) shows your drafts beside the text, with a search field. Double-click a draft to open it in a tab. Right-click it for **Publish…**, **Copy Event ID** and **Delete Draft**.
+- **What you wrote last comes first**: **Keep Writing** holds the drafts you changed in the last seven days, **Earlier** the older ones. Drafts an import made wait under **Imported** at the end, with their number. Click that line, or press **Return** on it, to open or close it. Once you change and save an imported draft, it moves up to your own.
+- **Search** looks through all drafts, the closed **Imported** ones too.
 - **Refresh**: **Nostr > Refresh Drafts** (**⌘R** / **F5**) reads the list again.
+
+Until you publish for the first time, a line over the list says who can read your drafts: "Private. Only you see these."
 
 An article draft keeps the article's details too: its title, summary, cover, hashtags and the date it first went out. Publishing from a draft offers them all.
 
