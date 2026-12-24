@@ -11,7 +11,6 @@ Layout, top to bottom:
   ├──────────────────────────────────────────┤  document tabs
   │  Refreshing drafts…                      │  the banner, only with
   ├──────────────────────────────────────────┤  something to say
-  │  [▢] Imports                    14 new › │  the Imports row
   │  Keep Writing                            │  the drafts, in sections
   │  Article title                           │
   │  ▤ 14:05  First words of the body        │
@@ -26,7 +25,7 @@ the format toolbar and the tab row beside it (``align_bands``,
 window_grid.py), so the lines under them run straight across.
 
 Everything starts at the same 12 px gutter: the view switch, the search
-field, the banner, the Imports row, the empty state and both row lines.
+field, the banner, the empty state and both row lines.
 
 Band 1 names the panel's view. With one view (Drafts) it is a title;
 when another view is added (``add_view``), a segmented switch takes its
@@ -46,10 +45,6 @@ Windows and Linux fonts and German words do not widen the panel. Only
 where even the pop-up button on a line of its own cannot name a view
 whole (German at 200 percent on the narrowest panel) does the panel ask
 for that room, up to MAX_PANEL_WIDTH.
-
-The Imports row (the owner's decision D-2: one place for imports, the
-Imports window) says how many new posts wait and opens the window; while
-an import has posts to do, it says how far it is, with Pause or Resume.
 
 Band 2 is the search field of the view shown: each view filters itself
 (``add_view(search=...)``) and keeps what was typed into it.
@@ -115,7 +110,6 @@ from PySide6.QtCore import QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, Q
 from PySide6.QtGui import (
     QAction,
     QColor,
-    QFont,
     QFontMetrics,
     QKeySequence,
     QPainter,
@@ -127,7 +121,6 @@ from PySide6.QtWidgets import (
     QBoxLayout,
     QFrame,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -137,7 +130,6 @@ from PySide6.QtWidgets import (
     QStackedLayout,
     QStackedWidget,
     QStyle,
-    QStyleOptionButton,
     QStyleOptionToolButton,
     QStylePainter,
     QToolButton,
@@ -176,7 +168,6 @@ from .drafts_preview import (
 from .eliding_label import ElidingLabel
 from .empty_view import EmptyView
 from .fold_lines import FoldHandle, keep_place
-from .imports_glyphs import glyph
 from .panel_sections import IMPORTED, Folds, draft_sections, lines
 from .post_list import (
     FAILED, LOADING, READY, ROW_ROLE, Fold, PostRow, PostRowDelegate, list_date, section_height,
@@ -237,7 +228,6 @@ QFrame#drafts_panel_search_band {{
 /* One ground for the whole page, as the other views have: the panel's glow
    behind the line that says "Private" made it look like a banner. */
 QWidget#drafts_panel_page {{ background: {t["panel_bg"]}; }}
-QFrame#drafts_panel_imports {{ background: {t["panel_bg"]}; border: none; }}
 QFrame#drafts_panel_banner {{
     background: {t["panel_bg"]};
     border: none;
@@ -257,22 +247,6 @@ QPushButton#drafts_panel_banner_action {{
 QPushButton#drafts_panel_banner_action:pressed {{ color: {t["muted"]}; }}
 QPushButton#drafts_panel_banner_action:focus {{ border-color: {t["accent"]}; }}
 QLabel#drafts_panel_title {{ color: {t["chrome_fg"]}; font-weight: 600; }}
-QLabel#drafts_panel_imports_activity {{ color: {t["muted"]}; }}
-QPushButton#drafts_panel_imports_open {{
-    background: transparent;
-    color: {t["row_fg"]};
-    border: 1px solid transparent;
-    border-radius: 6px;
-}}
-QPushButton#drafts_panel_imports_open:hover {{ background: {t["hover_bg"]}; }}
-QPushButton#drafts_panel_imports_action {{
-    background: transparent;
-    color: {t["row_fg"]};
-    border: 1px solid {t["border"]};
-    border-radius: 4px;
-    padding: 2px 10px;
-}}
-QPushButton#drafts_panel_imports_action:hover {{ background: {t["hover_bg"]}; }}
 QToolButton#drafts_panel_view_popup {{
     background: transparent;
     color: {t["row_fg"]};
@@ -310,8 +284,6 @@ QToolButton#drafts_panel_icon_btn::menu-indicator {{ image: none; width: 0px; }}
    Access." The view switch draws its own ring (segmented_control.py). */
 QToolButton#drafts_panel_icon_btn:focus,
 QToolButton#drafts_panel_view_popup:focus,
-QPushButton#drafts_panel_imports_open:focus,
-QPushButton#drafts_panel_imports_action:focus {{ border-color: {t["accent"]}; }}
 
 QLineEdit#drafts_panel_search {{
     background: {t["panel_bg"]};
@@ -499,7 +471,7 @@ SEARCH_ROOM = (6, 7)
 
 class _ElidingLabel(ElidingLabel):
     """Single-line label that elides at paint time, from its own width
-    (eliding_label.py, shared with the Imports window).
+    (eliding_label.py, shared with the Import tab).
 
     Elision must not run through ``QLabel.setText``: that changes the
     label's sizeHint, which re-runs the layout and moves the width the
@@ -827,203 +799,6 @@ class _TopBand(QFrame):
             self.reflow()
 
 
-class _LauncherButton(QPushButton):
-    """The Imports row's button: a tray, "Imports", how many new posts
-    wait, and a chevron that says it opens something.
-
-    Painted rather than laid out, so its narrowest width never depends on
-    its words. Where the count does not fit beside the title (large text
-    on a narrow panel), it moves under the title and the button grows a
-    line, so both stay whole; only past every ordinary size does the
-    title elide, and the full words stay in the accessible name and the
-    tooltip.
-    """
-
-    _PAD, _GAP, _COUNT_GAP = 6, 8, 12
-
-    def __init__(self, control_h: int, parent: Optional[QWidget] = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("drafts_panel_imports_open")
-        self.setCursor(Qt.PointingHandCursor)
-        self._control_h = control_h
-        self._count_text = ""
-        self.setText(_("Imports"))
-        self.setToolTip(_("Open the Imports window"))
-        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Minimum)
-        self.set_count(0)
-
-    def set_count(self, new_posts: int) -> None:
-        self._count_text = (ngettext("{count} new", "{count} new", new_posts).format(
-            count=new_posts) if new_posts else "")
-        self.setAccessibleName(
-            ngettext("Imports, {count} new post", "Imports, {count} new posts",
-                     new_posts).format(count=new_posts) if new_posts else _("Imports"))
-        self._fit_height()
-        self.updateGeometry()
-        self.update()
-
-    def count_text(self) -> str:
-        return self._count_text
-
-    def _count_font(self) -> QFont:
-        font = QFont(self.font())
-        font.setBold(True)
-        return font
-
-    def _sizes(self):
-        """Icon, chevron, title and count widths, and the line height."""
-        metrics = self.fontMetrics()
-        count = (QFontMetrics(self._count_font()).horizontalAdvance(self._count_text)
-                 if self._count_text else 0)
-        return (metrics.height(), metrics.horizontalAdvance("›"),
-                metrics.horizontalAdvance(self.text()), count, metrics.height())
-
-    def _one_line_width(self) -> int:
-        icon, chevron, title, count, _line = self._sizes()
-        width = self._PAD + icon + self._GAP + title + self._GAP + chevron + self._PAD
-        return width + (self._COUNT_GAP + count if count else 0)
-
-    def is_stacked(self) -> bool:
-        """True when the count sits under the title."""
-        return bool(self._count_text) and self.width() < self._one_line_width()
-
-    def _height(self, lines: int) -> int:
-        line = self._sizes()[4]
-        return max(self._control_h, line * lines + 10 + (2 if lines > 1 else 0))
-
-    def sizeHint(self) -> QSize:
-        return QSize(self._one_line_width(), self._height(2 if self.is_stacked() else 1))
-
-    def minimumSizeHint(self) -> QSize:
-        icon, chevron, _title, _count, _line = self._sizes()
-        return QSize(self._PAD + icon + self._GAP + chevron + self._PAD, self._height(1))
-
-    def heightForWidth(self, width: int) -> int:
-        stacked = bool(self._count_text) and width < self._one_line_width()
-        return self._height(2 if stacked else 1)
-
-    def _fit_height(self) -> None:
-        """A line taller while the count sits under the title. Only the
-        height follows the width, so this settles at once."""
-        wanted = self.heightForWidth(self.width())
-        if self.minimumHeight() != wanted:
-            self.setMinimumHeight(wanted)
-            self.updateGeometry()
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self._fit_height()
-
-    def painted_title(self) -> str:
-        icon, chevron, _title, count, _line = self._sizes()
-        used = self._PAD + icon + self._GAP + self._GAP + chevron + self._PAD
-        if self._count_text and not self.is_stacked():
-            used += self._COUNT_GAP + count
-        return self.fontMetrics().elidedText(self.text(), Qt.ElideRight,
-                                             max(0, self.width() - used))
-
-    def paintEvent(self, event) -> None:
-        option = QStyleOptionButton()
-        self.initStyleOption(option)
-        option.text = ""
-        painter = QStylePainter(self)
-        painter.drawControl(QStyle.CE_PushButton, option)
-        icon, chevron, _title, count, line = self._sizes()
-        rect = self.rect()
-        stacked = self.is_stacked()
-        first = QRect(rect.left(), rect.top() + 5, rect.width(), line) if stacked else rect
-        colour = self.palette().color(QPalette.ButtonText)
-        left = self._PAD
-        painter.drawPixmap(left, first.center().y() - icon // 2 + 1,
-                           glyph("inbox", icon, colour, self.devicePixelRatioF()))
-        left += icon + self._GAP
-        painter.setPen(colour)
-        right = rect.right() - self._PAD
-        painter.drawText(QRect(right - chevron + 1, first.top(), chevron, first.height()),
-                         int(Qt.AlignRight | Qt.AlignVCenter), "›")
-        right -= chevron + self._GAP
-        if self._count_text:
-            painter.setFont(self._count_font())
-            if stacked:
-                painter.drawText(QRect(left, first.bottom() + 3, max(0, right - left + 1), line),
-                                 int(Qt.AlignLeft | Qt.AlignVCenter), self._count_text)
-            else:
-                painter.drawText(QRect(right - count + 1, rect.top(), count, rect.height()),
-                                 int(Qt.AlignRight | Qt.AlignVCenter), self._count_text)
-                right -= count + self._COUNT_GAP
-            painter.setFont(self.font())
-        painter.drawText(QRect(left, first.top(), max(0, right - left + 1), first.height()),
-                         int(Qt.AlignLeft | Qt.AlignVCenter), self.painted_title())
-
-
-class _ImportsRow(QFrame):
-    """The Drafts panel's one row about imports (D-2).
-
-    Signals:
-      open_requested()     the row: open the Imports window
-      pause_requested()    Pause
-      resume_requested()   Resume, or Try Again
-    """
-
-    open_requested = Signal()
-    pause_requested = Signal()
-    resume_requested = Signal()
-
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
-        super().__init__(parent)
-        self.setObjectName("drafts_panel_imports")
-        control_h = _control_height()
-        column = QVBoxLayout(self)
-        column.setContentsMargins(GUTTER - 6, 4, GUTTER - 6, 4)
-        column.setSpacing(2)
-        self.button = _LauncherButton(control_h)
-        self.button.clicked.connect(self.open_requested)
-        column.addWidget(self.button)
-        line = QHBoxLayout()
-        line.setContentsMargins(6, 0, 0, 2)
-        line.setSpacing(8)
-        self.activity = QLabel()
-        self.activity.setObjectName("drafts_panel_imports_activity")
-        self.activity.setFont(_secondary_font())
-        self.activity.setTextFormat(Qt.PlainText)
-        self.activity.setWordWrap(True)
-        self.activity.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        line.addWidget(self.activity, 1)
-        self.action = QPushButton()
-        self.action.setObjectName("drafts_panel_imports_action")
-        self.action.setText(_("Pause"))
-        self.action.clicked.connect(self._act)
-        line.addWidget(self.action, 0, Qt.AlignTop)
-        self._activity_line = QWidget()
-        self._activity_line.setLayout(line)
-        column.addWidget(self._activity_line)
-        self._action = ""
-        self._activity_line.hide()
-        self.hide()
-
-    def minimumSizeHint(self) -> QSize:
-        hint = super().minimumSizeHint()
-        hint.setWidth(min(hint.width(), self.button.minimumSizeHint().width() + 2 * GUTTER))
-        return hint
-
-    def show_state(self, *, available: bool, new_posts: int, activity: str,
-                   action: str) -> None:
-        self.setVisible(available)
-        self.button.set_count(new_posts)
-        self._action = action
-        self.activity.setText(activity)
-        words = {"pause": _("Pause"), "resume": _("Resume"), "retry": _("Try Again")}
-        self.action.setText(words.get(action, _("Pause")))
-        self.action.setVisible(bool(action))
-        self._activity_line.setVisible(bool(activity))
-
-    def _act(self) -> None:
-        if self._action == "pause":
-            self.pause_requested.emit()
-        elif self._action in ("resume", "retry"):
-            self.resume_requested.emit()
-
-
 # --------------------------------------------------------------------------- #
 # Drafts panel                                                                #
 # --------------------------------------------------------------------------- #
@@ -1072,9 +847,6 @@ class DraftsPanel(QFrame):
                                    toolbar's toggle and the Publish menu
                                    show and hide it too)
       view_changed(str)          , another view was chosen (its key)
-      open_imports()             , the Imports row: open the Imports window
-      pause_import()             , the Imports row's Pause
-      resume_import()            , the Imports row's Resume or Try Again
       keep_text_requested()      , the empty list's button: save the text
                                    in front as a draft
       bring_blog_requested()     , the empty list's link: import a blog
@@ -1095,7 +867,6 @@ class DraftsPanel(QFrame):
       add_view(key, title, hint, widget, refresh=, refresh_name=),
                                    another view beside Drafts
       show_view(key) / current_view()
-      set_imports_state(...)     , what the Imports row says
       show_imported()            , the imported drafts, open and in sight
       set_text_in_front(bool)    , whether a text is open that the empty
                                    list's button could save
@@ -1126,9 +897,6 @@ class DraftsPanel(QFrame):
     draft_relays_requested = Signal()
     hide_requested = Signal()
     view_changed = Signal(str)
-    open_imports = Signal()
-    pause_import = Signal()
-    resume_import = Signal()
     keep_text_requested = Signal()
     bring_blog_requested = Signal()
 
@@ -1215,9 +983,8 @@ class DraftsPanel(QFrame):
 
     def _build_mode_stack(self) -> QWidget:
         """The views, one page each: Drafts, and whatever ``add_view``
-        adds. The Imports row belongs to the drafts list, so it lives on
-        its page, at the top of the list, and so does the line that says
-        these texts are private."""
+        adds. The line that says these texts are private belongs to the
+        drafts list, so it lives on its page."""
         self._mode_stack = QStackedWidget()
         self._mode_stack.setObjectName("drafts_panel_mode_stack")
 
@@ -1227,11 +994,6 @@ class DraftsPanel(QFrame):
         drafts_mode_layout = QVBoxLayout(drafts_mode)
         drafts_mode_layout.setContentsMargins(0, 0, 0, 0)
         drafts_mode_layout.setSpacing(0)
-        self._imports_row = _ImportsRow()
-        self._imports_row.open_requested.connect(self.open_imports)
-        self._imports_row.pause_requested.connect(self.pause_import)
-        self._imports_row.resume_requested.connect(self.resume_import)
-        drafts_mode_layout.addWidget(self._imports_row)
         self._private_line = QuietLine("lock")
         self._private_line.setContentsMargins(GUTTER, 8, GUTTER, 2)
         self._private_line.label.setText(_("Private. Only you see these."))
@@ -1650,16 +1412,7 @@ class DraftsPanel(QFrame):
         self._preview.close(disarm=True)
         self.view_changed.emit(key)
 
-    # -- public API: the Imports row ------------------------------------------
-
-    def set_imports_state(self, *, available: bool, new_posts: int = 0,
-                          activity: str = "", action: str = "") -> None:
-        """What the Imports row says: shown while imports are ``available``
-        (an account is in use), with ``new_posts`` waiting, an import's
-        ``activity`` line, and its ``action`` ("pause", "resume", "retry"
-        or "")."""
-        self._imports_row.show_state(available=available, new_posts=new_posts,
-                                     activity=activity, action=action)
+    # -- public API: imported drafts, a first text, a first publication ------
 
     def show_imported(self) -> None:
         """Show the imported drafts, as after an import: the Drafts view
@@ -1729,8 +1482,6 @@ class DraftsPanel(QFrame):
         # Re-styled in place rather than closed: a theme switch is not a
         # reason to take a surface away from someone reading it.
         self._preview.apply_theme(is_dark)
-        if hasattr(self, "_imports_row"):
-            self._imports_row.update()
         for part in (self._empty, self._private_line, self._locked_line):
             part.apply_theme(is_dark)
         if getattr(self, "_row_delegate", None) is not None:

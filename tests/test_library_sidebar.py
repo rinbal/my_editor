@@ -21,6 +21,7 @@ import default_apps  # noqa: E402
 import library_actions  # noqa: E402
 from library_set import LibrarySet  # noqa: E402
 from library_sidebar import (  # noqa: E402
+    WEBSITE,
     FOLDER, HEADER, LIBRARY, LibrarySidebar, Row, accessible_text,
 )
 from tests.accessibility import unnamed_controls  # noqa: E402
@@ -377,3 +378,32 @@ def test_a_row_tells_a_screen_reader_its_name_count_and_whether_it_is_open():
     folder = Row(FOLDER, "/a", "Trips", count=2, expandable=True, expanded=True)
     assert accessible_text(folder) == "Trips, 2, expanded"
     assert accessible_text(Row(FOLDER, "/a", "Trips", expandable=True)) == "Trips, collapsed"
+
+
+def test_the_websites_stand_under_the_folders_and_open_the_import(sidebar):
+    chosen, asked = [], []
+    sidebar.website_chosen.connect(chosen.append)
+    sidebar.add_website_requested.connect(lambda: asked.append(True))
+    assert row_titles(sidebar, WEBSITE) == []
+    sidebar.set_websites([Row(WEBSITE, "k1", "Kitchen Paper", count=2),
+                          Row(WEBSITE, "k2", "Night Shift", failed=True)])
+    # Also with no folder yet, and the way to add one still there.
+    assert row_titles(sidebar, WEBSITE) == ["Kitchen Paper", "Night Shift"]
+    assert {"Add Folder\u2026", "Add Website\u2026"} <= {r.title for r in rows(sidebar)}
+
+    def click(kind, title):
+        number = next(n for n, r in enumerate(rows(sidebar)) if r.title == title)
+        QTest.mouseClick(sidebar.view.viewport(), Qt.MouseButton.LeftButton,
+                         pos=sidebar.view.visualRect(sidebar.model_.index(number)).center())
+    click(WEBSITE, "Night Shift")
+    assert chosen == ["k2"]
+    click(None, "Add Website\u2026")
+    assert asked == [True]
+    sidebar.show_website("k1")
+    assert sidebar.shown_website() == "k1"
+    sidebar.show_website("")
+    assert sidebar.shown_website() == ""
+    assert accessible_text(Row(WEBSITE, "k2", "Night Shift", failed=True)) == (
+        "Night Shift, couldn't be checked")
+    sidebar.set_websites([])
+    assert row_titles(sidebar, WEBSITE) == [] and sidebar.stack.currentWidget() is sidebar.empty

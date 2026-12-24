@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What a post's own page adds when its source gave only part of it.
 
-One rule for the import (pipeline.py) and for the Imports window's
+One rule for the import (pipeline.py) and for the Import tab's
 article view (imports_controller.py), so the article shown is the draft
 made:
 

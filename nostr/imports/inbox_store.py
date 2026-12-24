@@ -82,8 +82,8 @@ JOB_FINISHED = ("stopped", "partial", "completed")
 ROW_PENDING, ROW_DONE, ROW_EXISTING, ROW_FAILED = "pending", "done", "existing", "failed"
 
 INBOX_FULL = _(
-    "This source has reached its inbox limit. Unsubscribe and follow it again to "
-    "start a fresh inbox; your drafts are kept.")
+    "The list of this website is full. Stop following it and add it again to start a new "
+    "one; your drafts are kept.")
 
 
 class Conflict(Exception):
@@ -162,11 +162,11 @@ class IngestResult:
 
 @dataclass(frozen=True)
 class View:
-    """What a list shows: a smart list, or one source's new or older posts."""
+    """What a list shows: a smart list, or the posts of one source that wait."""
 
     scope: str                    # INBOX | OLDER_POSTS | IMPORTED | SKIPPED_POSTS | "source"
     source_key: str = ""
-    source_state: str = NEW       # for a source: NEW or OLDER
+    source_state: str = ""        # for a source: only its NEW or its OLDER ones
 
 
 @dataclass
@@ -607,7 +607,9 @@ class InboxStore:
 
     def _view_filter(self, view: View) -> Tuple[List[str], list]:
         if view.scope == "source":
-            return ["i.source_key = ?", "i.state = ?"], [view.source_key, view.source_state]
+            states = [view.source_state] if view.source_state else [NEW, OLDER]
+            return (["i.source_key = ?", f"i.state IN ({', '.join('?' * len(states))})"],
+                    [view.source_key, *states])
         if view.scope == IMPORTED:
             return [f"i.state IN ({', '.join('?' * len(IMPORTED_STATES))})"], list(IMPORTED_STATES)
         state = {INBOX: NEW, OLDER_POSTS: OLDER, SKIPPED_POSTS: SKIPPED}[view.scope]

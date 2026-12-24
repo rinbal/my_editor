@@ -126,4 +126,4 @@ def test_nothing_can_be_typed_while_quitting_waits(monkeypatch):
     order = []
     MainWindow.closeEvent(closing_host(monkeypatch, order), QCloseEvent())
     waits = [step for step in order if isinstance(step, tuple)]
-    assert waits == [("wait", False, "Saving your list of sources\u2026")]
+    assert waits == [("wait", False, "Saving your list of websites\u2026")]

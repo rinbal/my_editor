@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """New posts on the app icon (C13, the owner's decision Q-7).
 
-Off by default; one setting, offered once in the Imports window when new
+Off by default; one setting, offered once in the Import tab when new
 posts first arrive; when on, the app icon carries the Inbox count, and 0
 takes it away.
 """
@@ -15,7 +15,7 @@ from nostr.imports.feed_list import source_key
 from nostr.ui.imports_badge import OFFER, AppIconBadge
 from tests.imports_fakes import make_item
 from tests.outbox_fakes import settle
-from tests.test_imports_window import controller_for
+from tests.test_imports_tab import controller_for
 from tests.widget_lifetime import delete_new_windows
 
 FEED = "https://blog.example/feed"
@@ -95,10 +95,10 @@ class TestTheNumber:
 
 class TestTheOffer:
     def window(self, tmp_path, kept=None):
-        from nostr.ui.imports_window import ImportsWindow
+        from nostr.ui.imports_tab import ImportsTab
         controller = controller_for(tmp_path)
         badge, shown, kept = badge_for(controller, kept)
-        window = ImportsWindow(controller, badge=badge)
+        window = ImportsTab(controller, badge=badge)
         window.show()
         settle()
         return window, controller, badge, shown, kept
@@ -130,11 +130,11 @@ class TestTheOffer:
         controller.account_changed(None)
 
     def test_posts_that_came_while_it_was_closed_count(self, tmp_path):
-        from nostr.ui.imports_window import ImportsWindow
+        from nostr.ui.imports_tab import ImportsTab
         controller = controller_for(tmp_path)
         with_new_posts(controller)
         badge, _shown, _kept = badge_for(controller)
-        window = ImportsWindow(controller, badge=badge)
+        window = ImportsTab(controller, badge=badge)
         window.show()
         settle()
         assert window.banner.label.text() == OFFER

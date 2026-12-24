@@ -3,12 +3,12 @@
 """What an address or a file brings in: a source to follow, posts to
 import once, or a list of sources.
 
-The Imports window's sheets (Follow a Website, Import a File, Import a
-Link) ask these questions; the answers are plain functions so they are
-the same in every sheet and tested on their own:
+The import's question ("Where are your posts?", imports_sheets.py) finds
+out by itself what it was given; the answers are plain functions, tested
+on their own:
 
-- :func:`kind_of` names what an address is, in the words the sheets use
-  (EINUNDZWANZIG STANDUP's sourceKind): a **feed** (checked while the
+- :func:`kind_of` says what an address is (EINUNDZWANZIG STANDUP's
+  sourceKind): a **feed** (checked while the
   app runs), an **author** (someone's Nostr articles), a **collection**
   (a sitemap, a folder of Markdown files), or a **single** post that is
   imported once and not kept as a source.
@@ -120,12 +120,6 @@ def same_page(first: str, second: str) -> bool:
 def post_at(items: Sequence[FeedItem], url: str) -> Optional[FeedItem]:
     """The post among ``items`` whose own page is ``url``, if one is."""
     return next((item for item in items if same_page(item.link or "", url)), None)
-
-
-def kind_word(kind: str) -> str:
-    """What a source is, as a found card names it."""
-    words = {FEED: _("Feed"), AUTHOR: _("Nostr author"), COLLECTION: _("Collection")}
-    return words.get(kind) or _("Single post")
 
 
 def is_list_address(url: str) -> bool:

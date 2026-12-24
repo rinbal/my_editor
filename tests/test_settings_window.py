@@ -299,7 +299,7 @@ def test_the_number_on_the_app_icon_is_set_here_and_follows_where_it_was_offered
     f = Fixture(nostr=True, new_posts_badge=lambda: on[0], choose_new_posts_badge=chosen.append)
     box = f.window.new_posts
     assert box.isVisibleTo(f.window) and not box.isChecked()
-    on[0] = True                               # turned on in the Imports window
+    on[0] = True                               # turned on in the Import tab
     f.window.refresh()
     assert box.isChecked() and chosen == []
     box.setChecked(False)

@@ -110,10 +110,12 @@ def test_an_open_window_follows_an_account_coming_and_going(qt_app):
     # (and lacked them when opened before signing in).
     from types import SimpleNamespace
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from media_fakes import NoDraftMedia
     from test_commands import StandIn
     from main_window import MainWindow
     win = StandIn()
     MainWindow._build_actions(win)
+    win._draft_media = NoDraftMedia()
     win.nostr_state = SimpleNamespace(active=True)
     win.is_dark_theme = False
     win._settings_window = None

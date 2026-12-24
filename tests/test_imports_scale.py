@@ -17,10 +17,10 @@ import pytest
 
 from nostr.imports.feed_list import source_key
 from nostr.imports.inbox_store import OLDER_POSTS, View
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_tab import ImportsTab
 from tests.imports_fakes import make_item
 from tests.outbox_fakes import settle
-from tests.test_imports_window import NOW, controller_for
+from tests.test_imports_tab import NOW, controller_for
 from tests.widget_lifetime import delete_new_windows
 
 POSTS = 2_000
@@ -43,11 +43,11 @@ def window(tmp_path):
             make_item(f"Post {n}", guid=f"g{n}", published_at=NOW - 86400 - n)
             for n in range(start, start + 500)])       # all Older Posts
     controller._announce()
-    win = ImportsWindow(controller, load_settings=lambda: {},
+    win = ImportsTab(controller, load_settings=lambda: {},
                         save_settings=lambda value: None)
     win.show()
     settle()
-    win.show_view("list", OLDER_POSTS)
+    win.show_place("list", OLDER_POSTS)
     model = win.posts.model_
     while model.canFetchMore():
         model.fetchMore()

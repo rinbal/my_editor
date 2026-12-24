@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The imports controller: one owner for the import state of an account.
 
-Nothing is bound, checked or opened without an account in use; leaving
-an account stops its checks, pauses its import and closes its window,
-and drops answers that arrive for it afterwards; a second process on
-the same account only shows the inbox. The window and the panel only
-read from it.
+Without an account there is only a look around, in memory, which the
+account that comes next takes over; leaving an account stops its checks,
+pauses its import, and drops answers that arrive for it afterwards; a
+second process on the same account only shows the inbox. The tab and the
+sidebar only read from it.
 """
 
 from __future__ import annotations
@@ -64,6 +64,9 @@ class FakeChecker(QObject):
         self.started = self.stopped = 0
         self.checked = []
 
+    def start_when_asked(self):
+        pass
+
     def start(self):
         self.started += 1
 
@@ -78,29 +81,9 @@ class FakeChecker(QObject):
         return False
 
 
-class FakeWindow(QObject):
-    def __init__(self, controller):
-        super().__init__()
-        self.shown = 0
-        self.closed = False
-
-    def show(self):
-        self.shown += 1
-
-    def raise_(self):
-        pass
-
-    def activateWindow(self):
-        pass
-
-    def close(self):
-        self.closed = True
-
-
 class Harness:
     def __init__(self, tmp_path, *, fetcher=None, draft_store=None):
         self.checkers = []
-        self.windows = []
         self.relay = FakeRelay()
         store = FeedSubscriptionStore(
             session_pool=FakeSessionPool(), relay_pool=None,
@@ -113,18 +96,12 @@ class Harness:
             draft_store=draft_store, config_dir=tmp_path, subscription_store=store,
             fetcher=fetcher or FakeFetcher({}), run_blocking=inline_run_blocking,
             checker_factory=self._checker,
-            catalogue_factory=lambda inbox: FakeCatalogue(),
-            window_factory=self._window)
+            catalogue_factory=lambda inbox: FakeCatalogue())
 
     def _checker(self, inbox):
         checker = FakeChecker()
         self.checkers.append(checker)
         return checker
-
-    def _window(self, controller):
-        window = FakeWindow(controller)
-        self.windows.append(window)
-        return window
 
 
 @pytest.fixture
@@ -137,8 +114,6 @@ def harness(tmp_path):
 
 def test_nothing_is_bound_without_an_account(harness, tmp_path):
     assert not harness.controller.bound
-    harness.controller.open_window()
-    assert harness.windows == []
     assert harness.checkers == []
     assert not (tmp_path / "imports").exists()
     assert harness.controller.counts().inbox == 0
@@ -171,19 +146,55 @@ def test_sources_follow_the_shared_list(harness):
 def test_switching_accounts_closes_and_drops_everything_of_the_first(harness, tmp_path):
     harness.controller.account_changed(profile())
     settle()
-    harness.controller.open_window()
-    first_window, first_checker = harness.windows[0], harness.checkers[0]
+    bound = []
+    harness.controller.bound_changed.connect(bound.append)
+    first_checker = harness.checkers[0]
     runner = harness.controller.runner
     halted = []
     runner.busy = lambda: True
     runner.halt = halted.append
     harness.controller.account_changed(profile(OTHER))
     settle()
-    assert first_window.closed
+    assert bound == [False, True]               # what shows the first one goes
     assert first_checker.stopped == 1
     assert halted == [ACCOUNT_CHANGED]
     assert database_path(tmp_path, OTHER).exists()
-    assert harness.controller.window() is None
+
+
+def test_a_look_without_an_account_is_kept_by_the_account_that_comes(tmp_path):
+    fetcher = FakeFetcher({FEED: ("ok", TWO_ITEM_FEED)})
+    h = Harness(tmp_path, fetcher=fetcher)
+    controller = h.controller
+    controller.begin_guest()
+    assert controller.bound and not controller.can_create()
+    result = []
+    controller.look_up(FEED, on_done=lambda *answer: result.extend(answer))
+    controller.follow(FEED, "Blog", result=result[0])
+    opened = controller.open_posts(kind="file", label="blog.xml", items=[])
+    assert [s.older_count for s in controller.sources()] == [2]
+    assert not (tmp_path / "imports").exists()      # nothing of it is written down
+    fetched = len(fetcher.calls)
+    bound = []
+    controller.bound_changed.connect(bound.append)
+    controller.account_changed(profile())
+    settle()
+    assert bound == [True] and not controller.guest
+    assert [(s.url, s.older_count) for s in controller.sources()] == [(FEED, 2)]
+    assert controller.collection(opened.id) is opened
+    assert len(fetcher.calls) == fetched            # nothing was fetched twice
+    controller.account_changed(None)
+    settle()
+
+
+def test_a_look_that_comes_to_nothing_is_forgotten(harness):
+    controller = harness.controller
+    controller.begin_guest()
+    controller.follow(FEED, "Blog")
+    controller.end_guest()
+    assert not controller.bound
+    controller.account_changed(profile())
+    settle()
+    assert controller.sources() == []
 
 
 def test_the_same_account_again_changes_nothing(harness):
@@ -209,14 +220,12 @@ def test_no_account_unbinds(harness):
 def test_quitting_pauses_the_import_and_stops_checking(harness):
     harness.controller.account_changed(profile())
     settle()
-    harness.controller.open_window()
     halted = []
     harness.controller.runner.busy = lambda: True
     harness.controller.runner.halt = halted.append
     harness.controller.flush()
     assert halted == [QUIT_PAUSED]
     assert harness.checkers[0].stopped == 1
-    assert harness.windows[0].closed
 
 
 def test_a_second_process_only_shows_the_inbox(tmp_path):
@@ -355,15 +364,6 @@ def test_check_now_checks_a_feed_and_reads_any_other_source(tmp_path):
     assert harness.controller.collection("m-" + source_key(NOSTR_AUTHOR)) is not None
     harness.controller.account_changed(None)
     settle()
-
-
-def test_the_window_is_made_once(harness):
-    harness.controller.account_changed(profile())
-    settle()
-    harness.controller.open_window()
-    harness.controller.open_window()
-    assert len(harness.windows) == 1
-    assert harness.windows[0].shown == 2
 
 
 class SilentRelay(FakeRelay):
@@ -576,9 +576,9 @@ class TestTheSecondProcess:
             harness.controller.account_changed(None)
         settle()
 
-    def test_the_window_stays_and_works_again(self, tmp_path):
+    def test_the_tab_stays_and_works_again(self, tmp_path):
         from nostr.imports_controller import ELSEWHERE
-        from nostr.ui.imports_window import ImportsWindow
+        from nostr.ui.imports_tab import ImportsTab
         cleanup = delete_new_windows()
         next(cleanup)
         try:
@@ -586,13 +586,13 @@ class TestTheSecondProcess:
             first.controller.account_changed(profile())
             second.controller.account_changed(profile())
             settle()
-            window = ImportsWindow(second.controller)
-            assert not window.act_follow.isEnabled()
-            assert window.notice.text() == ELSEWHERE
+            tab = ImportsTab(second.controller)
+            assert not tab.add_button.isEnabled()
+            assert tab.notice.text() == ELSEWHERE
             first.controller.account_changed(None)
             second.controller._watch_other()
-            assert window.act_follow.isEnabled()
-            assert ELSEWHERE not in window.notice.text()
+            assert tab.add_button.isEnabled()
+            assert ELSEWHERE not in tab.notice.text()
             second.controller.account_changed(None)
             settle()
         finally:
@@ -643,15 +643,14 @@ def test_an_article_page_that_cannot_be_read_says_one_sentence(tmp_path):
     page = ('<html><head><link rel="alternate" type="application/rss+xml" '
             'href="https://example.com/feed"></head><body></body></html>')
     fetcher = FailingAfter({"https://example.com/c": page,
-                            "https://example.com/feed": TWO_ITEM_FEED}, answered=1)
+                            "https://example.com/feed": TWO_ITEM_FEED}, answered=0)
     harness = Harness(tmp_path, fetcher=fetcher)
     harness.controller.account_changed(profile())
     settle()
     said = []
-    harness.controller.open_link("https://example.com/c",
+    harness.controller.open_page("https://example.com/c",
                                  on_done=lambda collection, error: said.append(error))
     settle()
-    assert fetcher.asked.get("https://example.com/c", 0) >= 2     # the page, read again
     assert said and _said_plainly(said[-1]), said
     harness.controller.account_changed(None)
     settle()

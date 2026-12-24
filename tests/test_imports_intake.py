@@ -24,7 +24,6 @@ from nostr.imports.intake import (
     SINGLE,
     is_list_address,
     kind_of,
-    kind_word,
     looks_like_markup,
     opml_titles,
     read_export,
@@ -65,13 +64,6 @@ def test_nothing_claims_an_empty_address():
 def test_a_site_that_only_has_a_sitemap_is_a_collection():
     assert kind_of("https://blog.example", "sitemap") == COLLECTION
     assert kind_of("https://blog.example", "atom") == FEED
-
-
-def test_kinds_have_words():
-    assert kind_word(FEED) == "Feed"
-    assert kind_word(AUTHOR) == "Nostr author"
-    assert kind_word(COLLECTION) == "Collection"
-    assert kind_word(SINGLE) == "Single post"
 
 
 @pytest.mark.parametrize("address, is_list", [

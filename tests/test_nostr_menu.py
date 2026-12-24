@@ -59,7 +59,8 @@ def window_with(account, *, article=True):
                  "_BEGIN_AN_ACCOUNT"):
         setattr(win, name, getattr(MainWindow, name))
     win._is_document_command = types.MethodType(MainWindow._is_document_command, win)
-    win._document_commands_dimmed = False      # no other window in front
+    win._document_commands_dimmed = False      # the Import tab is not in front
+    win._dimmed_were_enabled = {}
     win._place_account_entry = types.MethodType(MainWindow._place_account_entry, win)
     win.nostr_state = SimpleNamespace(active=account is not None)
     win._profile_store = SimpleNamespace(default=lambda: account)
@@ -132,15 +133,15 @@ def test_submitting_to_a_publication_is_for_a_text_written_here():
     assert title["nostr.submit_publication"] == "Send to an Editorial Team…"
 
 
-def test_a_command_dimmed_for_the_imports_window_gets_the_account_state_later():
+def test_a_command_dimmed_for_the_import_tab_gets_the_account_state_later():
     from main_window import MainWindow
     win = window_with(None)
     win._document_commands_dimmed = True
     win.nostr_state.active = True
     win._profile_store = SimpleNamespace(default=lambda: SimpleNamespace(is_local=False))
     MainWindow._update_nostr_commands(win)
-    # Inserting is a document command: it stays dimmed while the window is
-    # in front, and is remembered as enabled for when it goes.
+    # Inserting is a document command: it stays dimmed while the tab is in
+    # front, and is remembered as enabled for when it goes.
     assert not enabled(win, "nostr.insert_image")
     assert win._dimmed_were_enabled["nostr.insert_image"] is True
     assert enabled(win, "nostr.media_library")

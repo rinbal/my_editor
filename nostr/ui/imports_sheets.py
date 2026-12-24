@@ -1,83 +1,87 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Imports window's sheets: Follow a Website, Import a File, Import a
-Link.
+"""The import's one question: Where are your posts?
 
-Each asks one thing and shows what it found before anything is kept, as
-EINUNDZWANZIG STANDUP's FollowSourceSheet, ImportFileSheet and
-ImportLinkSheet do:
+    Where are your posts?
+    The address of your blog is enough. A link to a single post works too.
+    [ yourblog.com                                         ]
+    : Or drop a file here, for example from WordPress ...  :
+    :   Choose File…                                       :
+    Nothing is published by this.  What Else Works
+                                       [Cancel]  [Continue]
 
-Follow a Website
-    Continue looks the address up, and a card shows the source: its
-    name, what it is (Feed, Nostr author, Collection), how many posts it
-    has and how new the newest is. Follow keeps it. A source followed
-    already offers Show Source; a single post offers Import Once (it
-    opens like a link and is never kept as a source); a list of sources
-    (an address ending in .opml, or pasted) offers Follow All. When
-    nothing could be read, the error says why, and Paste the Feed
-    Instead takes the feed's own text for a website that turns readers
-    away.
+The person never says what kind of thing it is; MyEditor finds out:
 
-Import a File
-    Choose File... or drop a file on the sheet or on the window: a blog
-    export, a feed or a Markdown file opens in the sidebar with all its
-    posts checked; a list of sources offers Follow All.
+- a website, its feed, a Nostr author, a sitemap or a folder of texts: a
+  card asks whether it is the right one, and See the Posts opens it. New
+  posts are shown too, unless the box under the card is turned off; then,
+  and for an address that cannot be followed (one on this network), the
+  posts are opened once.
+- the page of one post: that post opens at once, found among the
+  website's posts or read from its page. A page that is no post of the
+  website found there asks about the website and offers Only This Page.
+- a file, dropped or chosen: its posts open at once. A Ghost export asks
+  where the blog lives.
+- a list of websites (OPML), as a file, an address or pasted: its names,
+  and Follow All.
 
-Import a Link
-    A post, a thread, a Nostr article or a Markdown file opens in the
-    sidebar to be imported once. An address that is a whole source says
-    so and offers Follow.
+When nothing could be read, the error says why, and Paste the Feed
+Instead takes the feed's own text from a website that turns readers away.
+What a lookup gave is passed on, so nothing is read twice, and nothing is
+stored before the last button is pressed.
 
-Each is a sheet on the Imports window (window-modal: on macOS it slides
-down from the window's title bar) with one page whose content and
-default button follow what was found. The app's assistant lays out the
-buttons: the likely action at the trailing edge, where Return lands,
-Cancel beside it. Nothing is stored before that button is pressed. A
-sheet asks the imports controller and says what was decided through its
-signals; it keeps no import state of its own.
+It is a sheet of its window (window-modal: on macOS it slides down from
+the title bar) with one page whose words and buttons follow the state;
+the app's assistant lays out the buttons, the likely action at the
+trailing edge, where Return lands. It asks the imports controller and
+says what was decided through its signals; it keeps no import of its own.
 """
 
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta
 from typing import List, Optional
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtGui import QColor, QFontDatabase
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 import file_paths
-from alerts import answer_return_as_the_system_does
+import i18n
 from i18n import _, ngettext
 
 from ..imports.checker import checks_automatically
 from ..imports.feed_list import source_key
 from ..imports.intake import (
+    AUTHOR,
     FEED,
     FOLLOWABLE,
     is_list_address,
     is_whole_source,
     kind_of,
-    kind_word,
     looks_like_markup,
     opml_titles,
+    post_at,
+    same_page,
 )
 from ..imports.registry import can_resolve_source
 from ..rss.discovery import normalize_user_url
 from ..imports.sources.opml import OpmlDocument, is_opml, parse_opml
-from ..imports.workspace import date_text
 from ..imports_controller import NO_SOURCES_IN_LIST, NOTHING_FOUND
+from .appearance import disclosure_stylesheet, roles
 from .assistant import (
     DEFAULT,
     LEADING,
@@ -88,22 +92,24 @@ from .assistant import (
     page,
     text_label,
 )
+from .flow_layout import FlowLayout
 from .imports_activity import with_its_word
-from .imports_glyphs import letter_avatar
+from .imports_glyphs import glyph, letter_avatar
 
 MAIN = "main"
 
-# What the Follow sheet shows.
-IDLE, LOOKING, FOUND, FOLLOWED, SINGLE_POST, SOURCES = (
-    "idle", "looking", "found", "followed", "single", "sources")
+# What the sheet shows: the question, a wait, what was found, or where the
+# blog of a file lives.
+IDLE, LOOKING, FOUND, FOLLOWED, SOURCES, SITE = (
+    "idle", "looking", "found", "followed", "sources", "site")
 
-INVALID_ADDRESS = _("That doesn't look like the address of a website, a feed or a Nostr "
-                    "author.")
+ASK = _("Where are your posts?")
+INVALID_ADDRESS = _("That doesn't look like an address. It looks like this: yourblog.com")
 NEEDS_ADDRESS = _("Add the feed's address above as well, so the links in it work.")
 CANT_FOLLOW = _("This address can't be followed.")
 
-# The Follow sheet's "What Works Here".
-FOLLOW_EXAMPLES = (
+# What Else Works: other addresses, and where each platform keeps its file.
+ADDRESSES = (
     _("A website or a blog: example.com (MyEditor finds its feed)"),
     _("WordPress: example.com/feed/"),
     _("Substack: name.substack.com/feed"),
@@ -114,10 +120,9 @@ FOLLOW_EXAMPLES = (
     _("A Nostr author: name@example.com, or a link to their profile"),
     _("A sitemap: example.com/sitemap.xml"),
     _("A GitHub folder of Markdown files"),
-    _("A list of sources: an address ending in .opml"),
+    _("A list of websites: an address ending in .opml"),
 )
 
-# Where each platform keeps its export, for the File sheet.
 EXPORT_GUIDES = (
     _("WordPress: Tools > Export, then choose the .xml file here."),
     _("Ghost: Settings > Import/Export > Export, then choose the .json file here."),
@@ -130,18 +135,26 @@ FILE_FILTER = _("Exports and feeds (*.zip *.xml *.json *.opml *.md *.mdx *.markd
 
 
 def found_summary(result) -> str:
-    """"12 posts found, newest 2 h ago"."""
+    """"48 posts, the newest from yesterday"."""
     items = list(result.feed.items)
     count = len(items)
     newest = max((item.published_at or 0 for item in items), default=0)
-    if newest:
-        return ngettext("{count} post found, from {when}", "{count} posts found, newest {when}",
-                        count).format(count=count, when=date_text(newest, in_sentence=True))
-    return ngettext("{count} post found", "{count} posts found", count).format(count=count)
+    if not newest:
+        return ngettext("{count} post", "{count} posts", count).format(count=count)
+    today, day = datetime.now().date(), datetime.fromtimestamp(newest)
+    if day.date() >= today:
+        text = ngettext("{count} post, from today", "{count} posts, the newest from today", count)
+    elif day.date() == today - timedelta(days=1):
+        text = ngettext("{count} post, from yesterday",
+                        "{count} posts, the newest from yesterday", count)
+    else:
+        text = ngettext("{count} post, from {day}", "{count} posts, the newest from {day}", count)
+    return text.format(count=count, day=i18n.format_day(
+        day, short_month=True, year=day.year != today.year))
 
 
 def list_lines(document: OpmlDocument) -> str:
-    """The first titles of a list of sources, and how many more."""
+    """The first titles of a list of websites, and how many more."""
     titles, more = opml_titles(document)
     lines = list(titles)
     if more:
@@ -154,12 +167,17 @@ def follow_all_label(count: int) -> str:
 
 
 def list_text(count: int) -> str:
-    return ngettext("This list holds {count} source.", "This list holds {count} sources.",
+    return ngettext("This list holds {count} website", "This list holds {count} websites",
                     count).format(count=count)
 
 
+def _may_be_a_page(address: str) -> bool:
+    """Whether a web address names one page rather than a whole website."""
+    return kind_of(address) == FEED and not is_whole_source(address)
+
+
 class _Card(QFrame):
-    """What was found: an initial, the name, what it is and its posts."""
+    """What was found: an initial, the name and its posts."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -178,17 +196,17 @@ class _Card(QFrame):
         text.addWidget(self.detail)
         row.addLayout(text, 1)
 
-    def show_result(self, result, kind: str, fallback: str) -> None:
+    def show_result(self, result, fallback: str) -> None:
         title = result.feed.title or result.url or fallback
         self.title.setText(title)
-        self.detail.setText("  ·  ".join((kind_word(kind), found_summary(result))))
+        self.detail.setText(found_summary(result))
         self.icon.setPixmap(letter_avatar(title, result.url or title, 32,
                                           dpr=self.devicePixelRatioF()))
         self.setAccessibleName(f"{title}, {self.detail.text()}")
 
 
 class _Sheet(AssistantWindow):
-    """What every Imports sheet shares: one page, a wait, an error, and a
+    """What the import's sheets share: one page, a wait, an error, and a
     default button that follows the state."""
 
     def __init__(self, controller, title: str, *, dark: bool, parent=None) -> None:
@@ -204,16 +222,17 @@ class _Sheet(AssistantWindow):
         self.add_page(MAIN, widget)
 
     def apply_theme(self, dark: bool) -> None:
-        from .appearance import roles
         super().apply_theme(dark)
         border = roles(dark).edge
-        self.setStyleSheet(self.styleSheet() + f"""
+        self.setStyleSheet(self.styleSheet() + disclosure_stylesheet(roles(dark)) + f"""
             QFrame#imports_card, QFrame#imports_drop {{
                 border: 1px solid {border}; border-radius: 8px;
             }}
             QFrame#imports_drop {{ border-style: dashed; }}
             QFrame#imports_drop[active="true"] {{ border-style: solid; border-width: 2px; }}
         """)
+        for area in self.findChildren(_DropArea):
+            area.apply_theme(dark)
 
     # -- parts ---------------------------------------------------------------------
 
@@ -289,276 +308,6 @@ class _Sheet(AssistantWindow):
         super().done(result)
 
 
-class FollowSheet(_Sheet):
-    """Follow a Website.
-
-    Signals:
-      followed(str)              a source was followed (its key)
-      followed_list(int, int, int)  a list's sources: followed now, followed
-                                 before, could not be followed
-      show_source(str)           the source is followed already (its key)
-      import_once(object)        a single post, to open once (the lookup's result)
-    """
-
-    followed = Signal(str)
-    followed_list = Signal(int, int, int)
-    show_source = Signal(str)
-    import_once = Signal(object)
-
-    def __init__(self, controller, *, dark: bool = False, address: str = "",
-                 parent=None) -> None:
-        super().__init__(controller, _("Follow a Website"), dark=dark, parent=parent)
-        self._state = IDLE
-        self._result = None
-        self._document: Optional[OpmlDocument] = None
-        self._followed_key = ""
-        self._paste_mode = False
-
-        label = text_label(_("Website, feed or Nostr address"))
-        self.address = QLineEdit(address)
-        self.address.setObjectName("imports_address")
-        self.address.setPlaceholderText(_("example.com  ·  example.com/feed  ·  "
-                                          "name@example.com"))
-        self.address.setClearButtonEnabled(True)
-        self.address.setAccessibleName(_("Website, feed or Nostr address"))
-        label.setBuddy(self.address)
-        self.address.textChanged.connect(self._edited)
-        self.column.addWidget(label)
-        self.column.addWidget(self.address)
-        self.column.addWidget(text_label(_("New posts wait in Imports. Nothing is "
-                                           "published."), "help"))
-
-        self.examples_button = link_button(_("Show What Works Here"), self._toggle_examples)
-        self.column.addWidget(self.examples_button, 0, Qt.AlignmentFlag.AlignLeft)
-        self.examples = text_label("\n".join("• " + line for line in FOLLOW_EXAMPLES),
-                                   "help")
-        self.examples.hide()
-        self.column.addWidget(self.examples)
-
-        self.paste_box = QWidget()
-        paste = QVBoxLayout(self.paste_box)
-        paste.setContentsMargins(0, 4, 0, 0)
-        paste.setSpacing(6)
-        paste_label = text_label(_("Feed XML or JSON"))
-        self.paste = QPlainTextEdit()
-        self.paste.setObjectName("imports_paste")
-        self.paste.setAccessibleName(_("Feed XML or JSON"))
-        self.paste.setTabChangesFocus(True)
-        self.paste.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
-        self.paste.setMinimumHeight(110)
-        self.paste.textChanged.connect(self._edited)
-        paste_label.setBuddy(self.paste)
-        paste.addWidget(paste_label)
-        paste.addWidget(self.paste)
-        paste.addWidget(text_label(_("Open the feed's address in your browser, show the "
-                                     "page source, copy all of it and paste it here. For "
-                                     "an XML feed, the address above is needed as well."),
-                                   "help"))
-        paste.addWidget(link_button(_("Use an Address Instead"), self.use_address),
-                        0, Qt.AlignmentFlag.AlignLeft)
-        self.paste_box.hide()
-        self.column.addWidget(self.paste_box)
-
-        self._add_busy()
-        self.card = _Card()
-        self.card.hide()
-        self.column.addWidget(self.card)
-        self.note = text_label("")
-        self.note.hide()
-        self.column.addWidget(self.note)
-        self.sources = text_label("", "muted")
-        self.sources.hide()
-        self.column.addWidget(self.sources)
-        self._add_error()
-        self.paste_button = link_button(_("Paste the Feed Instead"), self.use_paste)
-        self.paste_button.hide()
-        self.column.addWidget(self.paste_button, 0, Qt.AlignmentFlag.AlignLeft)
-        self._finish()
-        self.address.setFocus()
-
-    @property
-    def state(self) -> str:
-        return LOOKING if self._waiting() else self._state
-
-    # -- the buttons -----------------------------------------------------------------
-
-    def _buttons(self) -> list:
-        cancel = ("cancel", _("Cancel"), NORMAL, self.reject, True)
-        state = self._state
-        if state == FOUND:
-            primary = ("follow", _("Follow"), DEFAULT, self._follow, True)
-        elif state == FOLLOWED:
-            primary = ("show", _("Show Source"), DEFAULT, self._show_followed, True)
-        elif state == SINGLE_POST:
-            primary = ("import", _("Import Once"), DEFAULT, self._import_once, True)
-        elif state == SOURCES:
-            count = len(self._document.feeds) if self._document else 0
-            primary = ("follow_all", follow_all_label(count), DEFAULT, self._follow_all, True)
-        else:
-            primary = ("continue", _("Continue"), DEFAULT, self.look_up, self._can_look_up())
-        return [cancel, primary]
-
-    def _can_look_up(self) -> bool:
-        if self._waiting():
-            return False
-        if self._paste_mode:
-            return bool(self.paste.toPlainText().strip())
-        return bool(self.address.text().strip())
-
-    # -- what was typed ------------------------------------------------------------
-
-    def _edited(self, *_args) -> None:
-        """A changed address or paste: what was found no longer applies."""
-        if self._waiting():
-            self._generation += 1
-            self.busy.hide()
-        self._reset()
-
-    def _reset(self) -> None:
-        self._state, self._result, self._document = IDLE, None, None
-        for widget in (self.card, self.note, self.sources, self.error, self.paste_button):
-            widget.hide()
-        self._update_buttons()
-
-    def _toggle_examples(self) -> None:
-        shown = self.examples.isHidden()
-        self.examples.setVisible(shown)
-        self.examples_button.setText(_("Hide What Works Here") if shown
-                                     else _("Show What Works Here"))
-        self.fit_page()
-
-    def use_paste(self) -> None:
-        """Paste the Feed Instead: take the feed's own text."""
-        self._paste_mode = True
-        self.paste_box.show()
-        self._reset()
-        self.paste.setFocus()
-
-    def use_address(self) -> None:
-        self._paste_mode = False
-        self.paste_box.hide()
-        self._reset()
-        self.address.setFocus()
-
-    # -- looking it up -------------------------------------------------------------
-
-    def look_up(self) -> None:
-        if not self._can_look_up():
-            return
-        address = self.address.text().strip()
-        if self._paste_mode:
-            text = self.paste.toPlainText()
-            if is_opml(text):
-                self._show_list(parse_opml(text))
-                return
-            if looks_like_markup(text) and not address:
-                self._fail(NEEDS_ADDRESS)
-                return
-            generation = self._wait(_("Reading the pasted feed…"))
-            self._controller.look_up_paste(
-                text, address, on_done=lambda result, error: self._answered(
-                    generation, result, error))
-            return
-        if is_list_address(address):
-            generation = self._wait(_("Looking at {address}…").format(address=address))
-            self._controller.read_list(address, on_done=lambda document, error: (
-                self._list_read(generation, document, error)))
-            return
-        if not can_resolve_source(address):
-            self._fail(INVALID_ADDRESS)
-            return
-        generation = self._wait(_("Looking at {address}…").format(address=address))
-        self._controller.look_up(address, on_done=lambda result, error: self._answered(
-            generation, result, error))
-
-    def _list_read(self, generation: int, document, error: str) -> None:
-        if not self._current(generation):
-            return
-        if document is None:
-            self._fail(error or NO_SOURCES_IN_LIST)
-        else:
-            self._show_list(document)
-
-    def _answered(self, generation: int, result, error: str) -> None:
-        if not self._current(generation):
-            return
-        if result is None:
-            self._fail(error or NOTHING_FOUND)
-            self.paste_button.setVisible(not self._paste_mode)
-            self.fit_page()
-            return
-        if not result.url:
-            # A pasted feed with no address could never be checked again.
-            self._fail(NEEDS_ADDRESS)
-            return
-        self._found(result)
-
-    def _found(self, result) -> None:
-        self._result = result
-        typed = self.address.text().strip()
-        kind = FEED if self._paste_mode else (kind_of(typed, result.feed.format) or FEED)
-        self.card.show_result(result, kind, typed)
-        self.card.show()
-        followed = next((url for url in (result.url, typed)
-                         if url and self._controller.is_followed(url)), "")
-        if followed:
-            self._state = FOLLOWED
-            self._followed_key = source_key(followed)
-            self.note.setText(_("You already follow this source."))
-        elif kind not in FOLLOWABLE:
-            self._state = SINGLE_POST
-            self.note.setText(_("This is a single post. It is imported once and not kept "
-                                "as a source."))
-        else:
-            self._state = FOUND
-            self.note.setText(_("MyEditor checks this feed for new posts while it's open.")
-                              if checks_automatically(result.url) else
-                              _("MyEditor reads this source when you open it."))
-        self.note.show()
-        self._update_buttons()
-
-    def _show_list(self, document: OpmlDocument) -> None:
-        if not document.feeds:
-            self._fail(NO_SOURCES_IN_LIST)
-            return
-        self._document = document
-        self._state = SOURCES
-        self.note.setText(list_text(len(document.feeds)))
-        self.note.show()
-        self.sources.setText(list_lines(document))
-        self.sources.show()
-        self._update_buttons()
-
-    # -- acting ------------------------------------------------------------------------
-
-    def _follow(self) -> None:
-        result = self._result
-        if result is None:
-            return
-        key = self._controller.follow(result.url, result.feed.title or "", result=result)
-        if not key:
-            # Q-6's reason when it is that (CP2 review L-e: a pasted feed
-            # with a local address said only that it cannot be followed).
-            self._fail(self._controller.why_not_followed(result.url) or CANT_FOLLOW)
-            return
-        self.followed.emit(key)
-        self.accept()
-
-    def _show_followed(self) -> None:
-        self.show_source.emit(self._followed_key)
-        self.accept()
-
-    def _import_once(self) -> None:
-        self.import_once.emit(self._result)
-        self.accept()
-
-    def _follow_all(self) -> None:
-        if self._document is None:
-            return
-        self.followed_list.emit(*self._controller.follow_all(self._document))
-        self.accept()
-
-
 def dropped_file(mime) -> str:
     """The first local file in a drop, in the app's one spelling (a
     URL's path has forward slashes, also on Windows), or ""."""
@@ -571,7 +320,7 @@ def dropped_file(mime) -> str:
 
 
 class _DropArea(QFrame):
-    """The File sheet's drop target."""
+    """Or drop a file here, or choose one."""
 
     dropped = Signal(str)
 
@@ -579,11 +328,23 @@ class _DropArea(QFrame):
         super().__init__(parent)
         self.setObjectName("imports_drop")
         self.setAcceptDrops(True)
-        self.setMinimumHeight(84)
-        column = QVBoxLayout(self)
-        self.label = text_label(_("Drop a file here"), "muted")
-        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        column.addWidget(self.label)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 12, 14, 12)
+        row.setSpacing(14)
+        self.drawing = QLabel()
+        self.drawing.setFixedSize(24, 24)
+        row.addWidget(self.drawing, 0, Qt.AlignmentFlag.AlignVCenter)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        text.addWidget(text_label(_("Or drop a file here, for example from WordPress, Ghost, "
+                                    "Medium or Substack."), "muted"))
+        self.choose = link_button(_("Choose File…"), lambda: None)
+        text.addWidget(self.choose, 0, Qt.AlignmentFlag.AlignLeft)
+        row.addLayout(text, 1)
+
+    def apply_theme(self, dark: bool) -> None:
+        self.drawing.setPixmap(glyph("file", 24, QColor(roles(dark).icon),
+                                     self.devicePixelRatioF()))
 
     def _set_active(self, active: bool) -> None:
         self.setProperty("active", "true" if active else "false")
@@ -606,101 +367,354 @@ class _DropArea(QFrame):
             self.dropped.emit(path)
 
 
-class FileSheet(_Sheet):
-    """Import a File.
+class ImportSheet(_Sheet):
+    """Where are your posts? (see the module docstring).
 
     Signals:
-      opened(str)                the file's posts are in the sidebar (its id)
-      followed_list(int, int, int)  a list's sources: followed now, followed
+      followed(str)              a website was followed (its key)
+      followed_list(int, int, int)  a list's websites: followed now, followed
                                  before, could not be followed
+      show_source(str)           the website is followed already (its key)
+      opened(str)                posts are open to import once (their id)
     """
 
-    opened = Signal(str)
+    followed = Signal(str)
     followed_list = Signal(int, int, int)
+    show_source = Signal(str)
+    opened = Signal(str)
 
-    def __init__(self, controller, *, dark: bool = False, parent=None) -> None:
-        super().__init__(controller, _("Import a File"), dark=dark, parent=parent)
+    def __init__(self, controller, *, dark: bool = False, address: str = "",
+                 parent=None) -> None:
+        super().__init__(controller, ASK, dark=dark, parent=parent)
+        self._state = IDLE
+        self._result = None
         self._document: Optional[OpmlDocument] = None
+        self._followed_key = ""
+        self._paste_mode = False
         self._dialog = None
-        # The file whose blog address is asked for (a Ghost export that
-        # writes it as a placeholder), while it is.
-        self._site_path = ""
-        self.column.addWidget(text_label(_("A blog export, a feed or a Markdown file. Its "
-                                           "posts open in Imports, and you choose which "
-                                           "become drafts.")))
-        self.column.addWidget(text_label(_("ZIP from Medium or Substack, WordPress XML, Ghost "
-                                           "JSON, RSS, Atom or JSON Feed, Markdown, or a "
-                                           "list of sources (OPML)."), "help"))
-        self.drop = _DropArea()
-        self.drop.dropped.connect(self.read)
-        self.column.addWidget(self.drop)
-        self.guides_button = link_button(_("Show Where to Find Your Export"),
-                                         self._toggle_guides)
-        self.column.addWidget(self.guides_button, 0, Qt.AlignmentFlag.AlignLeft)
-        self.guides = text_label("\n".join("• " + line for line in EXPORT_GUIDES),
-                                 "help")
-        self.guides.hide()
-        self.column.addWidget(self.guides)
-        self._add_busy()
-        self.note = text_label("")
-        self.note.hide()
-        self.column.addWidget(self.note)
-        self.sources = text_label("", "muted")
-        self.sources.hide()
-        self.column.addWidget(self.sources)
+        self._site_path = ""        # the file whose blog's address is asked for
+        self._add_question(address)
+        self._add_answer()
         self._add_site()
+        self._add_busy()
         self._add_error()
+        self.paste_button = link_button(_("Paste the Feed Instead"), self.use_paste)
+        self.paste_button.hide()
+        self.column.addWidget(self.paste_button, 0, Qt.AlignmentFlag.AlignLeft)
         self._finish()
+        self.address.setFocus()
+
+    # -- the question --------------------------------------------------------------
+
+    def _add_question(self, address: str) -> None:
+        self.question, column = page(10)
+        column.addWidget(text_label(_("The address of your blog is enough. A link to a "
+                                      "single post works too."), "muted"))
+        self.address = QLineEdit(address)
+        self.address.setObjectName("imports_address")
+        self.address.setPlaceholderText(_("yourblog.com"))
+        self.address.setClearButtonEnabled(True)
+        self.address.setAccessibleName(_("Address"))
+        self.address.textChanged.connect(self._edited)
+        column.addWidget(self.address)
+
+        self.drop = _DropArea()
+        self.drop.apply_theme(self._is_dark)
+        self.drop.dropped.connect(self.read)
+        self.drop.choose.clicked.connect(self.choose)
+        column.addWidget(self.drop)
+        column.addWidget(self._make_paste_box())
+
+        row = FlowLayout(spacing=8)
+        row.addWidget(text_label(_("Nothing is published by this."), "help", wrap=False))
+        self.more_button = QToolButton()
+        self.more_button.setObjectName("disclosure")
+        self.more_button.setCheckable(True)
+        self.more_button.setAutoRaise(True)
+        self.more_button.setText(_("What Else Works"))
+        self.more_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.more_button.setArrowType(Qt.ArrowType.RightArrow)
+        self.more_button.toggled.connect(self._show_more)
+        row.addWidget(self.more_button)
+        column.addLayout(row)
+        self.more = text_label("\n".join(
+            [_("Addresses")] + [f"• {line}" for line in ADDRESSES]
+            + ["", _("Files")] + [f"• {line}" for line in EXPORT_GUIDES]), "help")
+        self.more.hide()
+        column.addWidget(self.more)
+        self.column.addWidget(self.question)
+
+    def _make_paste_box(self) -> QWidget:
+        self.paste_box, paste = page(6)
+        label = text_label(_("The feed's own text"))
+        self.paste = QPlainTextEdit()
+        self.paste.setObjectName("imports_paste")
+        self.paste.setAccessibleName(_("The feed's own text"))
+        self.paste.setTabChangesFocus(True)
+        self.paste.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.paste.setMinimumHeight(110)
+        self.paste.textChanged.connect(self._edited)
+        label.setBuddy(self.paste)
+        paste.addWidget(label)
+        paste.addWidget(self.paste)
+        paste.addWidget(text_label(_("Open the feed's address in your browser, show the "
+                                     "page source, copy all of it and paste it here. For "
+                                     "an XML feed, the address above is needed as well."),
+                                   "help"))
+        paste.addWidget(link_button(_("Use an Address Instead"), self.use_address),
+                        0, Qt.AlignmentFlag.AlignLeft)
+        self.paste_box.hide()
+        return self.paste_box
+
+    def _show_more(self, shown: bool) -> None:
+        self.more_button.setArrowType(Qt.ArrowType.DownArrow if shown
+                                      else Qt.ArrowType.RightArrow)
+        self.more.setVisible(shown)
+        self._fit_closely()
+
+    def use_paste(self) -> None:
+        """Paste the Feed Instead: take the feed's own text, for a website
+        that turns readers away."""
+        self._set_paste_mode(True)
+        self.paste.setFocus()
+
+    def use_address(self) -> None:
+        self._set_paste_mode(False)
+        self.address.setFocus()
+
+    def _set_paste_mode(self, on: bool) -> None:
+        self._paste_mode = on
+        self.paste_box.setVisible(on)
+        self.drop.setVisible(not on)
+        self._reset()
+
+    # -- the answer ----------------------------------------------------------------
+
+    def _add_answer(self) -> None:
+        self.answer, column = page(12)
+        self.card = _Card()
+        column.addWidget(self.card)
+        self.names = text_label("", "muted")
+        column.addWidget(self.names)
+        self.keep = QCheckBox(_("Show new posts here too"))
+        self.keep.setObjectName("imports_keep")
+        self.keep_help = text_label("", "help")
+        kept = QVBoxLayout()
+        kept.setSpacing(2)
+        kept.addWidget(self.keep)
+        kept.addWidget(self.keep_help)
+        self.keep_help.setContentsMargins(self.keep.sizeHint().height() + 4, 0, 0, 0)
+        column.addLayout(kept)
+        self.answer.hide()
+        self.column.addWidget(self.answer)
 
     def _add_site(self) -> None:
-        self.site = QWidget()
-        column = QVBoxLayout(self.site)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(6)
-        column.addWidget(text_label(_("This Ghost export doesn't say where the blog lives. "
-                                      "With its address, the posts keep their pictures "
-                                      "and links.")))
-        label = text_label(_("Blog address"))
+        self.site, column = page(10)
+        column.addWidget(text_label(_("The file doesn't say it. With the address, the posts "
+                                      "keep their pictures and links."), "muted"))
         self.site_address = QLineEdit()
         self.site_address.setObjectName("imports_site")
         self.site_address.setPlaceholderText(_("yourblog.com"))
         self.site_address.setClearButtonEnabled(True)
-        self.site_address.setAccessibleName(_("Blog address"))
-        label.setBuddy(self.site_address)
+        self.site_address.setAccessibleName(_("Address of the blog"))
         self.site_address.textChanged.connect(lambda _text: self._update_buttons())
-        self.site_address.returnPressed.connect(self._continue_with_site)
-        column.addWidget(label)
         column.addWidget(self.site_address)
         self.site.hide()
         self.column.addWidget(self.site)
 
-    def _buttons(self) -> list:
-        cancel = ("cancel", _("Cancel"), NORMAL, self.reject, True)
-        if self._site_path:
-            return [("without", _("Continue Without Address"), LEADING,
-                     lambda: self._read_with_site(""), not self._waiting()),
-                    cancel,
-                    ("continue", _("Continue"), DEFAULT, self._continue_with_site,
-                     bool(self._site()) and not self._waiting())]
-        if self._document is not None:
-            return [("choose", _("Choose Another File…"), LEADING, self.choose,
-                     not self._waiting()),
-                    cancel,
-                    ("follow_all", follow_all_label(len(self._document.feeds)), DEFAULT,
-                     self._follow_all, True)]
-        return [cancel, ("choose", _("Choose File…"), DEFAULT, self.choose,
-                         not self._waiting())]
+    # -- the state -----------------------------------------------------------------
 
-    def _toggle_guides(self) -> None:
-        shown = self.guides.isHidden()
-        self.guides.setVisible(shown)
-        self.guides_button.setText(_("Hide Where to Find Your Export") if shown
-                                   else _("Show Where to Find Your Export"))
+    @property
+    def state(self) -> str:
+        return LOOKING if self._waiting() else self._state
+
+    def _show(self, state: str, heading: str = "") -> None:
+        """Show what belongs to ``state``: the question, the answer, or
+        where the blog of a file lives."""
+        self._state = state
+        self.heading.setText(heading or ASK)
+        self.question.setVisible(state == IDLE)
+        self.answer.setVisible(state in (FOUND, FOLLOWED, SOURCES))
+        self.site.setVisible(state == SITE)
+        self.card.setVisible(state in (FOUND, FOLLOWED))
+        self.names.setVisible(state == SOURCES)
+        can_keep = state == FOUND and self._can_keep()
+        self.keep.setVisible(can_keep)
+        self.keep_help.setVisible(can_keep)
+        self.error.hide()
+        self.paste_button.hide()
+        self._update_buttons()
+        self._fit_closely()
+
+    def _fit_closely(self) -> None:
+        """As tall as what is shown now: the answer needs less room than the
+        question, and the examples more than either."""
+        self.fit_page()
+        if self.isVisible():
+            self.layout().activate()
+            self.resize(self.width(), self.layout().totalMinimumSize().height())
+
+    def _reset(self) -> None:
+        """Back to the question; what was found no longer applies."""
+        self._result = self._document = None
+        self._site_path = ""
+        self._show(IDLE)
+
+    def _edited(self, *_args) -> None:
+        if self._waiting():
+            self._generation += 1
+            self.busy.hide()
+        self._reset()
+
+    def back(self) -> None:
+        self._reset()
+        self.address.setFocus()
+
+    def _buttons(self) -> list:
+        idle = not self._waiting()
+        cancel = ("cancel", _("Cancel"), NORMAL, self.reject, True)
+        back = ("back", _("Back"), NORMAL, self.back, idle)
+        state = self._state
+        if state == FOUND:
+            page_ = [("page", _("Only This Page"), LEADING, self._open_page, idle)]
+            return [*(page_ if self._is_page() else []), back,
+                    ("see", _("See the Posts"), DEFAULT, self._see, idle)]
+        if state == FOLLOWED:
+            return [back, ("see", _("See the Posts"), DEFAULT, self._see, True)]
+        if state == SOURCES:
+            return [back, ("follow_all", follow_all_label(len(self._document.feeds)), DEFAULT,
+                           self._follow_all, True)]
+        if state == SITE:
+            return [("without", _("Continue Without Address"), LEADING,
+                     lambda: self._read_with_site(""), idle), back,
+                    ("continue", _("Continue"), DEFAULT,
+                     lambda: self._read_with_site(self._site()), bool(self._site()) and idle)]
+        return [cancel, ("continue", _("Continue"), DEFAULT, self.look_up, self._can_look_up())]
+
+    def _can_look_up(self) -> bool:
+        typed = self.paste.toPlainText() if self._paste_mode else self.address.text()
+        return bool(typed.strip()) and not self._waiting()
+
+    # -- looking it up -------------------------------------------------------------
+
+    def look_up(self) -> None:
+        if not self._can_look_up():
+            return
+        address = self.address.text().strip()
+        if self._paste_mode:
+            self._look_up_paste(self.paste.toPlainText(), address)
+            return
+        if is_list_address(address):
+            generation = self._look_at(address)
+            self._controller.read_list(address, on_done=lambda document, error: (
+                self._list_read(generation, document, error)))
+            return
+        if not can_resolve_source(address):
+            self._fail(INVALID_ADDRESS)
+            return
+        generation = self._look_at(address)
+        self._controller.look_up(address, on_done=lambda result, error: self._answered(
+            generation, result, error))
+
+    def _look_at(self, address: str) -> int:
+        return self._wait(_("Looking at {address}…").format(address=address))
+
+    def _look_up_paste(self, text: str, address: str) -> None:
+        if is_opml(text):
+            self._show_list(parse_opml(text))
+            return
+        if looks_like_markup(text) and not address:
+            self._fail(NEEDS_ADDRESS)
+            return
+        generation = self._wait(_("Reading the pasted feed…"))
+        self._controller.look_up_paste(text, address, on_done=lambda result, error: (
+            self._answered(generation, result, error)))
+
+    def _list_read(self, generation: int, document, error: str) -> None:
+        if not self._current(generation):
+            return
+        if document is None:
+            self._fail(error or NO_SOURCES_IN_LIST)
+        else:
+            self._show_list(document)
+
+    def _answered(self, generation: int, result, error: str) -> None:
+        if generation != self._generation:
+            return
+        address = self.address.text().strip()
+        if result is None:
+            error = error or NOTHING_FOUND
+            if not self._paste_mode and _may_be_a_page(address):
+                # No feed anywhere near it: the page itself may be the post.
+                # The wait goes on; when that fails too, the reason is the
+                # first one, which is about the address that was typed.
+                self._controller.open_page(address, on_done=lambda collection, _why: (
+                    self._page_read(generation, collection, error)))
+                return
+            self._current(generation)
+            self._not_found(error)
+            return
+        self._current(generation)
+        if not result.url:
+            # A pasted feed with no address could never be checked again.
+            self._fail(NEEDS_ADDRESS)
+            return
+        self._found(result)
+
+    def _not_found(self, error: str) -> None:
+        self._fail(error)
+        self.paste_button.setVisible(not self._paste_mode)
         self.fit_page()
 
+    def _found(self, result) -> None:
+        self._result = result
+        address = self.address.text().strip()
+        kind = FEED if self._paste_mode else (kind_of(address, result.feed.format) or FEED)
+        if kind not in FOLLOWABLE:
+            self._open_whole()
+            return
+        if self._is_page() and post_at(result.feed.items, address) is not None:
+            self._open_page()
+            return
+        self.card.show_result(result, address)
+        followed = next((url for url in (result.url, address)
+                         if url and self._controller.is_followed(url)), "")
+        if followed:
+            self._followed_key = source_key(followed)
+            self._show(FOLLOWED, _("You have this website already"))
+            return
+        self.keep.setChecked(True)
+        self.keep_help.setText(_("MyEditor looks while it is open.")
+                               if checks_automatically(result.url) else
+                               _("MyEditor looks when you open it."))
+        self._show(FOUND, _("Is this the person?") if kind == AUTHOR
+                   else _("Is this the website?"))
+
+    def _is_page(self) -> bool:
+        """Whether one page of a website was typed and all of it was found."""
+        address = self.address.text().strip()
+        return (self._result is not None and not self._paste_mode and _may_be_a_page(address)
+                and not same_page(self._result.url or "", address))
+
+    def _can_keep(self) -> bool:
+        """Whether new posts can be shown too: not from an address on this
+        computer or its network (Q-6)."""
+        return (self._result is not None
+                and not self._controller.why_not_followed(self._result.url))
+
+    def _show_list(self, document: OpmlDocument) -> None:
+        if not document.feeds:
+            self._fail(NO_SOURCES_IN_LIST)
+            return
+        self._document = document
+        self.names.setText(list_lines(document))
+        self._show(SOURCES, list_text(len(document.feeds)))
+
+    # -- a file --------------------------------------------------------------------
+
     def choose(self) -> None:
-        """Choose File...: the system's open panel, as a sheet of this one."""
-        dialog = QFileDialog(self, _("Import a File"), "", FILE_FILTER)
+        """Choose File…: the system's open panel, as a sheet of this one."""
+        dialog = QFileDialog(self, _("Choose File"), "", FILE_FILTER)
         dialog.setFileMode(QFileDialog.FileMode.ExistingFile)
         dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptOpen)
         dialog.fileSelected.connect(self.read)
@@ -713,25 +727,22 @@ class FileSheet(_Sheet):
         # Dropped or chosen in the open panel (which answers with forward
         # slashes, also on Windows): the app's one spelling either way.
         path = file_paths.normalize(path)
-        self._document = None
-        self._site_path = ""
-        self.site.hide()
-        self.note.hide()
-        self.sources.hide()
-        generation = self._wait(_("Reading “{file}”…").format(
-            file=os.path.basename(path)))
+        self._reset()
+        generation = self._read_wait(path)
         self._controller.read_file(path, on_done=lambda collection, document, error: (
             self._read(generation, collection, document, error)),
             on_site_needed=lambda: self._ask_site(generation, path))
 
+    def _read_wait(self, path: str) -> int:
+        return self._wait(_("Reading “{file}”…").format(file=os.path.basename(path)))
+
     def _ask_site(self, generation: int, path: str) -> None:
-        """The export writes its blog's address as a placeholder: ask for
-        the address once, here, before its posts open."""
+        """A Ghost export writes its blog's address as a placeholder: ask
+        for it once, here, before its posts open."""
         if not self._current(generation):
             return
         self._site_path = path
-        self.site.show()
-        self._update_buttons()
+        self._show(SITE, _("Where does this blog live?"))
         self.site_address.setFocus()
 
     def _site(self) -> str:
@@ -742,16 +753,9 @@ class FileSheet(_Sheet):
             return address.rstrip("/")
         return ""
 
-    def _continue_with_site(self) -> None:
-        if self._site() and not self._waiting():
-            self._read_with_site(self._site())
-
     def _read_with_site(self, site: str) -> None:
         path = self._site_path
-        if not path or self._waiting():
-            return
-        generation = self._wait(_("Reading “{file}”…").format(
-            file=os.path.basename(path)))
+        generation = self._read_wait(path)
         self._controller.read_file(path, site_url=site, on_done=lambda collection, document,
                                    error: self._read(generation, collection, document, error))
 
@@ -759,108 +763,56 @@ class FileSheet(_Sheet):
         if not self._current(generation):
             return
         if collection is not None:
-            self.opened.emit(collection.id)
-            self.accept()
-            return
-        if document is not None:
-            if not document.feeds:
-                self._fail(NO_SOURCES_IN_LIST)
-                return
-            self._document = document
-            self.note.setText(list_text(len(document.feeds)))
-            self.note.show()
-            self.sources.setText(list_lines(document))
-            self.sources.show()
-            self._update_buttons()
-            return
-        self._fail(error or _("Couldn't read that file."))
+            self._opened(collection)
+        elif document is not None:
+            self._show_list(document)
+        else:
+            self._fail(error or _("Couldn't read that file."))
 
-    def _follow_all(self) -> None:
-        if self._document is None:
-            return
-        self.followed_list.emit(*self._controller.follow_all(self._document))
-        self.accept()
+    # -- acting --------------------------------------------------------------------
 
-
-class LinkSheet(_Sheet):
-    """Import a Link.
-
-    Signals:
-      opened(str)        the link's posts are in the sidebar (its id)
-      follow(str)        the link is a whole source: follow it (its address)
-    """
-
-    opened = Signal(str)
-    follow = Signal(str)
-
-    def __init__(self, controller, *, dark: bool = False, parent=None) -> None:
-        super().__init__(controller, _("Import a Link"), dark=dark, parent=parent)
-        label = text_label(_("Link to a post, a thread or a file"))
-        self.address = QLineEdit()
-        self.address.setObjectName("imports_link")
-        self.address.setPlaceholderText(_("example.com/my-post  ·  a Bluesky or Nostr "
-                                          "link  ·  notes.md"))
-        self.address.setClearButtonEnabled(True)
-        self.address.setAccessibleName(_("Link to a post, a thread or a file"))
-        label.setBuddy(self.address)
-        self.address.textChanged.connect(self._edited)
-        self.column.addWidget(label)
-        self.column.addWidget(self.address)
-        self.column.addWidget(text_label(_("It is imported once, as a private draft, and not "
-                                           "kept as a source."), "help"))
-
-        self.source_note = QWidget()
-        row = QHBoxLayout(self.source_note)
-        row.setContentsMargins(0, 4, 0, 0)
-        row.setSpacing(12)
-        row.addWidget(text_label(_("This looks like a whole source. Follow it to get its new "
-                                   "posts too.")), 1)
-        self.follow_button = QPushButton(_("Follow…"))
-        answer_return_as_the_system_does([self.follow_button])
-        self.follow_button.clicked.connect(self._follow)
-        row.addWidget(self.follow_button, 0, Qt.AlignmentFlag.AlignTop)
-        self.source_note.hide()
-        self.column.addWidget(self.source_note)
-        self._add_busy()
-        self._add_error()
-        self._finish()
-        self.address.setFocus()
-
-    def _buttons(self) -> list:
-        return [("cancel", _("Cancel"), NORMAL, self.reject, True),
-                ("open", _("Open"), DEFAULT, self.open_link,
-                 bool(self.address.text().strip()) and not self._waiting())]
-
-    def _edited(self, text: str) -> None:
-        if self._waiting():
-            self._generation += 1
-            self.busy.hide()
-        self.error.hide()
-        address = text.strip()
-        whole = bool(address) and (is_list_address(address) or is_whole_source(address))
-        self.source_note.setVisible(whole)
-        self._update_buttons()
-
-    def open_link(self) -> None:
-        address = self.address.text().strip()
-        if not address or self._waiting():
-            return
-        if not can_resolve_source(address):
-            self._fail(INVALID_ADDRESS)
-            return
-        generation = self._wait(_("Opening {address}…").format(address=address))
-        self._controller.open_link(address, on_done=lambda collection, error: self._opened(
-            generation, collection, error))
-
-    def _opened(self, generation: int, collection, error: str) -> None:
-        if not self._current(generation):
-            return
-        if collection is None:
-            self._fail(error or NOTHING_FOUND)
-            return
+    def _opened(self, collection) -> None:
         self.opened.emit(collection.id)
         self.accept()
 
-    def _follow(self) -> None:
-        self.follow.emit(self.address.text().strip())
+    def _open_whole(self) -> None:
+        self._opened(self._controller.open_whole(self.address.text().strip(), self._result))
+
+    def _open_page(self) -> None:
+        """Only the post whose page was typed."""
+        generation = self._look_at(self.address.text().strip())
+        self._controller.open_page(
+            self.address.text().strip(), self._result,
+            on_done=lambda collection, error: self._page_read(generation, collection, error))
+
+    def _page_read(self, generation: int, collection, error: str) -> None:
+        if not self._current(generation):
+            return
+        if collection is not None:
+            self._opened(collection)
+        elif self._state == IDLE:
+            self._not_found(error or NOTHING_FOUND)
+        else:
+            self._fail(error or NOTHING_FOUND)
+
+    def _see(self) -> None:
+        """See the Posts: of a website followed already or from now on, or
+        opened this once."""
+        if self._state == FOLLOWED:
+            self.show_source.emit(self._followed_key)
+            self.accept()
+            return
+        result = self._result
+        if self.keep.isHidden() or not self.keep.isChecked():
+            self._open_whole()
+            return
+        key = self._controller.follow(result.url, result.feed.title or "", result=result)
+        if not key:
+            self._fail(CANT_FOLLOW)
+            return
+        self.followed.emit(key)
+        self.accept()
+
+    def _follow_all(self) -> None:
+        self.followed_list.emit(*self._controller.follow_all(self._document))
         self.accept()

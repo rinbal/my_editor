@@ -28,7 +28,8 @@ from nostr.imports_controller import (
     SET_ASIDE,
     plain_problem,
 )
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_host import ImportsHost
+from nostr.ui.imports_tab import ImportsTab
 from tests.outbox_fakes import settle
 from tests.test_imports_controller import PK, Harness, profile
 from tests.widget_lifetime import delete_new_windows
@@ -62,7 +63,7 @@ def test_a_damaged_inbox_is_set_aside_and_a_new_one_started(harness, tmp_path):
     assert len(aside) == 1
     assert aside[0].read_bytes().startswith(b"this is not a database")
     # The window says so once, where the lists are.
-    window = ImportsWindow(controller)
+    window = ImportsTab(controller)
     assert window.notice.text() == SET_ASIDE
     assert not window.notice.isHidden()
 
@@ -201,48 +202,36 @@ class TestThePlainWords:
 class TestTheCommand:
     """Publish > Import Posts... does something in every state (M6)."""
 
-    def run(self, imports, monkeypatch):
-        import main_window
-        told, asked = [], []
-        monkeypatch.setattr(main_window, "inform",
-                            lambda parent, **kw: told.append(kw))
-        host = SimpleNamespace(_imports=imports, is_dark_theme=False,
-                               _with_account=lambda then, **_kw: asked.append(then),
-                               _open_imports_window=lambda: None)
-        MainWindow._open_imports_window(host)
-        return told, asked
+    def ready(self, imports, monkeypatch):
+        import alerts
+        told = []
+        monkeypatch.setattr(alerts, "inform", lambda parent, **kw: told.append(kw))
+        host = SimpleNamespace(_controller=imports,
+                               _window=SimpleNamespace(is_dark_theme=False))
+        return ImportsHost._ready(host), told
 
-    def test_bound_opens_the_window(self, monkeypatch):
-        opened = []
-        imports = SimpleNamespace(bound=True, problem="", open_window=lambda: opened.append(1))
-        assert self.run(imports, monkeypatch) == ([], [])
-        assert opened == [1]
-
-    def test_without_an_account_it_asks_for_one_and_goes_on(self, monkeypatch):
-        imports = SimpleNamespace(bound=False, problem="", open_window=None)
-        told, asked = self.run(imports, monkeypatch)
-        assert told == [] and len(asked) == 1
+    def test_without_an_account_it_is_a_look_around(self, monkeypatch):
+        imports = SimpleNamespace(bound=False, problem="")
+        imports.begin_guest = lambda: setattr(imports, "bound", True)
+        assert self.ready(imports, monkeypatch) == (True, [])
 
     def test_a_problem_is_said(self, monkeypatch):
         tried = []
-        imports = SimpleNamespace(bound=False, problem="It cannot be kept.", open_window=None,
+        imports = SimpleNamespace(bound=False, problem="It cannot be kept.",
                                   retry=lambda: tried.append(1) or False)
-        (told,), asked = self.run(imports, monkeypatch)
-        assert asked == [] and tried == [1]
+        ready, (told,) = self.ready(imports, monkeypatch)
+        assert not ready and tried == [1]
         assert (told["title"], told["message"]) == ("Import isn’t available right now",
                                                     "It cannot be kept.")
 
     def test_after_a_problem_it_tries_again_first(self, monkeypatch):
-        opened = []
-        imports = SimpleNamespace(bound=False, problem="It cannot be kept.",
-                                  open_window=lambda: opened.append(1))
+        imports = SimpleNamespace(bound=False, problem="It cannot be kept.")
 
         def retry():
             imports.bound, imports.problem = True, ""
             return True
         imports.retry = retry
-        assert self.run(imports, monkeypatch) == ([], [])
-        assert opened == [1]
+        assert self.ready(imports, monkeypatch) == (True, [])
 
 
 class TestTheLock:

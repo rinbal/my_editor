@@ -480,7 +480,7 @@ def test_white_text_reads_on_the_selection_in_both_themes():
             assert contrast("#FFFFFF", fill) >= 4.5, fill
 
 
-@pytest.mark.parametrize("control_name", ["_launcher", "_actions_btn", "_search_edit"])
+@pytest.mark.parametrize("control_name", ["_actions_btn", "_search_edit"])
 def test_focus_is_visible_on_every_keyboard_reachable_control(control_name):
     """Measured before this change: focusing changed zero pixels.
 
@@ -490,8 +490,6 @@ def test_focus_is_visible_on_every_keyboard_reachable_control(control_name):
     invisible to Full Keyboard Access.
     """
     panel = DraftsPanel(is_dark=True)
-    panel.set_imports_state(available=True, new_posts=2)
-    panel._launcher = panel._imports_row.button
     panel.resize(320, 400)
     panel.show()
     panel.layout().activate()
@@ -547,7 +545,6 @@ def test_every_chrome_control_is_reachable_by_keyboard():
     panel.add_view("published", "Published", "", QWidget())
     for control in (
         *panel._view_switch.segments, panel._view_switch.popup, panel._actions_btn,
-        panel._imports_row.button, panel._imports_row.action,
         panel._search_edit, panel._list,
     ):
         assert control.focusPolicy() != Qt.NoFocus
@@ -714,7 +711,6 @@ def test_every_icon_only_control_has_an_accessible_name():
         segments[0]: "Drafts",
         segments[1]: "Published",
         panel._view_switch.popup: "View: Drafts",
-        panel._imports_row.button: "Imports",
     }
     for widget, expected in names.items():
         assert widget.accessibleName() == expected
@@ -910,7 +906,6 @@ def test_switching_theme_repaints_existing_rows():
 def test_the_chrome_fits_at_the_minimum_width():
     store = populated_store()
     panel = bound_panel(store)
-    panel.set_imports_state(available=True, new_posts=14)
     panel.resize(MIN_PANEL_WIDTH, 600)
     panel.show()
     panel.layout().activate()
@@ -925,7 +920,6 @@ def test_the_chrome_fits_at_the_minimum_width():
         # accessibility.md: macOS default control size is 28x28 pt.
         assert panel._actions_btn.height() >= 28
         assert panel._actions_btn.width() >= 28
-        assert panel._imports_row.button.height() >= 28
     finally:
         panel.hide()
 
@@ -1134,92 +1128,12 @@ def test_the_whole_panel_paints_at_the_minimum_width():
         panel = DraftsPanel(is_dark=is_dark)
         panel.set_active_profile(make_profile())
         panel.bind_store(store)
-        panel.set_imports_state(available=True, new_posts=3, activity="Creating drafts, 1 of 3",
-                                action="pause")
         panel.resize(MIN_PANEL_WIDTH, 600)
         assert not panel.grab().isNull()
 
 
-# --------------------------------------------------------------------------- #
-# The Imports row (D-2)                                                       #
-# --------------------------------------------------------------------------- #
-
-def test_the_imports_row_waits_for_an_account():
-    panel = DraftsPanel(is_dark=True)
-    assert panel._imports_row.isHidden()
-    panel.set_imports_state(available=True, new_posts=0)
-    assert not panel._imports_row.isHidden()
-    assert panel._imports_row.button.accessibleName() == "Imports"
-    assert panel._imports_row.button.count_text() == ""
-
-
-def test_the_imports_row_says_how_many_and_opens_the_window():
-    panel = DraftsPanel(is_dark=True)
-    opened = []
-    panel.open_imports.connect(lambda: opened.append(True))
-    panel.set_imports_state(available=True, new_posts=14)
-    button = panel._imports_row.button
-    assert button.count_text() == "14 new"
-    assert button.accessibleName() == "Imports, 14 new posts"
-    button.click()
-    assert opened == [True]
-
-
-def test_the_imports_row_pauses_and_resumes():
-    panel = DraftsPanel(is_dark=True)
-    asked = []
-    panel.pause_import.connect(lambda: asked.append("pause"))
-    panel.resume_import.connect(lambda: asked.append("resume"))
-    row = panel._imports_row
-    panel.set_imports_state(available=True, new_posts=2,
-                            activity="Creating drafts, 1 of 3", action="pause")
-    assert row.activity.text() == "Creating drafts, 1 of 3"
-    assert row.action.text() == "Pause"
-    row.action.click()
-    panel.set_imports_state(available=True, activity="Import paused, 1 of 3",
-                            action="resume")
-    assert row.action.text() == "Resume"
-    row.action.click()
-    panel.set_imports_state(available=True, activity="1 post couldn't be imported",
-                            action="retry")
-    assert row.action.text() == "Try Again"
-    row.action.click()
-    assert asked == ["pause", "resume", "resume"]
-    panel.set_imports_state(available=True)
-    assert row._activity_line.isHidden()
-
-
-@pytest.mark.parametrize("scale", [1.0, 1.5, 2.0])
-def test_the_imports_row_reads_whole(sized, scale):
-    """The row that replaced the Feeds segment fits the narrowest panel
-    at up to 200 percent with its words whole (the Linux fonts made the
-    old switch clip here)."""
-    scaled(sized, scale)
-    panel = DraftsPanel(is_dark=True)
-    panel.set_imports_state(available=True, new_posts=148,
-                            activity="Creating drafts, 31 of 48", action="pause")
-    panel.resize(MIN_PANEL_WIDTH, 600)
-    panel.show()
-    try:
-        panel.layout().activate()
-        row = panel._imports_row
-        assert row.button.painted_title() == "Imports"
-        # The count stays whole too: under the title where it does not fit
-        # beside it, the button a line taller for it.
-        if row.button.is_stacked():
-            assert row.button.height() >= row.button.heightForWidth(row.button.width())
-        right = row.action.mapTo(panel, row.action.rect().topRight()).x()
-        assert right <= MIN_PANEL_WIDTH
-        assert row.action.width() >= row.action.sizeHint().width()
-        assert panel.minimumSizeHint().width() <= MIN_PANEL_WIDTH
-    finally:
-        panel.hide()
-
-
 def test_every_control_has_a_name():
     panel = DraftsPanel(is_dark=True)
-    panel.set_imports_state(available=True, new_posts=3, activity="Creating drafts, 1 of 3",
-                            action="pause")
     assert unnamed_controls(panel) == []
     two = with_views(GERMAN, MIN_PANEL_WIDTH)
     try:

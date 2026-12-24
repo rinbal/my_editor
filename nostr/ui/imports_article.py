@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Imports window's article pane: the open post, as it will be published.
+"""The Import tab's article pane: the open post, as its draft will look.
 
-Above, where the post comes from: its source, its date, and Open Original
-to read it on the site. Below, the article an import of it makes, drawn
+The line above says so, with View Original to read the post on its
+website. Below, the article an import of it makes, drawn
 by the same preview the publish sheets use (nostr/preview.py): cover,
 title, summary, byline, the body as Markdown, the "Originally published
 at" line, the tags.
@@ -14,7 +14,7 @@ it came:
 - the body is the Markdown an import makes of it, and the preview reads
   Markdown with HTML switched off, so no script, style, frame or event
   handler survives, and nothing is loaded by the view itself;
-- images come only from the window's image source, which fetches them
+- images come only from the tab's image source, which fetches them
   through the importer's network guard; until one arrives its place is
   an empty frame;
 - a link opens in the browser only when the app's policy for outside
@@ -30,8 +30,6 @@ from PySide6.QtGui import QDesktopServices, QTextDocument
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QPushButton,
-    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -41,10 +39,10 @@ import url_safety
 from i18n import _
 
 from ..imports.images import scan_markdown_images
-from ..imports.workspace import Post, date_text
+from ..imports.workspace import Post
 from ..preview import COLUMN_WIDTH, Article, NostrPreview
+from .assistant import link_button
 from .eliding_label import ElidingLabel
-from .imports_glyphs import is_dark, source_avatar
 
 _EMPTY, _ARTICLE, _MESSAGE = 0, 1, 2
 
@@ -84,28 +82,13 @@ class ArticlePane(QWidget):
         row = QHBoxLayout(self._header)
         row.setContentsMargins(16, 10, 12, 10)
         row.setSpacing(8)
-        self._avatar = QLabel()
-        self._avatar.setFixedSize(18, 18)
-        # The source's name elides; the date beside it stays whole.
-        self._origin = ElidingLabel()
-        self._origin.setObjectName("imports_article_origin")
-        self._date = QLabel()
-        self._date.setObjectName("imports_article_origin")
-        self._date.setTextFormat(Qt.TextFormat.PlainText)
-        self._open = QPushButton(_("Open Original"))
-        self._open.setObjectName("imports_open_original")
+        self._says = ElidingLabel(_("Your draft will look like this"))
+        self._says.setObjectName("imports_article_origin")
+        self._open = link_button(_("View Original"), self.open_original)
         self._open.setToolTip(_("Read this post on its website"))
-        self._open.setAccessibleName(_("Open Original"))
         self._open.setAccessibleDescription(_("Opens the post on its website in your "
                                               "browser."))
-        self._open.clicked.connect(self.open_original)
-        row.addWidget(self._avatar)
-        # Name and date read as one line ("Source  ·  date"): the name takes
-        # no more room than it needs, the space goes after the date.
-        self._origin.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-        row.addWidget(self._origin)
-        row.addWidget(self._date)
-        row.addStretch(1)
+        row.addWidget(self._says, 1)
         row.addWidget(self._open)
         layout.addWidget(self._header)
 
@@ -138,20 +121,6 @@ class ArticlePane(QWidget):
     def post(self) -> Optional[Post]:
         return self._post
 
-    # (source key, address) -> the source's site icon or None (C12).
-    icon_for = None
-
-    def show_icon(self) -> None:
-        """The open post's source: its site icon once known, its letter."""
-        post = self._post
-        if post is None:
-            return
-        image = (self.icon_for(post.source_key, post.source_url)
-                 if self.icon_for is not None else None)
-        self._avatar.setPixmap(source_avatar(post.source_title, post.source_url or
-                                             post.source_key, 18, dark=is_dark(self.palette()),
-                                             dpr=self.devicePixelRatioF(), image=image))
-
     def show_post(self, post: Optional[Post]) -> None:
         self._generation += 1
         self._post = post
@@ -159,10 +128,6 @@ class ArticlePane(QWidget):
         if post is None:
             self._stack.setCurrentIndex(_EMPTY)
             return
-        when = date_text(post.published_at or post.found_at)
-        self._origin.setText(post.source_title)
-        self._date.setText(f"\u00b7  {when}" if when and post.source_title else when)
-        self.show_icon()
         self._open.setEnabled(url_safety.is_safe_external_url(post.link))
         # Never the previous post's body under this post's header while
         # this one is prepared (review L1).

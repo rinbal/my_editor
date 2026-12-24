@@ -6,7 +6,7 @@ Skip sets posts aside on this computer: the button, or Delete or
 Backspace in the list. A message says how many, with Undo; Edit > Undo
 (Command-Z or Ctrl+Z) undoes it too, unless the text being typed has
 something to undo. In the Skipped list the button brings posts back.
-The app's menu bar acts on the Imports window while it is in front.
+The app's menu bar acts on the Import tab while it is in front.
 """
 
 from __future__ import annotations
@@ -15,14 +15,13 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
 from PySide6.QtTest import QTest
 
 from commands import undo_words
 from main_window import MainWindow
 from nostr.imports.inbox_store import SKIPPED_POSTS
-from nostr.ui.imports_sidebar import FILE, LIST
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_source_settings import SourceSettingsSheet
+from nostr.ui.imports_tab import FILE, LIST, ImportsTab
 from tests.outbox_fakes import settle
 from tests.test_imports_create import Jobs, make_controller
 from tests.widget_lifetime import delete_new_windows
@@ -38,7 +37,7 @@ def _windows_deleted():
 @pytest.fixture
 def window(tmp_path):
     controller = make_controller(tmp_path, Jobs())
-    win = ImportsWindow(controller)
+    win = ImportsTab(controller)
     win.resize(1180, 760)
     win.show()
     settle()
@@ -53,9 +52,12 @@ def titles(win):
     return [model.post(r).title for r in range(model.rowCount())]
 
 
-def undo_action(win):
-    undo = QKeySequence(QKeySequence.StandardKey.Undo)
-    return next(a for a in win.actions() if a.shortcut() == undo)
+def settings_over(win):
+    """The settings of the first website, as a sheet over the tab."""
+    controller = win._controller
+    sheet = SourceSettingsSheet(controller, controller.sources()[0].key, parent=win)
+    sheet.open()
+    return sheet
 
 
 class TestSkip:
@@ -92,7 +94,7 @@ class TestSkip:
         QTest.keyClick(window.posts, Qt.Key.Key_Backspace)
         # Named where the platform names it (commands.undo_words).
         assert window.can_undo() and window.undo_text() == undo_words("Skip")
-        undo_action(window).trigger()
+        window.undo()
         assert titles(window) == before
         assert not window.can_undo()
 
@@ -102,14 +104,14 @@ class TestSkip:
         window.search.setFocus()
         QTest.keyClicks(window.search, "ab")
         assert window.undo_text() == "Undo"
-        undo_action(window).trigger()
+        window.undo()
         assert window.search.text() != "ab"
         # The skip is still there to undo from the list.
         assert window._controller.counts().skipped == 1
 
     def test_restore_in_the_skipped_list(self, window):
         window.action_bar.skip.click()
-        window.sidebar.select(LIST, SKIPPED_POSTS)
+        window.show_place(LIST, SKIPPED_POSTS)
         assert window.action_bar.skip.text() == "Restore"
         window.action_bar.skip.click()
         assert window._controller.counts().skipped == 0
@@ -121,7 +123,7 @@ class TestSkip:
         stood for an older skip."""
         window.action_bar.skip.click()
         assert window.can_undo()
-        window.sidebar.select(LIST, SKIPPED_POSTS)
+        window.show_place(LIST, SKIPPED_POSTS)
         window.posts.setFocus()
         window.posts.setCurrentIndex(window.posts.model_.index(0))
         QTest.keyClick(window.posts, Qt.Key.Key_Delete)
@@ -135,22 +137,21 @@ class TestSkip:
         from tests.imports_fakes import make_item
         collection = window._controller.open_posts(kind="file", label="blog.xml",
                                                    items=[make_item("One", guid="g1")])
-        window.show_view(FILE, collection.id)
+        window.show_place(FILE, collection.id)
         assert window.action_bar.skip.isHidden()
 
-    def test_a_window_that_only_shows_skips_nothing(self, window):
+    def test_a_tab_that_only_shows_skips_nothing(self, window):
         window._controller.read_only = True
         window.skip_or_restore()
         assert window._controller.counts().skipped == 0
 
 
 class TestTheMenuBar:
-    """The app's menu bar acts on the Imports window while it is in front."""
+    """The app's menu bar acts on the Import tab while it is in front."""
 
     def stand_in(self, window):
         return SimpleNamespace(
-            _imports_in_front=lambda: window, _front_window=lambda: window,
-            current_editor=lambda: None, current_pdf_viewer=lambda: None)
+            _imports_in_front=lambda: window, current_editor=lambda: None, current_pdf_viewer=lambda: None)
 
     def test_edit_undo(self, window):
         window.posts.setFocus()
@@ -167,14 +168,9 @@ class TestTheMenuBar:
         MainWindow._edit_focused(self.stand_in(window), "delete")
         assert window._controller.counts().inbox == 0
 
-    def test_find_and_close(self, window):
-        closed = []
-        window.close = lambda: closed.append(True)
-        stand_in = self.stand_in(window)
-        MainWindow._show_find(stand_in)
+    def test_find(self, window):
+        MainWindow._show_find(self.stand_in(window))
         assert window.focusWidget() is window.search
-        MainWindow._close_current_tab(stand_in)
-        assert closed == [True]
 
     def test_the_undo_item_says_what_it_undoes(self, window):
         from PySide6.QtGui import QAction
@@ -191,79 +187,6 @@ class TestTheMenuBar:
         assert not stand_in.act_undo.isEnabled()
 
 
-def test_the_documents_commands_are_dimmed_while_imports_is_in_front(window, monkeypatch):
-    """Review M9: the menu bar is the app's while the Imports window is
-    in front; what it cannot do there is dimmed, and View > Show Sidebar
-    works for it."""
-    from PySide6.QtWidgets import QMainWindow, QMenu
-    from commands import EDIT, FILE, FORMAT, VIEW, Command, CommandRegistry
-    host_window = QMainWindow()
-    registry = CommandRegistry(host_window)
-    save = registry.add(Command("file.save", "Save", FILE, "Ctrl+S"))
-    bold = registry.add(Command("format.bold", "Bold", FORMAT, "Ctrl+B"))
-    copy = registry.add(Command("edit.copy", "Copy", EDIT))
-    sidebar = registry.add(Command("view.sidebar", "Show Sidebar", VIEW), enabled=False)
-    front = {"window": window}
-    from PySide6.QtGui import QAction
-    fullscreen = QAction("Full Screen")
-    host = SimpleNamespace(
-        commands=registry, act_window_sidebar=sidebar, _m_background=QMenu(),
-        act_fullscreen=fullscreen, isFullScreen=lambda: False, act_close_tab=QAction("Close"),
-        _imports_in_front=lambda: front["window"], _update_knit_actions=lambda: None,
-        _update_format_buttons=lambda: None,
-        _DOCUMENT_COMMANDS=MainWindow._DOCUMENT_COMMANDS,
-        _DOCUMENT_PREFIXES=MainWindow._DOCUMENT_PREFIXES)
-    host._is_document_command = lambda cid: MainWindow._is_document_command(host, cid)
-    host._update_window_commands = lambda: MainWindow._update_window_commands(host)
-    host._name_full_screen = lambda: MainWindow._name_full_screen(host)
-    bold.setEnabled(False)          # as the document left it
-    MainWindow._update_window_commands(host)
-    assert fullscreen.text() == "Enter Full Screen"     # named for the window in front
-    assert not save.isEnabled() and not bold.isEnabled()
-    assert copy.isEnabled()          # acts on the window in front
-    assert sidebar.isEnabled() and sidebar.text() == "Hide Sidebar"
-    assert host.act_close_tab.isEnabled()       # File > Close closes it
-    assert host.act_close_tab.text() == "Close Window"      # S5: it has no tabs
-    import main_window
-    window.follow_website()
-    sheet = window.sheet()
-    monkeypatch.setattr(main_window.QApplication, "activeWindow", staticmethod(lambda: sheet))
-    MainWindow._update_window_commands(host)
-    assert not host.act_close_tab.isEnabled()   # but not under its sheet (CP3 review M2)
-    sheet.reject()
-    monkeypatch.setattr(main_window.QApplication, "activeWindow", staticmethod(lambda: None))
-    MainWindow._update_window_commands(host)
-    assert host.act_close_tab.isEnabled()
-    MainWindow._toggle_window_sidebar(host)
-    assert not window.act_sidebar.isChecked()
-    assert sidebar.text() == "Show Sidebar"
-    window.showFullScreen()
-    MainWindow._update_window_commands(host)
-    assert fullscreen.text() == "Exit Full Screen"
-    window.showNormal()
-    front["window"] = None           # the editor's window in front again
-    MainWindow._update_window_commands(host)
-    assert fullscreen.text() == "Enter Full Screen"
-    assert save.isEnabled() and not bold.isEnabled()
-    assert sidebar.isEnabled()           # the folder sidebar's, in this window
-    assert host.act_close_tab.text() == "Close Tab"
-
-
-def test_a_sheet_of_imports_in_front_counts_as_imports_in_front(window, monkeypatch):
-    """CP2 review L-a: with a sheet of the Imports window up, the window
-    itself is not the active one, so the document's commands came back
-    and Edit > Undo undid text in the document behind."""
-    import main_window
-    window.follow_website()
-    sheet = window.sheet()
-    host = SimpleNamespace(_imports=SimpleNamespace(window=lambda: window))
-    monkeypatch.setattr(main_window.QApplication, "activeWindow", staticmethod(lambda: sheet))
-    assert MainWindow._imports_in_front(host) is window
-    monkeypatch.setattr(main_window.QApplication, "activeWindow", staticmethod(lambda: None))
-    assert MainWindow._imports_in_front(host) is None
-    sheet.reject()
-
-
 def test_a_sheet_takes_the_edit_commands_and_keeps_its_window(window, monkeypatch):
     """CP3 review M2: with Source Settings up, Edit > Undo undid the skip
     behind the sheet instead of the typing in it, Edit > Delete skipped a
@@ -276,8 +199,7 @@ def test_a_sheet_takes_the_edit_commands_and_keeps_its_window(window, monkeypatc
     QTest.keyClick(window.posts, Qt.Key.Key_Delete)
     controller = window._controller
     assert controller.counts().skipped == 1
-    window.source_settings(controller.sources()[0].key)
-    sheet = window.sheet()
+    sheet = settings_over(window)
     monkeypatch.setattr(main_window.QApplication, "activeWindow", staticmethod(lambda: sheet))
     sheet.name.setFocus()
     monkeypatch.setattr(main_window.QApplication, "focusWidget",
@@ -358,8 +280,7 @@ def test_the_edit_menu_follows_the_focused_field(window, monkeypatch):
     QApplication.clipboard().setText("PASTED")
     focus_on(window.posts)                              # T2: nothing here takes a paste
     assert not (host.act_paste.isEnabled() or host.act_paste_plain.isEnabled())
-    window.source_settings(window._controller.sources()[0].key)
-    sheet = window.sheet()
+    sheet = settings_over(window)
     monkeypatch.setattr(main_window.QApplication, "activeWindow", staticmethod(lambda: sheet))
     focus_on(sheet.name)
     assert host.act_paste.isEnabled() and host.act_paste_plain.isEnabled()
@@ -388,7 +309,7 @@ def test_the_edit_menu_follows_the_focused_field(window, monkeypatch):
 
 def test_edit_delete_skips_only_where_the_key_does(window, monkeypatch):
     """S2 of the CP3 fixes review: Edit > Delete restored posts in Skipped,
-    with no Undo, and skipped the open post with the sidebar focused. It
+    with no Undo, and skipped the open post with something else focused. It
     does what the Delete key does in the post list, and nothing else."""
     import main_window
     from PySide6.QtGui import QAction
@@ -403,7 +324,7 @@ def test_edit_delete_skips_only_where_the_key_does(window, monkeypatch):
     controller = window._controller
     MainWindow._update_clipboard_commands(host)
     assert host.act_delete.isEnabled()                  # the post list: Skip
-    focus["widget"] = window.sidebar
+    focus["widget"] = window.list_title
     MainWindow._update_clipboard_commands(host)
     assert not host.act_delete.isEnabled()
     MainWindow._edit_focused(host, "delete")
@@ -411,7 +332,7 @@ def test_edit_delete_skips_only_where_the_key_does(window, monkeypatch):
     focus["widget"] = window.posts
     MainWindow._edit_focused(host, "delete")
     assert controller.counts().skipped == 1
-    window.sidebar.select(LIST, SKIPPED_POSTS)
+    window.show_place(LIST, SKIPPED_POSTS)
     window.posts.setCurrentIndex(window.posts.model_.index(0))
     MainWindow._update_clipboard_commands(host)
     assert not host.act_delete.isEnabled()              # Restore is the button
@@ -430,7 +351,7 @@ def test_copy_copies_the_link_of_every_post_an_action_applies_to(window):
     controller.inbox.ingest(key, [
         make_item("Linked one", guid="l1", link="https://journal.example/1"),
         make_item("Linked two", guid="l2", link="https://journal.example/2")])
-    controller.posts_changed.emit()                     # the window shows them
+    controller.posts_changed.emit()                     # the tab shows them
     settle()
     model = window.posts.model_
     linked = {model.post(r).link: r for r in range(model.rowCount()) if model.post(r).link}
@@ -444,28 +365,11 @@ def test_copy_copies_the_link_of_every_post_an_action_applies_to(window):
     assert sorted(QApplication.clipboard().text().split("\n")) == sorted(linked)
 
 
-def test_full_screen_acts_on_the_window_in_front(window):
-    """CP2 review L-a: View > Full Screen made the editor window behind
-    full screen while the Imports window was in front."""
-    host = SimpleNamespace(_imports_in_front=lambda: window, _name_full_screen=lambda: None)
-    MainWindow._toggle_fullscreen(host)
-    assert window.isFullScreen()
-    MainWindow._toggle_fullscreen(host)
-    assert not window.isFullScreen()
-
-
-
-def test_command_w_closes_the_window(window):
-    # Every key the system binds to Close, Ctrl+W included (a shortcut set
-    # from the standard key alone got only Ctrl+F4 on Windows).
-    QTest.keyClick(window, Qt.Key_W, Qt.ControlModifier)
-    assert not window.isVisible()
-
 
 @pytest.mark.parametrize("command_id", [
     "nostr.insert_mention", "edit.footnote_jump", "view.write", "view.preview", "view.split"])
-def test_the_commands_that_act_on_the_document_rest_while_imports_is_in_front(command_id):
-    # Review of the merge: with Imports in front, Insert Mention… stayed
+def test_the_commands_that_act_on_the_document_rest_with_the_import_tab_in_front(command_id):
+    # Review of the merge: with the import in front, Insert Mention… stayed
     # enabled and acted on the document behind, as did the footnote jump
     # and Write, Preview and Split; Publish and Insert Image were dimmed.
     assert MainWindow._is_document_command(MainWindow, command_id)

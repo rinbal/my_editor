@@ -15,7 +15,7 @@ import threading
 import time
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from send2trash import send2trash
 import shiboken6
@@ -280,9 +280,7 @@ from nostr.imports.remote_images import RemoteImages
 from nostr.ui.imports_badge import SETTINGS_KEY as IMPORTS_BADGE_KEY
 from nostr.ui.imports_badge import AppIconBadge
 from nostr.imports_controller import ImportsController
-from nostr.ui.imports_activity import activity_line
-from nostr.ui.imports_window import SETTINGS_KEY as IMPORTS_SETTINGS_KEY
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_host import ImportsHost
 from nostr.article_details import (
     ArticleDetails, default_title, front_matter_with)
 from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
@@ -430,7 +428,7 @@ QUIT_SYNC_WAIT_MS = 5_000
 
 def _text_field(widget):
     """``widget`` when it is a text field other than a document (a find
-    field, a sheet's or a dialog's field, the Imports window's article):
+    field, a sheet's or a dialog's field, the Import tab's article):
     while it has the focus, the Edit menu acts on it. Else None."""
     if isinstance(widget, (QLineEdit, QTextEdit, QPlainTextEdit)) and not isinstance(
             widget, HtmlEditor):
@@ -808,10 +806,11 @@ class MainWindow(QMainWindow):
             entitled_relays=self._entitled_relays,
             parent=self,
         )
-        # Imports: the sources shared with STANDUP, the inbox, the checks
-        # while the app runs, the import jobs and the Imports window, for
-        # the account in use (nostr/imports_controller.py). It binds only
-        # while Nostr is in use (see _update_account_actions).
+        # Imports: the websites shared with STANDUP, the inbox, the checks
+        # while the app runs and the import jobs, for the account in use
+        # (nostr/imports_controller.py). It binds only while Nostr is in use
+        # (see _update_account_actions), or for a look without an account
+        # (nostr/ui/imports_host.py).
         self._imports = ImportsController(
             relay_pool=self._relay_pool,
             relay_directory=self._relay_directory,
@@ -819,12 +818,11 @@ class MainWindow(QMainWindow):
             draft_store=self._draft_store,
             entitled_relays=self._entitled_relays,
             blossom_primary=lambda: self._media_store.settings.primary,
-            window_factory=self._make_imports_window,
-            # The sources' site icons, found once and kept (C12).
+            # The websites' own icons, found once and kept (C12).
             icons=FaviconCache(parent=self),
             parent=self,
         )
-        # The Inbox count on the app icon, when the person wants it (Q-7).
+        # The number of new posts on the app icon, when the person wants it (Q-7).
         self._imports_badge = AppIconBadge(
             self._imports, load=lambda: load_settings().get(IMPORTS_BADGE_KEY),
             save=lambda value: save_setting(IMPORTS_BADGE_KEY, value), parent=self)
@@ -832,6 +830,11 @@ class MainWindow(QMainWindow):
         # central widget rather than ``self`` - keeps Qt's geometry
         # reasoning straightforward.
         self._drafts_panel: Optional[DraftsPanel] = None
+        # The import's place in this window, built with the sidebar.
+        self._imports_host: Optional[ImportsHost] = None
+        # What the document commands were before the Import tab dimmed them.
+        self._document_commands_dimmed = False
+        self._dimmed_were_enabled: Dict[str, bool] = {}
         # Maps each open editor → its conflict banner widget so we can
         # avoid stacking duplicate banners on the same tab.
         self._tab_conflict_banners: dict = {}
@@ -1059,9 +1062,8 @@ class MainWindow(QMainWindow):
 
         self.tabs.currentChanged.connect(self._on_tab_changed)
         self._update_undo_redo_buttons()
-        # Edit > Undo follows the window in front (the Imports window has
-        # its own Undo Skip), and the document's own commands are dimmed
-        # while another window is in front.
+        # Edit > Undo follows the focus (the Import tab has its own Undo
+        # Skip), and Close Tab a sheet over that tab.
         QApplication.instance().focusChanged.connect(self._update_undo_redo_buttons)
         # Paste follows what is on the clipboard, as it follows the focus.
         QApplication.clipboard().dataChanged.connect(self._update_clipboard_commands)
@@ -1824,6 +1826,8 @@ class MainWindow(QMainWindow):
             name, modified = sheet.document_title(), sheet.is_modified()
         elif viewer is not None:
             name, modified = os.path.basename(viewer._file_path.rstrip("/\\")), False
+        elif self._import_tab_shown():
+            name, modified = _("Import"), False
         else:
             self.setWindowModified(False)
             self.setWindowTitle(APP_DISPLAY_NAME)
@@ -1880,8 +1884,10 @@ class MainWindow(QMainWindow):
             viewer = self.current_pdf_viewer()
             if viewer is not None:
                 return viewer.view
-            # A file viewer, or a sheet, takes the keys itself (a picture's
-            # its scroll area, through its focus proxy).
+            # A file viewer, a sheet or the import takes the keys itself (a
+            # picture's its scroll area, through its focus proxy).
+            if self._import_tab_shown():
+                return self._imports_host.tab
             other = self.current_reader() or self._sheet_from_widget(self.tabs.currentWidget())
             return other if other is not None else self.current_editor()
         if pane is getattr(self.current_editor(), "_preview_pane", None):
@@ -1900,6 +1906,10 @@ class MainWindow(QMainWindow):
         return None
 
     def _on_tab_changed(self, index=None):
+        # The document's commands come back before what follows asks what
+        # each can do here, and are dimmed for the Import tab after it.
+        if not self._import_tab_shown():
+            self._update_window_commands()
         # Dictation writes into the tab it started in: another tab stops it.
         self._stop_dictation()
         if getattr(self, "_multilingual", None) is not None:
@@ -1943,6 +1953,7 @@ class MainWindow(QMainWindow):
             self._current_match_index = -1
             self._last_search_text = ""
             self._on_search_text_changed()
+        self._update_window_commands()
 
     # -- words --------------------------------------------------------------
 
@@ -1989,7 +2000,7 @@ class MainWindow(QMainWindow):
                 minutes=_number(minutes)))
 
     def _update_undo_redo_buttons(self, *_args):
-        """Undo and Redo for what has the focus: the Imports window when it
+        """Undo and Redo for what has the focus: the Import tab when it
         is in front (Undo Skip there), a text field (the find field, a
         dialog's field), or the document, unless only its preview shows
         (nothing edits the hidden text)."""
@@ -1999,7 +2010,7 @@ class MainWindow(QMainWindow):
         field = _text_field(QApplication.focusWidget())
         toolbar = getattr(self, "format_toolbar", None)
         if imports is not None:
-            # What Undo undoes in the window in front (Undo Skip there).
+            # What Undo undoes there (Undo Skip).
             self.act_undo.setText(imports.undo_text())
             self.act_redo.setText(redo_words())
             self.act_undo.setEnabled(imports.can_undo())
@@ -2043,7 +2054,7 @@ class MainWindow(QMainWindow):
         another, newest first, as the arrow beside the button opens it:
         choosing the third takes three steps, exactly as three Undos would.
         Only a document's steps have names; for a text field or the
-        Imports window, the list holds the one step the button takes, by
+        Import tab, the list holds the one step the button takes, by
         the Edit menu's words."""
         menu.clear()
         action = self.act_redo if redo else self.act_undo
@@ -2073,7 +2084,7 @@ class MainWindow(QMainWindow):
     def _update_clipboard_commands(self, *_args) -> None:
         """Cut, Copy, Paste and Delete for whatever has the focus, dimmed
         where they cannot act (as the HIG asks): a text field (the find
-        field, a sheet's or a dialog's), the Imports window, the PDF reader
+        field, a sheet's or a dialog's), the Import tab, the PDF reader
         (Copy) or the document. Cut, Copy and Delete need a selection,
         Paste a place that takes text and something on the clipboard (T2
         of the CP3 fixes review: it followed the kind of tab, not the
@@ -2140,7 +2151,7 @@ class MainWindow(QMainWindow):
     def _follow_field(self, widget) -> None:
         """Cut, Copy, Delete, Undo and Redo follow the text field with the
         focus as it changes, as they follow the document: a find field, a
-        sheet's field, the Imports window's article (S4 of the CP3 fixes
+        sheet's field, the Import tab's article (S4 of the CP3 fixes
         review). The one place for every field; the document has its own
         connections."""
         old = getattr(self, "_followed_field", None)
@@ -2875,12 +2886,11 @@ class MainWindow(QMainWindow):
                                           listed_as=_("Full screen")),
                                   triggered=self._toggle_fullscreen)
         # View > Show Sidebar (Control-Command-S, Finder's and Mail's key):
-        # the folder sidebar, or the Imports window's sidebar while that
-        # window is in front (it has the same key on its own action).
+        # the folders and the websites.
         self.act_window_sidebar = add(Command("view.sidebar", _("Show Sidebar"), VIEW,
                                               platform_keys("Meta+Ctrl+S", None),
                                               listed_as=_("Show or hide the sidebar")),
-                                      triggered=self._toggle_window_sidebar)
+                                      triggered=lambda: self._library_window.toggle_pane(SIDEBAR_PANEL))
         # View > Show File List: the column of files beside the sidebar.
         # Control-Command-L on a Mac, beside the sidebar's Control-Command-S.
         self.act_file_list = add(Command("view.file_list", _("Show File List"), VIEW,
@@ -3040,14 +3050,14 @@ class MainWindow(QMainWindow):
             Command("nostr.draft_relays", _("Where Drafts Are Kept…"), NOSTR, nostr=True,
                     keywords=("drafts", "private", "relays", "server")),
             triggered=self._open_draft_relays)
-        # Imports: the window of sources, their posts and the open one.
+        # Import: a tab with the posts of the person's websites.
         # Ctrl+Shift+N, for the new posts it gathers.
         self.act_nostr_imports = add(
             Command("nostr.imports", _("Import Posts\u2026"), NOSTR, "Ctrl+Shift+N", nostr=True,
                     listed_as=_("Import posts"),
                     keywords=("rss", "feed", "blog", "website", "wordpress", "medium",
                               "substack", "ghost")),
-            triggered=self._open_imports_window)
+            triggered=lambda: self._imports_host.open())
         self.act_membership = add(
             Command("nostr.membership", _("EINUNDZWANZIG Membership\u2026"), NOSTR,
                     keywords=("einundzwanzig", "21", "join")),
@@ -3636,19 +3646,10 @@ class MainWindow(QMainWindow):
         # The one thing to do in a list that is still empty.
         self._drafts_panel.keep_text_requested.connect(
             lambda: self._save_in_the_account(self.current_editor()))
-        self._drafts_panel.bring_blog_requested.connect(self._open_imports_window)
+        self._drafts_panel.bring_blog_requested.connect(
+            lambda: self._imports_host.open())
         self._published_view.publish_requested.connect(self._on_nostr_publish_text)
         self._published_view.status_message.connect(self._on_published_status)
-        # The panel's one row about imports (D-2): new posts, how an
-        # import goes, and the Imports window.
-        self._drafts_panel.open_imports.connect(self._open_imports_window)
-        self._drafts_panel.pause_import.connect(self._imports.pause_import)
-        self._drafts_panel.resume_import.connect(self._resume_import)
-        for signal in (self._imports.bound_changed, self._imports.inbox_count_changed,
-                       self._imports.activity_changed):
-            signal.connect(self._update_imports_row)
-        self._update_imports_row()
-
         # The text in the middle, the side panels beside it, with thin
         # dividers people drag (side_panels.py).
         self._central_splitter = PanelSplitter(Qt.Horizontal)
@@ -3696,6 +3697,8 @@ class MainWindow(QMainWindow):
         library = self._library_window = LibraryWindow(self)
         self._library = library.library
         self._library_sidebar = library.sidebar
+        self._imports_host = ImportsHost(self, self._imports, library.sidebar,
+                                         badge=self._imports_badge)
         self._file_list = library.files
         self._side_panels.register(
             ARTICLE_DETAILS_PANEL, self._article_details_panel, side=RIGHT, collapse_rank=1,
@@ -4011,6 +4014,8 @@ class MainWindow(QMainWindow):
         if idx < 0:
             return
         widget = self.tabs.widget(idx)
+        if widget is self._imports_host.tab:
+            return                          # no file, so nothing to do to it
         ed = self._editor_from_widget(widget)
         # A file viewer's file is on disk: it can be renamed and put in the
         # Trash from its tab as a document's can.
@@ -4293,6 +4298,9 @@ class MainWindow(QMainWindow):
 
     def close_tab(self, index: int):
         w = self.tabs.widget(index)
+        if w is self._imports_host.tab:
+            self._discard_tab(index)
+            return
 
         viewer = self._reader_from_widget(w)
         if viewer is not None:
@@ -4331,6 +4339,10 @@ class MainWindow(QMainWindow):
         asks first; Move to Trash has, about the file): what it set going
         stops, and the tab is deleted with its editor and document."""
         w = self.tabs.widget(index)
+        if w is self._imports_host.tab:
+            self.tabs.removeTab(index)
+            self._imports_host.tab_closed()
+            return
         reader = self._reader_from_widget(w) or self._sheet_from_widget(w)
         if reader is not None and getattr(reader, "is_busy", lambda: False)():
             reader.after_job(lambda r=reader: self.tabs.indexOf(r) >= 0
@@ -4398,15 +4410,13 @@ class MainWindow(QMainWindow):
 
     def _close_current_tab(self):
         # Command-W closes the window in front (Settings, Keyboard
-        # Shortcuts, Imports...), also from the menu: on a Mac the menu
+        # Shortcuts...), also from the menu: on a Mac the menu
         # bar takes the key before the window in front sees it. In this
         # window it closes the tab. A sheet is answered with its buttons:
         # neither it nor the window under it is closed (CP3 review M2).
         front = self._front_window()
         if front is not self:
-            imports = self._imports_in_front()
-            if (front.windowModality() == Qt.WindowModality.NonModal
-                    and not (imports is not None and imports.sheet_in_front())):
+            if front.windowModality() == Qt.WindowModality.NonModal:
                 front.close()
             return
         idx = self.tabs.currentIndex()
@@ -7262,8 +7272,7 @@ class MainWindow(QMainWindow):
     def _show_find(self, replace: bool = False):
         """Find… or Find and Replace…: the find bar, its field focused
         (Find and Replace adds the Replace row). In a PDF tab, the PDF
-        reader's own find bar. With the Imports window in front, its
-        search field."""
+        reader's own find bar. In the Import tab, its search field."""
         imports = self._imports_in_front()
         if imports is not None:
             imports.focus_search()
@@ -7385,7 +7394,7 @@ class MainWindow(QMainWindow):
     # -- a Mac's Window menu ----------------------------------------------------------
 
     def _front_window(self):
-        """The window in front: this one, Settings, the Imports window…"""
+        """The window in front: this one, Settings, Keyboard Shortcuts…"""
         return QApplication.activeWindow() or self
 
     def _zoom_front_window(self) -> None:
@@ -7967,8 +7976,8 @@ class MainWindow(QMainWindow):
             ed.reset_to_default()
             self._update_format_buttons()
 
-    # Commands that act on this window's document: dimmed while another
-    # window is in front, as a Mac app dims what the key window cannot do.
+    # Commands that act on a document: dimmed while the Import tab is in
+    # front, which holds none.
     _DOCUMENT_COMMANDS = frozenset({
         "file.save", "file.save_as", "file.page_setup", "file.print", "file.print_preview",
         "file.knit_html", "file.knit_pdf", "search.replace", "search.next",
@@ -7986,73 +7995,42 @@ class MainWindow(QMainWindow):
                 or command_id.startswith(self._DOCUMENT_PREFIXES))
 
     def _update_window_commands(self, *_args) -> None:
-        """Dim the document's commands while the Imports window is in front
-        (and View > Show Sidebar works for it); give them back after."""
+        """Dim the document's commands while the Import tab is in front, and
+        give them back after."""
         if not hasattr(self, "commands"):
             return
-        imports = self._imports_in_front()
-        in_front = imports is not None
-        if in_front != getattr(self, "_document_commands_dimmed", False):
-            self._document_commands_dimmed = in_front
-            kept = self.__dict__.setdefault("_dimmed_were_enabled", {})
+        shown = self._import_tab_shown()
+        if shown != self._document_commands_dimmed:
+            self._document_commands_dimmed = shown
+            kept = self._dimmed_were_enabled
             for command in self.commands.commands():
                 if not self._is_document_command(command.id):
                     continue
                 action = self.commands.action(command.id)
-                if in_front:
+                if shown:
                     kept[command.id] = action.isEnabled()
                     action.setEnabled(False)
                 else:
                     action.setEnabled(kept.pop(command.id, True))
             if hasattr(self, "_m_background"):
-                self._m_background.setEnabled(not in_front)
-            if not in_front:
-                # What changed meanwhile is asked again.
-                self._update_knit_actions()
-                self._update_format_buttons()
-        # The folder sidebar's, or the Imports window's: always there.
-        self.act_window_sidebar.setEnabled(True)
-        # File > Close names what it closes (HIG; Mail's Close Window): the
-        # Imports window has no tabs. A sheet blocks its window: it is not
-        # closed under it.
-        self.act_close_tab.setText(_("Close Window") if in_front else _("Close Tab"))
-        self.act_close_tab.setEnabled(not (in_front and imports.sheet_in_front()))
-        # Enter or Exit Full Screen, for the window now in front.
-        self._name_full_screen()
-        if in_front:
-            shown = imports.act_sidebar.isChecked()
-        else:
-            panels = getattr(self, "_side_panels", None)
-            shown = panels is not None and panels.is_open(SIDEBAR_PANEL)
-        self.act_window_sidebar.setText(_("Hide Sidebar") if shown else _("Show Sidebar"))
-
-    def _toggle_window_sidebar(self) -> None:
+                self._m_background.setEnabled(not shown)
+        # A sheet blocks its window: the tab is not closed under it.
         imports = self._imports_in_front()
-        if imports is not None:
-            imports.act_sidebar.trigger()
-            self._update_window_commands()
-            return
-        self._library_window.toggle_pane(SIDEBAR_PANEL)
+        self.act_close_tab.setEnabled(not (imports is not None and imports.sheet_in_front()))
+
+    def _import_tab_shown(self) -> bool:
+        tab = self._imports_host.tab if self._imports_host is not None else None
+        return tab is not None and self.tabs.currentWidget() is tab
 
     def _imports_in_front(self):
-        """The Imports window while it is the window in front, or one of its
-        sheets or alerts is (CP2 review L-a: with a sheet up, Edit > Undo
-        undid text in the document behind). It has no menu bar of its
-        own: the app's Edit commands act on it then, as a Mac app's menu
-        bar acts on its key window."""
-        imports = getattr(self, "_imports", None)
-        window = imports.window() if imports is not None else None
-        if window is None:
-            return None
-        active = QApplication.activeWindow()
-        while active is not None:
-            if active is window:
-                return window
-            active = active.parentWidget()
-        return None
+        """The Import tab while it is in front, also under one of its sheets
+        or alerts (CP2 review L-a: with a sheet up, Edit > Undo undid text
+        in the document behind): the Edit commands act on it then."""
+        host = self._imports_host
+        return host.in_front() if host is not None else None
 
     def _undo(self):
-        """Edit > Undo, for what has the focus: the Imports window when it
+        """Edit > Undo, for what has the focus: the Import tab when it
         is in front (Undo Skip there), a text field (the find field, a
         dialog's About field: each takes its own, as its keys do), or the
         document."""
@@ -8567,7 +8545,8 @@ class MainWindow(QMainWindow):
         for action in self.act_table_commands:
             action.setEnabled(in_table or sheet is not None
                               and not action.objectName().endswith("delete_table"))
-        self.act_select_all.setEnabled(bool(kind) or sheet is not None)
+        self.act_select_all.setEnabled(bool(kind or sheet is not None
+                                            or self._import_tab_shown()))
         self._update_photo_commands()
         # A sheet takes the Edit menu's commands (Undo and Redo by its steps,
         # Cut, Copy, Paste and Delete by its cells) and Format > Sheet.
@@ -8587,6 +8566,8 @@ class MainWindow(QMainWindow):
         pdf = self._pdf_in_use() is not None
         for action in (self.act_find, self.act_find_next, self.act_find_prev):
             action.setEnabled(bool(kind) and not reading or pdf)
+        if self._import_tab_shown():
+            self.act_find.setEnabled(True)              # its search field
         self.act_replace.setEnabled(bool(kind) and not reading)
         # Save As makes a copy of what is edited here: a document or a sheet.
         self.act_save_as.setEnabled(bool(kind) or sheet is not None)
@@ -8921,9 +8902,8 @@ class MainWindow(QMainWindow):
         self._redraw_media_cards()
         for banner in getattr(self, "_tab_conflict_banners", {}).values():
             banner.apply_theme(self.is_dark_theme)
-        imports_window = getattr(self, "_imports", None) and self._imports.window()
-        if imports_window is not None:
-            imports_window.apply_theme(self.is_dark_theme)
+        if self._imports_host is not None:
+            self._imports_host.apply_theme(self.is_dark_theme)
         for name in ("_settings_window", "_shortcuts_window"):
             window = getattr(self, name, None)
             if window is not None:
@@ -8945,20 +8925,17 @@ class MainWindow(QMainWindow):
         self._set_theme(scheme != Qt.ColorScheme.Light)
 
     def _toggle_fullscreen(self, *_args):
-        """The window in front goes full screen, as View > Enter Full Screen
-        does in every Mac app (with the Imports window in front, that one:
-        CP2 review L-a), or back to the size it had (a maximized window
-        comes back maximized)."""
-        window = self._imports_in_front() or self
-        window.setWindowState(window.windowState() ^ Qt.WindowState.WindowFullScreen)
+        """The window goes full screen, as View > Enter Full Screen does in
+        every Mac app, or back to the size it had (a maximized window comes
+        back maximized)."""
+        self.setWindowState(self.windowState() ^ Qt.WindowState.WindowFullScreen)
         self._name_full_screen()
 
     def _name_full_screen(self, *_args) -> None:
-        """Enter Full Screen or Exit Full Screen, for the window in front."""
+        """Enter Full Screen or Exit Full Screen."""
         if hasattr(self, "act_fullscreen"):
-            window = self._imports_in_front() or self
             self.act_fullscreen.setText(
-                _("Exit Full Screen") if window.isFullScreen() else _("Enter Full Screen"))
+                _("Exit Full Screen") if self.isFullScreen() else _("Enter Full Screen"))
 
     def changeEvent(self, event):  # noqa: N802, Qt's name
         super().changeEvent(event)
@@ -9675,7 +9652,7 @@ class MainWindow(QMainWindow):
             viewer = self._reader_from_widget(self.tabs.widget(i))
             if viewer is not None:
                 viewer.save_view_state()
-        # Publish any pending changes to the list of sources before the
+        # Publish any pending changes to the list of websites before the
         # signer and the relay sockets go away, waiting a few seconds at
         # most: a key kept here signs on a later turn of the event loop,
         # and what does not arrive in time is sent on the next launch.
@@ -9687,7 +9664,7 @@ class MainWindow(QMainWindow):
                 # typed now could be kept, so the window takes no more
                 # input while it says what it finishes (engine review M2).
                 self.setEnabled(False)
-                self.status.showMessage(_("Saving your list of sources…"), nostr=True)
+                self.status.showMessage(_("Saving your list of websites…"), nostr=True)
                 imports.subscriptions.wait_until_settled(QUIT_SYNC_WAIT_MS)
             # The inbox closes and its lock goes, so the next start (or a
             # second MyEditor) finds it free.
@@ -9825,14 +9802,13 @@ class MainWindow(QMainWindow):
         publishing and importing, which begin with an account, stay
         available, and so do the way to one and the membership. Back Up and
         Move Key also need the key on this computer. A document command
-        dimmed while the Imports window is in front gets its new state when
-        that window goes."""
+        dimmed while the Import tab is in front gets its new state when
+        another tab comes."""
         if not hasattr(self, "commands"):
             return
         current = self._profile_store.default()
         active = self.nostr_state.active
-        dimmed = getattr(self, "_document_commands_dimmed", False)
-        kept = self.__dict__.setdefault("_dimmed_were_enabled", {})
+        dimmed, kept = self._document_commands_dimmed, self._dimmed_were_enabled
         for command in self.commands.commands(NOSTR):
             if not command.nostr:
                 continue
@@ -10212,64 +10188,11 @@ class MainWindow(QMainWindow):
         """Publish > EINUNDZWANZIG Membership."""
         self._membership.open_window()
 
-    def _open_imports_window(self) -> None:
-        """Publish > Import Posts: the websites, their posts, and the open
-        one. Without an account it asks for the name first. When imports
-        cannot be kept here, it says so; after such a problem it tries once
-        more first, so whatever the message asked to fix (a folder, a full
-        disk, another program) counts."""
-        imports = self._imports
-        if not imports.bound and imports.problem:
-            imports.retry()
-        if imports.bound:
-            imports.open_window()
-        elif imports.problem:
-            inform(self, title=_("Import isn’t available right now"), message=imports.problem,
-                   is_dark=self.is_dark_theme, nostr=True)
-        else:
-            self._with_account(self._open_imports_window)
-
-    def _update_imports_row(self, *_args) -> None:
-        """What the Drafts panel's Imports row says."""
-        imports = self._imports
-        job = imports.activity()
-        action = ""
-        if job is not None and not imports.read_only:
-            if job.status == "running":
-                action = "pause"
-            elif job.status == "paused":
-                action = "resume"
-            elif job.status == "partial":
-                action = "retry"
-        self._drafts_panel.set_imports_state(
-            available=imports.bound, new_posts=imports.counts().inbox,
-            activity=activity_line(job), action=action)
-
-    def _resume_import(self) -> None:
-        job = self._imports.activity()
-        if job is not None:
-            self._imports.resume_import(job.id)
-
-    def _make_imports_window(self, controller):
-        """The Imports window, remembered in settings.json between runs."""
-        window = ImportsWindow(
-            controller, dark=self.is_dark_theme,
-            load_settings=lambda: load_settings().get(IMPORTS_SETTINGS_KEY) or {},
-            save_settings=lambda value: save_setting(IMPORTS_SETTINGS_KEY, value),
-            open_url=lambda url: self._open_external(url.toString()),
-            show_drafts=self._show_drafts_from_imports, badge=self._imports_badge)
-        # The Edit menu says what it acts on there (Undo Skip, a sheet's field).
-        window.edit_changed.connect(self._update_undo_redo_buttons)
-        window.edit_changed.connect(self._update_clipboard_commands)
-        return window
-
-    def _show_drafts_from_imports(self) -> None:
-        """Show Drafts, after an import: this window, and in its Drafts
-        panel what was imported."""
+    def _show_drafts_arriving(self) -> None:
+        """The drafts an import makes: the Drafts panel beside its tab,
+        with what was imported open and in sight."""
         self._show_drafts_panel()
         self._drafts_panel.show_imported()
-        self.raise_()
-        self.activateWindow()
 
     def _on_nostr_profile_connected(self, profile: Profile):
         # New (or re-connected) profile becomes the active one.
@@ -11765,7 +11688,7 @@ class MainWindow(QMainWindow):
         action = getattr(self, "act_nostr_submit", None)
         state = getattr(self, "nostr_state", None)
         if action is not None and state is not None \
-                and not getattr(self, "_document_commands_dimmed", False):
+                and not self._document_commands_dimmed:
             action.setEnabled(bool(state.active
                                    and self._can_be_an_article(self.current_editor())))
 
