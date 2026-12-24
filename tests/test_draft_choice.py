@@ -19,6 +19,7 @@ the person being asked.
 
 import json
 import os
+import re
 import sys
 
 import pytest
@@ -138,6 +139,13 @@ count = len(saved)
 w.act_save.trigger()
 r["key"] = [len(saved) - count, told[-1]]
 
+# Not all drafts are known: a relay has not told all it holds.
+w._draft_store.set_unread(True)
+tab("<h1>A way home</h1><p>By train.</p>")
+w.act_save.trigger()
+r["unread"] = saved[-1].identifier
+w._draft_store.set_unread(False)
+
 # Nothing to save is said without asking where to.
 tab("")
 w._save_in_the_account(w.current_editor())
@@ -199,6 +207,8 @@ def test_a_text_is_saved_in_the_account_without_questions_about_its_kind(tmp_pat
     assert r["article"] == ["ARTICLE", "a-trip", ""]
     assert r["again"] == [0, "a-trip"] and r["name"].endswith("A trip")
     assert r["same_title"] == "a-trip-2"
+    # Another draft may be called so: an address that can't be its.
+    assert re.fullmatch("a-way-home-[2-9a-z]{4}", r["unread"])
     assert r["key"] == [0, "This text contains a secret key"]
     assert r["empty"] == "There is nothing to save yet"
     assert r["grown_before"] == []

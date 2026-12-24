@@ -137,6 +137,7 @@ class DraftStore(QObject):
         # (NIP-37) replaces only what it supersedes (NIP-01).
         self._deleted: Dict[str, tuple] = {}
         self._is_loading: bool = False
+        self._unread: bool = False
 
     # -- read --------------------------------------------------------------
 
@@ -147,6 +148,12 @@ class DraftStore(QObject):
     @property
     def is_loading(self) -> bool:
         return self._is_loading
+
+    @property
+    def is_whole(self) -> bool:
+        """Whether these are all of the account's drafts: read to the end on
+        every relay they are kept on. One that didn't answer may hold more."""
+        return not self._is_loading and not self._unread
 
     def __iter__(self) -> Iterator[DraftRecord]:
         return iter(self._records.values())
@@ -186,6 +193,7 @@ class DraftStore(QObject):
     def reset(self) -> None:
         """Clear all records and emit ``cleared``."""
         self._deleted.clear()
+        self._unread = False
         if not self._records and not self._is_loading:
             # Still emit cleared so panels in an inconsistent state can
             # reconcile cheaply.
@@ -202,6 +210,10 @@ class DraftStore(QObject):
             return
         self._is_loading = loading
         self.loading_state_changed.emit(loading)
+
+    def set_unread(self, unread: bool) -> None:
+        """Whether a relay has not told all it holds (DraftSync)."""
+        self._unread = unread
 
     # -- mutation: inbound from DraftSync ---------------------------------
 

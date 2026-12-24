@@ -343,6 +343,7 @@ from nostr.key_vault import KeyVault
 from nostr.account_controller import AccountController
 from nostr.draft_choice import (
     StashChoice, StashKind, free_link_name, loses_formatting, reads_as_article,
+    unlisted_link_name,
 )
 from nostr.ui.media_library_dialog import MediaLibraryDialog, format_size
 from nostr.ui.media_saver import MediaSaver, save_failure, saves_failure
@@ -13082,7 +13083,8 @@ class MainWindow(QMainWindow):
 
     def _draft_choice(self, ed, profile: Profile) -> StashChoice:
         """What the text is saved as (_is_article), and where. A new
-        article's address is made of its title, a free one."""
+        article's address is made of its title, a free one: while not all
+        drafts are known, one that can't be another's."""
         prior: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
         was_article = prior is not None and prior.inner_kind == INNER_KIND_LONG_FORM
         details = self._article_details_of(ed)
@@ -13094,10 +13096,14 @@ class MainWindow(QMainWindow):
             author = profile.user_pubkey
             title = details.title or default_title(self._publish_text(ed, "markdown"))
             made = self._link_name_for_file(getattr(ed, "_file_path", None), author)
-            identifier = made if made and self._first_publications.get(author, made) else \
-                free_link_name(slugify(title) or made or slugify(_("Untitled")),
-                               lambda name: name in self._draft_store
-                               or bool(self._first_publications.get(author, name)))
+            if made and self._first_publications.get(author, made):
+                identifier = made
+            else:
+                name = slugify(title) or made or slugify(_("Untitled"))
+                identifier = free_link_name(
+                    name if self._draft_store.is_whole else unlisted_link_name(name),
+                    lambda taken: taken in self._draft_store
+                    or bool(self._first_publications.get(author, taken)))
         return StashChoice(StashKind.ARTICLE, identifier,
                            details.title or (prior.title if was_article else ""),
                            details.summary)
