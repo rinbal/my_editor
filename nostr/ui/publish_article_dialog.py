@@ -574,6 +574,7 @@ class PublishArticleDialog(QDialog):
             copy_maker=self._copy_maker, private_library=self._private_library,
             profile=self._account.profile, saver=self._media_saver, is_dark=self._is_dark)
         self._cover.picture_changed.connect(self._refresh_card)
+        self._cover.picture_changed.connect(self._grow)     # it says its size, too
         # A cover on its way up is waited for: published now, it would be
         # missing.
         self._cover.uploading_changed.connect(lambda _up: self._refresh_publish_enabled())
