@@ -309,15 +309,15 @@ class PublishedList(QObject):
         return next((item for item in self._items if item.id == event_id), None)
 
     def is_gone(self, article: PublishedItem) -> bool:
-        """Whether an article of the account that was published once is not
-        out there any more: a deletion covers it, or the relays, all of
-        them asked, have no version of it."""
-        if self._state != READY or article.pubkey != self._author():
+        """Whether an article of the account that was published once was
+        deleted since: a deletion covers it and no newer version is out.
+        That the relays asked have none of it proves nothing (one keeps
+        only so many, another was never asked), and a text called private
+        while readers have it would be the worse mistake."""
+        if article.pubkey != self._author() or any(
+                item.address == article.address for item in self._items):
             return False
-        if any(item.address == article.address for item in self._items):
-            return False
-        return not self._partial or any(request.covers(article.event)
-                                        for request in self._known_requests())
+        return any(request.covers(article.event) for request in self._known_requests())
 
     def site_of(self, article: PublishedItem) -> Optional[PublishedItem]:
         """The curation (a Standup site) ``article`` is read in: of the

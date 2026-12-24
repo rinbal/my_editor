@@ -15,6 +15,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from nostr.deletion import DeletionRequest  # noqa: E402
 from nostr.draft_store import DraftStore  # noqa: E402
 from nostr.drafts import build_inner_event  # noqa: E402
 from nostr.listed_once import ListedOnce  # noqa: E402
@@ -76,10 +77,11 @@ def test_a_public_article_is_listed_once(qapp):
     assert not published.is_gone(gone)
     published._sent_events.clear()
     published._rebuild()
+    assert not published.is_gone(gone)              # not found is not deleted
+    published._sent_requests[PK] = {"d": DeletionRequest(
+        "d" * 64, PK, OUT + DAY, addresses=frozenset({gone.address}))}
     assert published.is_gone(gone)
-    published._partial = True                       # a relay did not answer: not known
-    assert not published.is_gone(gone)
-    published._partial = False
+    published._sent_requests.clear()
     published.add(article("We went by train.", OUT + DAY, "f"))
     # Published cannot stand for it: it is a draft again.
     published._state = UNREACHABLE
