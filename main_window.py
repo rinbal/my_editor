@@ -7925,7 +7925,9 @@ class MainWindow(QMainWindow):
         needle = self.findbar.text()
         if not needle:
             return
-        if needle != self._last_search_text:
+        if needle != self._last_search_text or self._find_refresh.isActive():
+            # (Typed just now: the matches found before are not where they were.)
+            self._find_refresh.stop()
             self._update_search_matches(needle)
             self._last_search_text = needle
         if not self._search_matches:
