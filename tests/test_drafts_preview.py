@@ -42,6 +42,7 @@ from nostr.profiles import Profile
 from nostr.ui import drafts_preview as dp
 from nostr.ui.drafts_common import THEME_TOKENS
 from nostr.ui.drafts_panel import DraftsPanel, _accessible_row_text
+from nostr.ui.preview_parts import ActionBar, PreviewAction
 from nostr.ui.thumbnail_loader import ThumbnailLoader
 from tests.blossom_fakes import FakeNam, FakeReply
 from tests.widget_lifetime import delete_new_windows
@@ -1773,6 +1774,20 @@ def test_the_full_preview_moves_with_its_row_as_the_list_scrolls(panel):
     assert controller.shown_anchor() == before
 
 
+def test_the_commands_of_the_next_preview_are_shown_whole(qt_app):
+    """Moving on to the next draft fills the bar while it is on screen; it
+    asks for the width its commands need at once."""
+    bar = ActionBar()
+    actions = (PreviewAction("publish", "Ver\u00f6ffentlichen \u2026"),
+               PreviewAction("open", "Weiter bearbeiten", primary=True))
+    bar.set_actions(actions)
+    bar.show()
+    needed = bar.sizeHint().width()
+    bar.set_actions(actions)
+    assert bar.sizeHint().width() == needed
+    bar.close()
+
+
 # --------------------------------------------------------------------------- #
 # Detaching the full preview into a window                                    #
 # --------------------------------------------------------------------------- #
@@ -1832,7 +1847,6 @@ def test_dragging_the_full_preview_by_its_header_detaches_it(panel):
 def test_the_full_preview_is_never_narrower_than_its_commands():
     """German labels (Veröffentlichen…, Weiter bearbeiten) are longer: the
     preview grows to show its buttons whole rather than clip them."""
-    from nostr.ui.preview_parts import PreviewAction
     popover = dp.PreviewPopover(is_dark=True)
     actions = (PreviewAction("publish", "Veröffentlichen…"),
                PreviewAction("open", "Weiter bearbeiten eines sehr langen Entwurfs",

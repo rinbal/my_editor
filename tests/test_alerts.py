@@ -388,3 +388,14 @@ def test_no_stock_message_box_calls_are_left_in_the_app():
             if re.search(r"\bQMessageBox\s*[.(]", line):
                 offenders.append(f"{path.relative_to(ROOT)}:{number}: {line.strip()}")
     assert offenders == []
+
+
+def test_a_long_message_is_shown_whole_over_stacked_buttons(qt_app):
+    # Its height was worked out at the width the words would like.
+    alert = alerts.Alert(
+        None, title="Upload 1 file to publish? " + "~" * 13,
+        message="Readers see it once it is on your media servers. " * 3 + "~" * 48,
+        buttons=(alerts.Button("Upload and Publish it for Everyone", 1, alerts.DEFAULT),
+                 alerts.Button("Cancel and Keep it Private", None, alerts.CANCEL)))
+    alert.adjustSize()
+    assert alert.height() >= alert.layout().totalHeightForWidth(alert.width())

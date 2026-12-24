@@ -520,6 +520,12 @@ class ActionBar(QWidget):
             self.buttons[action.key] = button
             if action.primary:
                 self.primary = button
+        # Shown now, not by the next turn of the event loop: until then the
+        # bar has no width, and the next draft's preview was cut to fit it.
+        for index in range(self._row.count()):
+            widget = self._row.itemAt(index).widget()
+            if widget is not None:
+                widget.show()
         self.apply_theme(self._is_dark)
 
     def _on_menu(self, entry) -> None:
