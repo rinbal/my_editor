@@ -380,6 +380,9 @@ class TestWhatExistsAlready:
         assert jobs.kwargs == []
         job = controller.activity()
         assert (job.status, job.error) == ("paused", "Couldn't check your existing drafts.")
+        # Said where the person looks, with the button that tries again.
+        assert win.banner.label.text() == "Couldn't check your existing drafts."
+        assert win.banner.action.text() == "Resume"
         win._show_job_card()
         assert "Couldn't check your existing drafts." in win.job_card.problem.text()
         win.job_card.hide()

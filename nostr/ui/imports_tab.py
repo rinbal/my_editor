@@ -277,8 +277,10 @@ class ImportsTab(QWidget):
         self._checked_once: set = set()
         # The posts chosen when an account was asked for.
         self._asked_for: set = set()
-        # Whether an import ran when it was last looked at.
+        # Whether an import ran when it was last looked at, and why it
+        # paused, when that was not the person's doing.
         self._importing = False
+        self._paused_by = ""
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
         self._search_timer.setInterval(SEARCH_DELAY_MS)
@@ -1081,19 +1083,20 @@ class ImportsTab(QWidget):
         self.posts.model_.set_progress(busy, failed)
         self._update_actions()
         ran, self._importing = self._importing, job is not None and job.status in RUNNING
-        if controller.import_to_finish() is None:
+        waits = controller.import_to_finish()
+        if waits is None:
             self.banner.take_back("resume")
-        elif ran or self.banner.offers("resume"):
-            self.say_unfinished(why=ran)
+        elif ran:
+            self._paused_by = waits.error
+        if ran or self.banner.offers("resume"):
+            self.say_unfinished()
 
-    def say_unfinished(self, *, why: bool = False) -> None:
-        """What is left of an import that waits, and the button that goes on
-        with it. ``why``: it paused just now, so its reason is said, if it
-        has one of its own."""
+    def say_unfinished(self) -> None:
+        """What is left of an import that waits, or why it paused just now,
+        and the button that goes on with it."""
         job = self._controller.import_to_finish()
         if job is not None:
-            self.banner.say(job.error if why and job.error else left_text(job),
-                            _("Resume"), "resume")
+            self.banner.say(self._paused_by or left_text(job), _("Resume"), "resume")
 
     def show_unfinished(self) -> None:
         """The posts of the import that waits, and what is left of it. Its
