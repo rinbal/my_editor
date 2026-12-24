@@ -39,7 +39,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytest import MonkeyPatch
 import theme
-from tests.test_imports_window import controller_for, fill, ImportsWindow
+from nostr.ui.imports_tab import ImportsTab
+from tests.test_imports_tab import controller_for, fill
 from tests.test_publish_sheets import article
 from tests.test_drafts_panel import healthy_store, make_profile
 from tests.test_media_library import FakeLoader, FakeStore, media
@@ -126,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
         folder.mkdir()
         controller = controller_for(folder)
         fill(controller)
-        imports = ImportsWindow(controller, load_settings=lambda: {}, save_settings=lambda _: None)
+        imports = ImportsTab(controller)
         imports.apply_theme(dark)
         imports.resize(1180, 760)
         capture(imports, "imports", dark)
@@ -194,7 +195,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
             from nostr.ui.connect_dialog import ConnectDialog
             capture(ConnectDialog(FakePool(), ProfileStore(folder / "connect.json"), is_dark=dark), "connect", dark)
             from nostr.ui.account_windows import BackupAccountWindow, CreateAccountWindow, RestoreAccountWindow
-            capture(CreateAccountWindow(store=None, vault=None, connect_signer=lambda *args, **kw: None, is_dark=dark), "create-account", dark)
+            capture(CreateAccountWindow(store=None, vault=None, is_dark=dark), "create-account", dark)
             capture(RestoreAccountWindow(store=None, vault=None, is_dark=dark), "restore-account", dark)
             capture(BackupAccountWindow(secret=b"\x01" * 32, is_dark=dark), "backup-account", dark)
             from nostr.ui.cover_crop_dialog import CoverCropDialog
@@ -209,9 +210,8 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
             reader.apply_theme(dark)
             reader.set_image(illustration())
             capture(reader, "reader", dark)
-            from nostr.ui.imports_sheets import FollowSheet, FileSheet, LinkSheet
-            for name, cls in (("follow-source", FollowSheet), ("import-file", FileSheet), ("import-link", LinkSheet)):
-                capture(cls(controller, dark=dark), name, dark)
+            from nostr.ui.imports_sheets import ImportSheet
+            capture(ImportSheet(controller, dark=dark), "import-question", dark)
             from nostr.ui.imports_actions import OptionsPopover
             options = OptionsPopover()
             options.show_choices(copy=True, full=None, has_images=True)
@@ -242,7 +242,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
             capture(review, "review-images", dark)
             from nostr.ui.imports_source_settings import SourceSettingsSheet
             from nostr.imports.feed_list import source_key
-            from tests.test_imports_window import JOURNAL
+            from tests.test_imports_tab import JOURNAL
             capture(SourceSettingsSheet(controller, source_key(JOURNAL), dark=dark), "source-settings", dark)
             from nostr.ui.imports_activity import JobCard
             from tests.test_imports_progress import job, row
