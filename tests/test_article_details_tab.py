@@ -40,6 +40,7 @@ import workspace  # noqa: E402
 import workspace_restore  # noqa: E402
 from editor import HtmlEditor  # noqa: E402
 from nostr.article_details import ArticleDetails, hashtags_from  # noqa: E402
+from tests.media_fakes import NoDraftMedia  # noqa: E402
 
 PK = "ab" * 32
 DRAFT_TAGS = [["d", "my-post"], ["title", "From the draft"], ["summary", "Drafted"],
@@ -102,12 +103,15 @@ def test_saving_the_draft_again_takes_the_tabs_title_and_details():
     window._set_article_details(ed, OWN)
     sent = []
     profile = types.SimpleNamespace(user_pubkey=PK)
+    window._profile_store = types.SimpleNamespace(default=lambda: profile)
     window._publish_text = lambda _ed, _flavor: "The text."
+    window._publish_payload = lambda _ed, _flavor, keep_local: ("The text.", [])
+    window._draft_media = NoDraftMedia()
+    window._cover_sent = lambda _ed, image: image
     window._is_article = types.MethodType(MainWindow._is_article, window)
     choice = MainWindow._draft_choice(window, ed, profile)
     assert (choice.identifier, choice.title, choice.summary) == (
         "my-post", "Set in the tab", "Own summary")
-    window._profile_store = types.SimpleNamespace(default=lambda: profile)
     window._build_inner_for_choice = lambda profile, choice, content, details: (
         MainWindow._build_inner_for_choice(window, profile, choice, content, details=details))
     window._fire_draft_publish_job = lambda _ed, _p, _choice, inner: sent.append(inner)

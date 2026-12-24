@@ -50,7 +50,7 @@ An article's details (title, summary, cover, hashtags, link name, the date it fi
 
 ## Audio and video
 
-`Insert > Audio or Video…` makes the file an asset of the document, as a picture is (`AssetManager.adopt_media`: named by its hash, uploaded through the asset queue, kept through a crash or a restart), shown as a card (`nostr/ui/media_card.py`). Its type comes from one table (`media_files.py`), never the system's. Once uploaded it is written as its address, with its extension so readers can tell audio from video (`media_files.address_with_extension`), and described by an `imeta` tag (NIP-92: its type, hash and size); until then it is written nowhere, nothing is published while one is in the text, and a file saved meanwhile is edited again when the upload is done. It stays a paragraph of its own however it comes in (`HtmlEditor._set_media_apart` for pastes and drops).
+`Insert > Audio or Video…` makes the file an asset of the document, as a picture is (`AssetManager.adopt_media`: named by its hash, uploaded through the asset queue, kept through a crash or a restart), shown as a card (`nostr/ui/media_card.py`). Its type comes from one table (`media_files.py`), never the system's. Once uploaded it is written as its address, with its extension so readers can tell audio from video (`media_files.address_with_extension`), and described by an `imeta` tag (NIP-92: its type, hash and size); until then only a draft holds it, as an encrypted copy (below), nothing is published while one is in the text, and a file saved meanwhile is edited again when the upload is done. It stays a paragraph of its own however it comes in (`HtmlEditor._set_media_apart` for pastes and drops).
 
 ## Relays and routing
 
@@ -87,6 +87,28 @@ Where drafts are kept is itself a NIP-37 setting on the person's relays, encrypt
 - A draft saved with an earlier version of MyEditor keeps the end date it was saved with (90 days after that save) until you save it again. The Drafts list shows that date in the draft's row ("Removed on ... unless you save it again"); open the draft and save it to keep it.
 - Notes are tagged with a private UUID; articles use a stable link name, so the draft and its eventual published article share the same address.
 - Deleting a draft publishes an empty replacement so your other devices see it removed; it never expires, so a relay that kept an old copy cannot bring the draft back.
+
+### Files in a draft
+
+A picture, sound or film in a document is an asset, named `myeditor-asset:<sha256>` (`picture_names.py`), and so is a cover chosen in Article Details. Saving a draft uploads an encrypted copy of each and writes a reference into the draft's text; only publishing uploads the file itself.
+
+**The file** is SMF1, the format of [submissions](standup-submissions.md) (`nostr/standup/crypto.py`): AES-256-GCM in chunks, a new random key for each file, the header, the place of each chunk and the end bound in. It is about 3 KB larger than a 100 MB film. It is uploaded as `application/octet-stream`, under its own SHA-256, with no name.
+
+**The reference** stands where the public address would, in the draft's NIP-44 content (and its `image` tag):
+
+```
+![The sea](https://media.example/<sha256 of the encrypted file>#enc=smf1&key=<key>&ox=<sha256 of the file>&m=image/png&size=20481)
+```
+
+`ox`, `m` and `size` mean what they do in NIP-17's kind 15; `xs` names further servers, `name` a file's name. It is an ordinary address in ordinary Markdown because that is what other apps, and older versions of MyEditor, keep letter for letter when they save the draft again. The key is in the fragment, which is never sent to a server (RFC 3986, 3.5). NIP-92's `imeta` was the other choice: an app that saves the text without the tags it does not know would have lost the key, and with it the picture.
+
+`nostr/draft_files.py` is the only place that reads and writes references. Parsing a draft turns them back into asset names at once, so no document, clipboard, export, crash record or search ever holds a key; the keys stay in the draft's record in memory. `nostr/media/draft_copies.py` encrypts, sends, fetches and opens; it checks the hash of the encrypted file, every chunk, and the hash of the file. `nostr/ui/draft_media.py` ties that to the window.
+
+**Guards.** `refs.signing_refusal` refuses to sign any event that names an asset or carries a reference, whoever built it; a submission refuses it too (`standup/drafting.py`). Saving as a file, exporting and submitting wait for files that are still on their way.
+
+**What it does not hide**: that an account stores encrypted files, how large they are, and when and from where they are fetched. Whoever opens the draft has its keys: NIP-44 has no forward secrecy, so a leaked secret key opens old drafts and their files alike.
+
+**Deleting** a draft deletes its copies (BUD-02) once a relay has taken the deletion, except those another draft names, or an open tab still waits for, and only while every draft could be read. Copies of files taken out of a draft, or published since, stay.
 
 ## Media (Blossom)
 

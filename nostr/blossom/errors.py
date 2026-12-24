@@ -71,6 +71,8 @@ class ERROR_CODES:
     # No server could list the person's files, for a reason of its own
     # (not the connection, not the signer, not a refusal of the account).
     LIST_FAILED = "LIST_FAILED"
+    # A file of a draft that none of its servers holds any more.
+    FILE_GONE = "FILE_GONE"
 
 
 # One sentence per code: what happened, then what to do about it
@@ -138,6 +140,10 @@ _FRIENDLY = {
     ),
     ERROR_CODES.LIST_FAILED: _(
         "Your media servers didn’t list your files: try again later."
+    ),
+    ERROR_CODES.FILE_GONE: _(
+        "This file isn’t on your media servers any more: delete it from the text and insert "
+        "it again."
     ),
 }
 

@@ -1853,11 +1853,12 @@ class DraftsPanel(QFrame):
         """
         self._preview.set_image_loader(loader)
 
-    def set_preview_pictures(self, lookup, arrived=None) -> None:
+    def set_preview_pictures(self, lookup, arrived=None, play=None) -> None:
         """Where the full preview finds the pictures in a draft's text, and
         the signal naming one that arrived (PreviewController.set_pictures);
-        None, the default, shows frames and fetches nothing."""
-        self._preview.set_pictures(lookup, arrived)
+        None, the default, shows frames and fetches nothing. ``play``
+        plays its audio and video."""
+        self._preview.set_pictures(lookup, arrived, play)
 
     # -- preview host: the four questions the controller asks --------------
 

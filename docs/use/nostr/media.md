@@ -25,9 +25,11 @@ Drag a tile onto a document to put it there.
 
 ## Who can see a file
 
-Anything you add can be opened by anyone who has its link, as the line at the foot of the library says. That is how media servers work.
+Anything you add here can be opened by anyone who has its link, as the line at the foot of the library says. That is how media servers work.
 
 The pictures of your drafts and the files some other apps keep privately are encrypted. Those carry a small lock in the corner ("Only you can see this"). Putting a private picture into a document asks first, then makes a separate public copy without camera and location details. **Stop Sharing** deletes that public copy again; the private original stays.
+
+Pictures, sound and films in your [drafts](drafts.md#pictures-audio-and-video-in-a-draft) are private too, until you publish. Their encrypted copies would only be unreadable tiles, so the library keeps them out of the way: choose **Encrypted Files** in the list of kinds to see them, with the files of texts you submitted to an editorial team.
 
 ## Media servers
 

@@ -23,6 +23,7 @@ unguarded.
 import hashlib
 import os
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -46,8 +47,11 @@ from editor import HtmlEditor
 from export_html import document_to_html  # noqa: E402
 from markdown_writer import document_to_markdown
 from main_window import MainWindow
+from nostr.article_details import ArticleDetails
 from nostr.media.assets import ASSET_SCHEME, AssetIndex, AssetState
+from nostr.media.draft_copies import DraftCopies, opened
 from nostr.media.manager import AssetManager
+from nostr.ui.draft_media import DraftMedia
 
 from tests.media_fakes import (
     GIF_BYTES, PNG_BYTES, FakeBlobStore, FakeUploader, fake_alert,
@@ -91,6 +95,8 @@ class _Window:
     _agree_to_upload = MainWindow._agree_to_upload
     _file_label = staticmethod(MainWindow._file_label)
     _wait_for_uploads = MainWindow._wait_for_uploads
+    _wait_on = MainWindow._wait_on
+    _ask_upload_again = MainWindow._ask_upload_again
     _media_not_uploaded = MainWindow._media_not_uploaded
     _has_images = MainWindow._has_images
     _loses_content_on_save = MainWindow._loses_content_on_save
@@ -115,18 +121,27 @@ class _Window:
             index=AssetIndex(path=cache_dir.parent / "media_assets.json"),
         )
         self._upload_waits = {}
+        self._draft_media = DraftMedia(self, DraftCopies(
+            assets=self._asset_manager, store=self._uploader, loader=self._store,
+            servers=lambda: (), decoder=image_safety.decode_image_bytes))
         self.status = types.SimpleNamespace(showMessage=lambda *a, **context: None, clearMessage=lambda: None)
 
     @staticmethod
     def _editor_widget_index(ed):
         return 0                     # still open
 
+    def _article_details_of(self, _ed):
+        return ArticleDetails()
+
     def finish_upload(self):
         """The media server takes the file being sent."""
-        call = self._uploader.calls[-1]
+        self.take(self._uploader.calls[-1])
+
+    def take(self, call):
         sha = hashlib.sha256(call.body).hexdigest()
         self._uploader.finish(call.name, types.SimpleNamespace(
-            url=f"https://cdn.example/{sha}.png", size=len(call.body), servers=()))
+            url=f"https://cdn.example/{sha}.png", size=len(call.body), servers=(), hash=sha,
+            urls=[{"server": "https://cdn.example", "url": f"https://cdn.example/{sha}"}]))
         QApplication.processEvents()         # what waits is told from the event loop
 
     def fail_upload(self, code="UPLOAD_FAILED"):
@@ -562,7 +577,7 @@ def test_publishing_asks_once_uploads_and_goes_on_by_itself(tmp_path, monkeypatc
     shown, published = _publishing(win, ed, monkeypatch, "Upload and Publish")
 
     assert [d.title for d in shown] == ["Upload 1 file to publish?"]
-    assert shown[0].message == ("“a sketch” is on this computer only. Readers see it once it "
+    assert shown[0].message == ("Until now only you can see “a sketch”. Readers see it once it "
                                 "is on your media servers, where anyone with its link can "
                                 "view it.")
     assert published == [], "not before the file is there"
@@ -681,6 +696,13 @@ def _two_local(win):
     return first, second, _editor_with(first, second)
 
 
+def _events_until(done, seconds=5.0):
+    end = time.monotonic() + seconds
+    while not done() and time.monotonic() < end:
+        QApplication.processEvents()
+    assert done()
+
+
 def _answer(monkeypatch, click):
     box, shown = fake_alert(click=click)
     monkeypatch.setattr(alerts, "Alert", box)
@@ -751,15 +773,18 @@ def test_after_a_refusal_on_the_spot_and_cancel_nothing_more_is_sent(tmp_path, m
 def test_publishing_while_a_draft_is_saved_leaves_the_draft_alone(tmp_path, monkeypatch):
     win = _Window(tmp_path / "cache", profile=object())
     ed = _editor_with(win.local_asset())
-    _answer(monkeypatch, "Upload and Save")
+    shown = _answer(monkeypatch, "Upload and Publish")
     happened = []
 
     win._after_uploads(ed, lambda: happened.append("draft"), draft=True)
     win._after_uploads(ed, lambda: happened.append("publish"))
-    QApplication.processEvents()
-    win.finish_upload()
+    _events_until(lambda: len(win._uploader.calls) == 2)
+    for call in win._uploader.calls:
+        win.take(call)
 
+    _events_until(lambda: len(happened) == 2)
     assert sorted(happened) == ["draft", "publish"]
+    assert [d.title for d in shown] == ["Upload 1 file to publish?"]
 
 
 def test_a_failure_for_a_closed_document_says_nothing(tmp_path, monkeypatch):
@@ -818,16 +843,82 @@ def test_a_copy_already_beside_the_document_is_never_written_over(tmp_path):
     assert link.markdown() == f"[Our song](Doc_media/{song.sha256}.mp3)"
 
 
-def test_saving_a_draft_says_its_files_are_not_encrypted(tmp_path, monkeypatch):
-    win = _Window(tmp_path / "cache", profile=object())
-    box, shown = fake_alert(click="Cancel")
-    monkeypatch.setattr(alerts, "Alert", box)
+# --------------------------------------------------------------------------- #
+# A draft's files stay as private as its text
+# --------------------------------------------------------------------------- #
 
-    win._after_uploads(_editor_with(win.local_asset()), lambda: None, draft=True)
+def _saving(win, ed):
+    saved = []
+    win._after_uploads(ed, lambda: saved.append(True), draft=True)
+    return saved
+
+
+def test_saving_a_draft_asks_nothing_and_sends_its_files_encrypted(tmp_path, monkeypatch):
+    win = _Window(tmp_path / "cache", profile=object())
+    shown = _answer(monkeypatch, None)
+    local = win.local_asset()
+    saved = _saving(win, _editor_with(local))
+
+    _events_until(lambda: win._uploader.calls)
+    sent = win._uploader.calls[0]
+    assert saved == [], "not before the file is there"
+    win.take(sent)
+    _events_until(lambda: saved)
+
+    assert shown == []
+    file = win._draft_media.copies.of([local.sha256])[local.sha256]
+    data = win._asset_manager.resolve_bytes(local.key)
+    assert opened(sent.body, file) == data and data not in sent.body
+    assert (sent.mime_type, sent.submission) == ("application/octet-stream", True)
+    assert file.key.hex() not in sent.name and local.sha256[:16] not in sent.name
+    assert not win._asset_manager.get(local.sha256).is_uploaded, "publishing still has to ask"
+    assert _saving(win, _editor_with(local)) == [True], "saved again, nothing is sent again"
+    assert len(win._uploader.calls) == 1
+
+
+def test_a_draft_whose_file_does_not_go_up_is_not_saved_and_goes_on_with_try_again(
+        tmp_path, monkeypatch):
+    win = _Window(tmp_path / "cache", profile=object())
+    first, second, ed = _two_local(win)
+    saved = _saving(win, ed)
+    _events_until(lambda: win._uploader.calls)
+    win.take(win._uploader.calls[0])
+    _events_until(lambda: len(win._uploader.calls) == 2)
+    shown = _answer(monkeypatch, "Try Again")
+
+    win._uploader.fail(win._uploader.calls[1].name, "NETWORK_UNAVAILABLE")
+    _events_until(lambda: len(win._uploader.calls) == 3)
+
+    assert [d.title for d in shown] == ["Couldn’t upload “photo”"]
+    assert shown[0].message.endswith("The draft was not saved.") and saved == []
+    win.take(win._uploader.calls[2])
+    _events_until(lambda: saved)
+    assert saved == [True] and len(win._uploader.calls) == 3, "the first is not sent twice"
+
+
+def test_servers_that_take_no_encrypted_file_are_the_one_question(tmp_path, monkeypatch):
+    win = _Window(tmp_path / "cache", profile=object())
+    local = win.local_asset()
+    ed = _editor_with(local)
+    shown = _answer(monkeypatch, "Cancel")
+    saved = _saving(win, ed)
+    _events_until(lambda: win._uploader.calls)
+    win._uploader.fail(win._uploader.calls[0].name, "UNSUPPORTED_TYPE")
+    _events_until(lambda: shown)
 
     assert shown[0].title == "Upload 1 file to save the draft?"
-    assert "Your draft is encrypted, the file on your media servers is not" in shown[0].message
-    assert [b.label for b in shown[0].buttons] == ["Cancel", "Upload and Save"]
+    assert shown[0].message == ("Your media servers don’t take encrypted files. Your text stays "
+                                "private, but anyone with the link to “a sketch” can view it.")
+    assert len(win._uploader.calls) == 1 and saved == [], "nothing leaves without a yes"
+
+    shown = _answer(monkeypatch, "Upload and Save")
+    saved = _saving(win, ed)
+    _events_until(lambda: len(win._uploader.calls) == 2)
+    win._uploader.fail(win._uploader.calls[1].name, "UNSUPPORTED_TYPE")
+    _events_until(lambda: len(win._uploader.calls) == 3)
+    win.take(win._uploader.calls[2])
+    _events_until(lambda: saved)
+    assert win._asset_manager.get(local.sha256).is_uploaded and saved == [True]
 
 
 # --------------------------------------------------------------------------- #

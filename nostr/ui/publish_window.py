@@ -12,13 +12,16 @@ pages are PublishArticleDialog and PublishNoteDialog, each complete on its
 own; the window shows one and makes the other when it is first asked for.
 Both stay until the window closes, so nothing typed in one is lost by a
 look at the other. A page that is done (published, or cancelled) closes
-the window with its result.
+the window with its result. Before a page is made for the first time,
+``ready`` sees to what it needs: an article's private cover goes to the
+media servers, which is asked first.
 """
 
 from __future__ import annotations
 
 from typing import Callable, Dict, Optional
 
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
 
@@ -33,10 +36,12 @@ class PublishWindow(QDialog):
     """``make(kind)`` gives the page for AS_ARTICLE or AS_SHORT_POST."""
 
     def __init__(self, make: Callable[[str], QDialog], kind: str, *,
+                 ready: Callable[[str, Callable[[], None]], None] = lambda _kind, go_on: go_on(),
                  is_dark: bool, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         make_sheet(self)
         self._make = make
+        self._ready = ready
         self._is_dark = is_dark
         self.pages: Dict[str, QDialog] = {}
         self.page: Optional[QDialog] = None
@@ -54,7 +59,7 @@ class PublishWindow(QDialog):
             size = page.size()                  # it fitted itself to the window
             page.setParent(self, Qt.WindowType.Widget)
             self._box.addWidget(page)
-            page.head.chosen.connect(self.show_page)
+            page.head.chosen.connect(self._choose)
             page.finished.connect(self.done)
         elif page is not before:
             size = page.size()
@@ -69,6 +74,13 @@ class PublishWindow(QDialog):
             self.resize(size)
         if before is not None:
             page.head.take_focus()
+
+    def _choose(self, kind: str) -> None:
+        if kind in self.pages:
+            self.show_page(kind)
+            return
+        self._ready(kind, lambda: self.show_page(kind)
+                    if shiboken6.isValid(self) and self.isVisible() else None)
 
     def apply_theme(self, is_dark: bool) -> None:
         self._is_dark = is_dark

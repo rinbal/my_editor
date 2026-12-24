@@ -68,7 +68,7 @@ w.show()
 PK = "a1" * 32
 account = types.SimpleNamespace(user_pubkey=PK)
 saved, deleted, asked, told, files = [], [], [], [], []
-w._after_uploads = lambda ed, then, draft=False: then()
+w._after_uploads = lambda ed, then, draft=False, cover=True: then()
 w._save_draft = lambda ed, profile, choice: saved.append(choice)
 w.save_as = lambda *a: files.append("file") or True
 main_window.inform = lambda parent, **kw: told.append(kw["title"])

@@ -25,7 +25,6 @@ from PySide6.QtCore import QObject, QTimer
 from i18n import _
 
 from ..article_details import ArticleDetails, default_title
-from ..publisher import is_publishable_cover
 from ..published import PublishedItem
 from ..reach import Published, Reach, fingerprint
 from .reach_pill import Line, PublishButton, ReachPill, ReachPopover, is_today, when_text
@@ -88,12 +87,12 @@ class ReachHost(QObject):
     def fingerprint_of(self, ed) -> str:
         """What readers would see of the text if it went out now."""
         window = self._window
-        content = window._publish_text(ed, "markdown").rstrip()
+        content = window._publish_payload(ed, "markdown", keep_local=True)[0].rstrip()
         details = window._article_details_of(ed)
         return fingerprint(
             content, title=details.title or default_title(content, window._preview_name),
             summary=details.summary,
-            image=details.image if is_publishable_cover(details.image) else "",
+            image=window._cover_sent(ed, details.image),
             hashtags=details.hashtags)
 
     def reach_of(self, ed) -> Reach:

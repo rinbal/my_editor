@@ -24,6 +24,10 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
 
+from picture_names import parse_asset_key
+
+from .draft_files import by_content
+
 
 class Reach(Enum):
     PRIVATE = "private"
@@ -47,7 +51,14 @@ class Published:
 
 def fingerprint(content: str, *, title: str = "", summary: str = "", image: str = "",
                 hashtags: Iterable[str] = ()) -> str:
-    """What readers see of a text, as one short value to compare."""
-    seen = [" ".join(content.split()), " ".join(title.split()), " ".join(summary.split()),
-            image.strip(), sorted({tag.strip().lstrip("#").lower() for tag in hashtags})]
+    """What readers see of a text, as one short value to compare. A picture
+    is the same one while it is private and once it is public. A cover that
+    can't go out is none."""
+    from .publisher import is_publishable_cover    # which reads articles, as this does
+    cover = by_content(image.strip())
+    if parse_asset_key(cover) is None and not is_publishable_cover(cover):
+        cover = ""
+    seen = [" ".join(by_content(content).split()), " ".join(title.split()),
+            " ".join(summary.split()), cover,
+            sorted({tag.strip().lstrip("#").lower() for tag in hashtags})]
     return hashlib.sha256(json.dumps(seen).encode("utf-8")).hexdigest()[:32]

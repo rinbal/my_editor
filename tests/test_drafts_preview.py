@@ -1914,5 +1914,5 @@ def test_the_full_preview_shows_the_pictures_in_the_text_when_they_come():
 def test_a_panel_built_in_a_test_looks_up_no_pictures():
     panel = DraftsPanel()
     controller = panel._preview
-    assert controller._pictures == (None, None)
+    assert controller._pictures == (None, None, None)
     panel.deleteLater()

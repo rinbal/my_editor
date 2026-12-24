@@ -38,6 +38,7 @@ CO_AUTHOR = ("c" * 64, "wss://relay.example")
 
 class _Submitting(_Window):
     _submission_of = MainWindow._submission_of
+    _cover_sent = MainWindow._cover_sent
     _preview_name = "Untitled"
 
     def __init__(self, cache_dir, details: ArticleDetails, private=()) -> None:

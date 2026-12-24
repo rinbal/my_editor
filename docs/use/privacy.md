@@ -41,8 +41,9 @@ Spell checking uses your system's own checker. Links you click open in your brow
 Publishing is optional, and nothing of it is active until you set up an account or look at a blog to import. Once you have an account, MyEditor talks to the relays and media servers of the Nostr network for the things you use: publishing, drafts, the Media Library and imports.
 
 - Your text is private until you publish it.
-- Drafts, with the pictures, sound and films in them, are encrypted with your own key before they leave the computer. Only you can open them.
+- Drafts, with the pictures, sound and films in them, are encrypted with your own key before they leave the computer. Only you can open them. A media server sees that you store encrypted files, their size and when they are fetched, not what is in them.
+- Pictures of a draft you open stay on this computer, as the pictures of your other documents do, in `~/.config/my_editor/blossom_cache/`. They are not encrypted there.
 - With a key app, your private key never enters MyEditor. An account kept on this computer stores its key in a file only your user account can read.
-- What you add to the Media Library, and the pictures of what you publish, can be opened by anyone who has their link. MyEditor says so wherever you upload.
+- What you publish, or add to the Media Library, can be opened by anyone who has its link. MyEditor says so before it uploads.
 
 [Publish what you write](nostr/README.md) explains each part.

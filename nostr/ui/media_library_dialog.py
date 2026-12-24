@@ -356,8 +356,9 @@ class MediaLibraryDialog(QDialog):
                             ("video", _("Videos")), ("audio", _("Audio")), ("file", _("Files"))):
             self._filter_combo.addItem(label, kind)
         if not self._pick_mode:
-            # Submissions' encrypted files, apart: never offered to insert.
-            self._filter_combo.addItem(_("Submission Files"), "submission")
+            # The encrypted files of drafts and submissions, apart: never
+            # offered to insert.
+            self._filter_combo.addItem(_("Encrypted Files"), "submission")
         self._filter_combo.currentIndexChanged.connect(self._rebuild)
         self._filter_combo.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         bar.addWidget(self._filter_combo)
@@ -537,7 +538,7 @@ class MediaLibraryDialog(QDialog):
         sealed = self._store.submission_state(media.hash)
         if sealed:
             day = _day_of(media)
-            return Tile(key=media.hash, name=_("Encrypted file of a submission"),
+            return Tile(key=media.hash, name=_("Encrypted file"),
                         detail=" · ".join(filter(None, (day, format_size(media.size)))),
                         kind="file", media=media, submission=True)
         if sealed is None:
@@ -994,19 +995,14 @@ class MediaLibraryDialog(QDialog):
         title = (_("Delete “{name}”?").format(name=files[0].name) if len(files) == 1
                  else ngettext("Delete {count} item?", "Delete {count} items?",
                                len(files)).format(count=len(files)))
-        if any(tile.submission for tile in files):
+        if any(tile.submission or tile.unsure for tile in files):
+            # An encrypted file, or not told yet whether it is one. A draft
+            # may not use its copy any more: which one does is not known here.
             message = ngettext(
-                "The editorial team can no longer open this file of your submission. You "
-                "can’t undo this action.",
-                "The editorial team can no longer open these files of your submissions. You "
-                "can’t undo this action.", len(files))
-        elif any(tile.unsure for tile in files):
-            # Not told yet whether it is one: never the plain warning.
-            message = ngettext(
-                "If this is a file of one of your submissions, the editorial team can no "
-                "longer open it. You can’t undo this action.",
-                "If these are files of your submissions, the editorial team can no longer "
-                "open them. You can’t undo this action.", len(files))
+                "If it belongs to one of your drafts or submissions, that can no longer show "
+                "it. You can’t undo this action.",
+                "If they belong to your drafts or submissions, those can no longer show them. "
+                "You can’t undo this action.", len(files))
         elif all(self._visibility.state_of(tile.key) == PRIVATE for tile in files):
             # Another app's private files (Lotus, say): gone from it too.
             message = ngettext(

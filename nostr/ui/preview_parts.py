@@ -413,16 +413,17 @@ class PreviewReader(NostrPreview):
             self.verticalScrollBar().setValue(scroll)
 
     def set_pictures(self, lookup: Optional[Callable[[str], Optional[QImage]]],
-                     arrived=None) -> None:
+                     arrived=None, play=None) -> None:
         """Find the text's pictures with ``lookup`` (a picture by its name,
         None while it is on its way); ``arrived``, a signal naming a picture
-        that came, puts it in its frame. None: frames only."""
+        that came, puts it in its frame. None: frames only. ``play``: what
+        plays the audio or video of a card clicked, by its address."""
         if self._arrived is not None:
             try:
                 self._arrived.disconnect(self._picture_arrived)
             except (RuntimeError, TypeError):
                 pass
-        self._images, self._arrived = lookup, arrived
+        self._images, self._arrived, self._play = lookup, arrived, play
         if arrived is not None:
             arrived.connect(self._picture_arrived)
 

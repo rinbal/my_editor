@@ -71,7 +71,7 @@ The original stays beside your writing as a read-only reference. The reference i
 
 ## Pictures
 
-Pictures you put into a document stay on this computer until you publish, then go to your media servers. In a draft they are as private as its text: only you can open them, on all your devices. **Settings > Upload files: Right Away** makes them public as soon as you add them instead. Camera and location details are removed from a cover before it is uploaded.
+Pictures you put into a document, and a cover you drop into Article Details, are private until you publish, then go to your media servers for everyone. Saved [as a draft](drafts.md#pictures-audio-and-video-in-a-draft), they go there encrypted, for you alone. **Settings > Upload files: Right Away** uploads them as soon as you add them instead. Camera and location details are removed from a cover before it is uploaded.
 
 ## Send a text to an editorial team
 

@@ -36,9 +36,11 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 from i18n import _
+from picture_names import ASSET_KEY
 
 from .article_publication import PUBLICATION_FIELD, ArticlePublication
 from .crypto import NIP44_MAX_PLAINTEXT_LEN
+from .draft_files import DRAFT_FILES, take_in, write_out
 from .private_draft import PRIVATE_DRAFT_FIELD, private_multilingual, without_private_tags
 
 
@@ -145,13 +147,19 @@ def serialize_inner_event(inner: Dict[str, Any]) -> str:
     Uses compact separators and ``ensure_ascii=False`` so the encrypted
     payload is as small as possible. NIP-44 has a 65535-byte plaintext
     cap and long-form articles can approach it.
+
+    The files of the draft (``inner[DRAFT_FILES]``) are named here, and
+    only here, by the addresses that open their encrypted copies
+    (nostr/draft_files.py): what this returns is encrypted and never shown.
     """
+    files = inner.get(DRAFT_FILES) or {}
     # Explicit key whitelist keeps stray fields (e.g. an accidentally
     # populated id/sig from a copy) out of the encrypted payload.
     payload = {
         "kind": int(inner["kind"]),
-        "content": str(inner.get("content", "")),
-        "tags": without_private_tags(list(inner.get("tags", []))),
+        "content": write_out(str(inner.get("content", "")), files),
+        "tags": [[tag[0], write_out(str(tag[1]), files), *tag[2:]] if _is_cover(tag) else tag
+                 for tag in without_private_tags(list(inner.get("tags", [])))],
         "created_at": int(inner["created_at"]),
         "pubkey": str(inner["pubkey"]).lower(),
     }
@@ -162,7 +170,9 @@ def serialize_inner_event(inner: Dict[str, Any]) -> str:
 def parse_inner_event(plaintext: str) -> Dict[str, Any]:
     """Parse a decrypted draft payload back into an inner event dict.
 
-    Returns a dict with the same shape as ``build_inner_event``'s output.
+    Returns a dict with the same shape as ``build_inner_event``'s output,
+    its encrypted files named as a document names its own, and what opens
+    them apart (``DRAFT_FILES``, nostr/draft_files.py): never in the text.
     Raises ``ValueError`` on any malformedness so callers can mark a
     draft row as failed without taking down the whole list refresh. The
     row shows the message, so it is translated.
@@ -189,16 +199,29 @@ def parse_inner_event(plaintext: str) -> Dict[str, Any]:
     # render, see the kind branch in ``set_decrypted``.
     if not all(isinstance(t, list) and all(isinstance(x, str) for x in t) for t in tags):
         raise ValueError(_("draft payload tags must be list[list[str]]"))
+    content, files = take_in(content)
+    named = []
+    for tag in without_private_tags(tags):
+        if _is_cover(tag):
+            cover, its_file = take_in(tag[1])
+            tag, files = [tag[0], cover, *tag[2:]], {**its_file, **files}
+        named.append(tag)
     payload = {
         "kind": kind,
         "content": content,
-        "tags": without_private_tags(tags),
+        "tags": named,
         "created_at": created_at,
         "pubkey": pubkey,
+        DRAFT_FILES: files,
     }
 
     _copy_private_fields(data, payload)
     return payload
+
+
+def _is_cover(tag) -> bool:
+    """An article's cover (NIP-23): the one tag that names a picture."""
+    return len(tag) > 1 and tag[0] == "image"
 
 
 def _copy_private_fields(source: dict, payload: dict) -> None:
@@ -485,7 +508,7 @@ def flatten_markdown_inline(line: str) -> str:
     while a preview snippet has to keep "## sub" and "#tag" because on
     that surface they are the body text, not markup.
     """
-    text = _MD_IMAGE_RE.sub("", str(line or ""))
+    text = ASSET_KEY.sub("", _MD_IMAGE_RE.sub("", str(line or "")))
     text = _MD_IMAGE_REF_RE.sub("", text)
     text = _MD_LINK_RE.sub(r"\1", text)
     text = _MD_LINK_REF_RE.sub(r"\1", text)

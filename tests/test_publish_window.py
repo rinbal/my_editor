@@ -42,7 +42,7 @@ PK = "a1" * 32
 account = Profile(user_pubkey=PK, bunker_pubkey="b2" * 32,
                   bunker_relays=["wss://bunker.example"], local_secret_hex="1" * 64)
 w._profile_store.default = lambda: account
-w._after_uploads = lambda ed, then, draft=False: then()
+w._after_uploads = lambda ed, then, draft=False, cover=True: then()
 r = {}
 
 

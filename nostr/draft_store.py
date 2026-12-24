@@ -29,6 +29,7 @@ from PySide6.QtCore import QObject, Signal
 from i18n import _
 
 from .article_publication import ArticlePublication
+from .draft_files import DRAFT_FILES, DraftFile
 from .private_draft import PRIVATE_DRAFT_FIELD, private_multilingual, without_private_tags
 
 from .drafts import (
@@ -89,6 +90,9 @@ class DraftRecord:
     # successful decryption produces the plaintext.
     ciphertext: str = ""
     publication: Optional[ArticlePublication] = None
+    # What opens the encrypted files its text names, by their own sha256
+    # (nostr/draft_files.py): in this process only, as the text is.
+    files: Dict[str, DraftFile] = field(default_factory=dict, repr=False)
 
     @property
     def is_article(self) -> bool:
@@ -299,6 +303,7 @@ class DraftStore(QObject):
         record.inner_tags = [list(t) for t in without_private_tags(inner.get("tags", [])) if isinstance(t, list)]
         record.standup_multilingual = private_multilingual(inner.get(PRIVATE_DRAFT_FIELD))
         record.publication = ArticlePublication.from_draft(inner)
+        record.files = dict(inner.get(DRAFT_FILES) or {})
         record.state = DraftState.READY
         record.failure_reason = ""
         # We've got the plaintext now, drop the ciphertext to keep the

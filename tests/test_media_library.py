@@ -1366,14 +1366,14 @@ def test_submission_files_are_apart_never_offered_and_deleting_one_warns(tmp_pat
     combo = world.dialog._filter_combo
     combo.setCurrentIndex(combo.findData("submission"))
     assert [(tile.key, tile.name) for tile in tiles(world)] == [
-        (sealed_sha, "Encrypted file of a submission")]
+        (sealed_sha, "Encrypted file")]
     select(world, sealed_sha)
     assert not world.dialog._can_insert() and world.dialog._link_of(tiles(world)[0]) == ""
     alert, shown = fake_alert(click="Cancel")
     monkeypatch.setattr(alerts, "Alert", alert)
     world.dialog._delete()
-    assert shown[0].message == ("The editorial team can no longer open this file of your "
-                                "submission. You can’t undo this action.")
+    assert shown[0].message == ("If it belongs to one of your drafts or submissions, that can "
+                                "no longer show it. You can’t undo this action.")
     picker = build(tmp_path, monkeypatch, store, pick=True)
     assert picker.dialog._filter_combo.findData("submission") == -1
     assert [tile.key for tile in tiles(picker)] == [picture_sha]      # never insertable
@@ -1427,8 +1427,8 @@ def test_on_another_computer_a_submission_file_is_told_before_it_is_offered(tmp_
     alert, shown = fake_alert(click="Cancel")
     monkeypatch.setattr(alerts, "Alert", alert)
     world.dialog._delete()
-    assert shown[-1].message == ("If this is a file of one of your submissions, the editorial "
-                                 "team can no longer open it. You can’t undo this action.")
+    assert shown[-1].message == ("If it belongs to one of your drafts or submissions, that can "
+                                 "no longer show it. You can’t undo this action.")
     nam.settle()
     QApplication.processEvents()                     # laid out again on the next turn
     # Eight bytes asked for, by range, once: then it is in its own group.
@@ -1436,7 +1436,7 @@ def test_on_another_computer_a_submission_file_is_told_before_it_is_offered(tmp_
     assert store.is_submission_file(sha) and tiles(world) == []
     combo = world.dialog._filter_combo
     combo.setCurrentIndex(combo.findData("submission"))
-    assert [(t.key, t.name) for t in tiles(world)] == [(sha, "Encrypted file of a submission")]
+    assert [(t.key, t.name) for t in tiles(world)] == [(sha, "Encrypted file")]
 
 
 def test_on_another_computer_a_plain_byte_stream_is_offered_once_told(tmp_path, monkeypatch):

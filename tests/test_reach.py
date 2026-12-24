@@ -40,6 +40,16 @@ def test_the_fingerprint_is_what_readers_see():
     assert one != fingerprint("A text.", title="T", summary="S", hashtags=("winter", "brot"))
 
 
+def test_a_picture_is_the_same_one_before_and_after_it_is_public():
+    sha = "c" * 64
+    private = fingerprint(f"![Sea](myeditor-asset:{sha})", image=f"myeditor-asset:{sha}")
+    assert private == fingerprint(f"![Sea](https://cdn.example/{sha}.jpg)",
+                                  image=f"https://other.example/{sha}")
+    assert private != fingerprint(f"![Sea](https://cdn.example/{sha}.jpg)")
+    # A cover that cannot go out is none.
+    assert fingerprint("Text.", image="file:///cover.jpg") == fingerprint("Text.")
+
+
 def test_the_record_keeps_the_version_and_older_records_are_read():
     event = {"id": "e" * 64, "pubkey": PK, "created_at": 1_800_000_000, "content": "Text.",
              "tags": [["d", "t"], ["title", "T"], ["published_at", "1700000000"]]}
