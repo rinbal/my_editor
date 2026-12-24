@@ -65,14 +65,20 @@ class ReachHost(QObject):
             record = ArticleDetails.from_published_event(
                 listed.event, first_published=listed.first_published).publication
         if record is not None:
-            return Published(record.author, record.event_id, record.identifier,
-                             record.published_at, record.version_at or record.published_at,
-                             record.digest)
-        first = (window._first_publications.get(author, details.identifier)
-                 if details.identifier and author else None)
-        if first:
-            return Published(author, "", details.identifier, int(first), int(first))
-        return short
+            known = Published(record.author, record.event_id, record.identifier,
+                              record.published_at, record.version_at or record.published_at,
+                              record.digest)
+        else:
+            first = (window._first_publications.get(author, details.identifier)
+                     if details.identifier and author else None)
+            known = (Published(author, "", details.identifier, int(first), int(first))
+                     if first else None)
+        return known if known is not None and not self._is_gone(known) else short
+
+    def _is_gone(self, known: Published) -> bool:
+        return self._window._published.is_gone(PublishedItem({
+            "id": known.event_id, "pubkey": known.author, "kind": 30023, "content": "",
+            "created_at": known.version_at, "tags": [["d", known.identifier]]}))
 
     def _listed(self, author: str, identifier: str) -> Optional[PublishedItem]:
         return next((item for item in self._window._published.items()

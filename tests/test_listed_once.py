@@ -71,6 +71,16 @@ def test_a_public_article_is_listed_once(qapp):
     # A newer version from another device: the draft is older, not a change.
     published.add(article("We went by train.", OUT + DAY, "f"))
     assert once.changes_of(published.items()[0]) is None and not panel._items
+    # Deleted: private again, also for a draft that remembers its record.
+    gone = published.items()[0]
+    assert not published.is_gone(gone)
+    published._sent_events.clear()
+    published._rebuild()
+    assert published.is_gone(gone)
+    published._partial = True                       # a relay did not answer: not known
+    assert not published.is_gone(gone)
+    published._partial = False
+    published.add(article("We went by train.", OUT + DAY, "f"))
     # Published cannot stand for it: it is a draft again.
     published._state = UNREACHABLE
     published.changed.emit()

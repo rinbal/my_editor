@@ -308,6 +308,17 @@ class PublishedList(QObject):
     def item(self, event_id: str) -> Optional[PublishedItem]:
         return next((item for item in self._items if item.id == event_id), None)
 
+    def is_gone(self, article: PublishedItem) -> bool:
+        """Whether an article of the account that was published once is not
+        out there any more: a deletion covers it, or the relays, all of
+        them asked, have no version of it."""
+        if self._state != READY or article.pubkey != self._author():
+            return False
+        if any(item.address == article.address for item in self._items):
+            return False
+        return not self._partial or any(request.covers(article.event)
+                                        for request in self._known_requests())
+
     def site_of(self, article: PublishedItem) -> Optional[PublishedItem]:
         """The curation (a Standup site) ``article`` is read in: of the
         account's curations listing it, the oldest, the identifier breaking
@@ -638,10 +649,13 @@ class PublishedList(QObject):
             target.setdefault(event["id"], event)
             self._seen_on.setdefault(event["id"], set()).update(fetched.relays_of(event["id"]))
 
+    def _known_requests(self) -> List[DeletionRequest]:
+        return [*self._requests.values(),
+                *self._sent_requests.get(self._author(), {}).values()]
+
     def _rebuild(self) -> None:
         """Work out what to show from what is known."""
-        requests = list(self._requests.values())
-        requests += list(self._sent_requests.get(self._author(), {}).values())
+        requests = self._known_requests()
         notes, articles, seen_on = dict(self._notes), dict(self._articles), dict(self._seen_on)
         for event_id, (event, took_it) in self._sent_events.get(self._author(), {}).items():
             (notes if event["kind"] == NOTE_KIND else articles).setdefault(event_id, event)
