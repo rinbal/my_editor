@@ -5393,8 +5393,17 @@ class MainWindow(QMainWindow):
                message=_("“{name}” is not on this computer any more. Insert it again, "
                          "or delete it, to go on.").format(name=missing[0]), nostr=True)
 
-    def _agree_to_upload(self, assets) -> bool:
+    def _agree_to_upload(self, assets, *, alone: bool = False) -> bool:
+        """Asked before a file leaves the computer for everyone to see: to
+        publish the text it is in, or ``alone``."""
         count = len(assets)
+        if alone:
+            name = self._file_label(assets[0])
+            return ask(self, title=_("Upload “{name}”?").format(name=name),
+                       message=_("Until now only you can see it. On your media servers, anyone "
+                                 "with its link can view it."),
+                       buttons=(Button(_("Cancel"), False, CANCEL),
+                                Button(_("Upload"), True, DEFAULT)), nostr=True) is True
         return ask(self,
                    title=ngettext("Upload {count} file to publish?",
                                   "Upload {count} files to publish?", count).format(count=count),
@@ -8826,11 +8835,19 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
 
     def _upload_object(self, editor, name: str) -> None:
+        """Put one file on the media servers as it is, for anyone with its
+        link: asked as publishing asks, once (one that failed was agreed
+        to). A draft's file that is not here yet is fetched first."""
         asset = self._asset_named(editor, name, adopt=True)
         if asset is None:
             self.status.showMessage(_("That file is not on this computer any more."), 5000)
             return
-        self._asset_manager.request_upload(asset.sha256)
+        sha = asset.sha256
+
+        def here() -> None:
+            if asset.upload_state is AssetState.FAILED or self._agree_to_upload([asset], alone=True):
+                self._asset_manager.request_upload(sha)
+        self._draft_media.bring(editor, [sha], here, purpose=sha)
 
 
     # ----------------------------------------------------------------------
