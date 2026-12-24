@@ -415,6 +415,7 @@ class PublishArticleDialog(QDialog):
                                     relay_hint=relay_directory.relay_hint,
                                     can_receive_zaps=can_receive_zaps)
         self._summary_edit.setText(self._details.summary)
+        self._summary_edit.setCursorPosition(0)        # shown from its start
         self._image_edit.setText(self._details.image)
         self._hashtags.set_tags(self._details.hashtags)
         for edit in self._kept_edits():        # those the file keeps: read-only

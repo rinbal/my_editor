@@ -304,8 +304,14 @@ def sheet_stylesheet(is_dark: bool) -> str:
     QLabel#article_cover_preview {{
         border: 1px solid {border}; border-radius: 4px; color: {muted}; font-size: 11px;
     }}
-    /* The scrolling part's bar lies on the sheet, with no band of its own. */
-    QScrollBar:vertical {{ background: transparent; }}
+    /* The scrolling part's bar lies on the sheet, with no band of its own,
+       as thin as the main window's. */
+    QScrollBar:vertical {{ background: transparent; border: none; width: 10px; margin: 0; }}
+    QScrollBar::handle:vertical {{
+        background: {r.edge}; border-radius: 3px; min-height: 24px; margin: 2px;
+    }}
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
     """ + appearance.disclosure_stylesheet(r)
 
 
