@@ -1,0 +1,209 @@
+# SPDX-FileCopyrightText: 2026 rinbal
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Pins who can read a text, as the tab row says it (nostr/reach.py,
+nostr/ui/reach_host.py, reach_pill.py).
+
+  A text is private until it went out, public while it reads as what
+  readers see, and public with changes otherwise. Only the space between
+  words does not count.
+
+  The record of a publication says so on its own, also after a restart
+  and in one written before there was a fingerprint; a newer version in
+  the Published list, from another device, wins over it.
+
+  Without an account in use, in code, and while an editorial team has the
+  text, nothing of it is shown.
+
+  After publishing, the popover opens with the link at hand. A short post
+  that went out as written gives up its draft; an article keeps it. A
+  deleted article is private again.
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from nostr.article_details import ArticleDetails  # noqa: E402
+from nostr.article_publication import ArticlePublication  # noqa: E402
+from nostr.reach import fingerprint  # noqa: E402
+from tests.app_process import run_window_script  # noqa: E402
+
+PK = "a1" * 32
+
+
+def test_the_fingerprint_is_what_readers_see():
+    one = fingerprint("A  text.\n", title="T", hashtags=("Brot", "#winter"))
+    assert one == fingerprint("A text.", title="T", hashtags=("winter", "brot"))
+    assert one != fingerprint("A text!", title="T", hashtags=("winter", "brot"))
+    assert one != fingerprint("A text.", title="T", summary="S", hashtags=("winter", "brot"))
+
+
+def test_the_record_keeps_the_version_and_older_records_are_read():
+    event = {"id": "e" * 64, "pubkey": PK, "created_at": 1_800_000_000, "content": "Text.",
+             "tags": [["d", "t"], ["title", "T"], ["published_at", "1700000000"]]}
+    record = ArticleDetails.from_published_event(event).publication
+    assert (record.published_at, record.version_at) == (1_700_000_000, 1_800_000_000)
+    assert record.digest == fingerprint("Text.", title="T")
+    assert ArticlePublication.read(record.encode()) == record
+    old = ArticlePublication(PK, "t", 1_700_000_000, "e" * 64)
+    assert "digest" not in old.encode() and ArticlePublication.read(old.encode()) == old
+    assert ArticlePublication.read(old.encode()[:-1] + ',"digest":"no"}') is None
+
+
+SCRIPT = r"""
+import json, os, sys, time, types
+sys.path.insert(0, sys.argv[1])
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtWidgets import QApplication, QDialog
+app = QApplication(sys.argv[:1])
+import main_window
+from nostr.article_details import ArticleDetails
+from nostr.article_publication import ArticlePublication
+from nostr.draft_choice import StashChoice, StashKind
+from nostr.drafts import build_inner_event
+from nostr.profiles import Profile
+from nostr.published import PublishedItem
+from nostr.ui.publish_note_dialog import Posted
+from nostr.ui.submission_pill import SubmissionPill
+
+PK = "a1" * 32
+account = Profile(user_pubkey=PK, bunker_pubkey="b2" * 32, display_name="Mara",
+                  bunker_relays=["wss://bunker.example"], local_secret_hex="1" * 64)
+in_use = [None]
+main_window.ProfileStore.default = lambda self: in_use[0]
+main_window.ProfileStore.list = lambda self: [account]
+w = main_window.MainWindow()
+w.resize(1100, 700)
+w.show()
+listed, deleted, copied, read = [], [], [], []
+w._published.set_account = lambda *a: None
+w._published.items = lambda: listed
+w._published.item = lambda event_id: next((i for i in listed if i.id == event_id), None)
+w._run_draft_deletion = lambda profile, which, quiet=False: deleted.append(which)
+w._published_view.copy_link = lambda item: copied.append(item.nostr_address()[:5])
+w._published_view.read = lambda item: read.append(item.identifier)
+r = {}
+
+
+def settle():
+    for _ in range(8):
+        app.processEvents()
+
+
+def tab(html):
+    w.new_tab()
+    ed = w.current_editor()
+    ed.setHtml(html)
+    w._reach.refresh()
+    return ed
+
+
+def reach():
+    return w.reach_pill.reach.value if w.reach_pill.isVisible() else ""
+
+
+def said():
+    return [" ".join((line.title, line.detail)) for line in w._reach.lines(w.current_editor())]
+
+
+tab("<p>Words</p>")
+r["no_account"] = [reach(), w.publish_button.isVisible()]
+in_use[0] = account
+w._update_account_actions()
+settle()
+r["private"] = [reach(), w.publish_button.text(), said()]
+
+# Publishing an article: its record goes to the document, then the tab says so.
+ed = tab("<h1>A trip</h1><p>We went.</p>")
+event = {"id": "e" * 64, "pubkey": PK, "created_at": int(time.time()), "kind": 30023,
+         "content": w._publish_text(ed, "markdown").rstrip(),
+         "tags": [["d", "a-trip"], ["title", "A trip"]]}
+out = ArticleDetails.from_published_event(event)
+page = types.SimpleNamespace(details_changed=lambda: True, details=lambda: out)
+window = types.SimpleNamespace(pages={"article": page}, page=page,
+                               result=lambda: QDialog.Accepted)
+w._publish_window_closed(window, ed)
+settle()
+popover = w._reach.popover
+r["public"] = [reach(), w.publish_button.text(), popover.title.text(), sorted(popover.buttons)]
+popover.buttons["copy"].click()
+w.publish_button.click()
+r["link"] = [copied, read]
+ed.moveCursor(ed.textCursor().MoveOperation.End)
+ed.insertPlainText(" Twice.")
+w._reach.refresh()
+r["changed"] = [reach(), w.publish_button.text(), len(said())]
+ed.undo()
+w._reach.refresh()
+r["undone"] = reach()
+
+# Another device published a newer version.
+listed.append(PublishedItem({**event, "id": "f" * 64, "content": "Something else.",
+                             "created_at": event["created_at"] + 60}))
+w._reach.refresh()
+r["elsewhere"] = reach()
+w._reach.taken_back(listed.pop())
+r["deleted"] = [reach(), w._article_details_of(ed).publication is None]
+
+# A record with no fingerprint: public until the text is changed here.
+ed = tab("<h1>Old</h1><p>Text.</p>")
+w._set_article_details(ed, ArticleDetails(identifier="old", title="Old", publication=(
+    ArticlePublication(PK, "old", 1_700_000_000, "d" * 64))))
+r["old_record"] = [reach()]
+ed.insertPlainText("More. ")
+w._reach.refresh()
+r["old_record"].append(reach())
+
+# A short post that went out as written gives up its draft.
+ed = tab("<p>Good morning.</p>")
+choice = StashChoice(StashKind.NOTE, "note-1")
+inner = build_inner_event(kind=1, content="Good morning.", pubkey_hex=PK, tags=[])
+w._draft_store.bind_profile(PK)
+w._on_draft_stashed(ed, choice, "c" * 64, 1_800_000_000, inner)
+r["kept"] = said()[-1].startswith("On all your devices")
+page = types.SimpleNamespace(posted=Posted(PK, "b" * 64, True))
+window = types.SimpleNamespace(pages={"note": page}, page=page, result=lambda: QDialog.Accepted)
+w._publish_window_closed(window, ed)
+settle()
+w._reach.popover.close()
+r["short"] = [reach(), deleted, ed._draft_binding, ed.document().isModified()]
+ed.insertPlainText("Hello. ")
+w._reach.refresh()
+r["short_changed"] = [reach(), "second post" in " ".join(said())]
+
+# An editorial team has it: its pill says who reads.
+w.submission_pill.sid = "s1"
+w.submission_pill.changed.emit()
+r["submitted"] = [reach(), w.publish_button.isVisible()]
+w.submission_pill.clear()
+r["back"] = reach()
+w.resize(640, 700)
+settle()
+r["narrow"] = [w.width() < 720, reach() != "", w.publish_button.isVisible()]
+for i in range(w.tabs.count()):
+    e = w._editor_from_widget(w.tabs.widget(i))
+    if e is not None:
+        e.document().setModified(False)
+w.close()
+print("RESULT " + json.dumps(r))
+"""
+
+
+def test_the_tab_row_says_who_can_read_the_text(tmp_path):
+    r = run_window_script(SCRIPT, tmp_path)
+    assert r["no_account"] == ["", False]
+    assert r["private"][:2] == ["private", "Publish"]
+    assert r["private"][2] == ["Only you Private until you publish it",
+                               "Not saved yet Save it to keep it"]
+    assert r["public"] == ["public", "View", "Your text is public now", ["copy"]]
+    assert r["link"] == [["naddr"], ["a-trip"]]
+    assert r["changed"] == ["changed", "Publish", 3] and r["undone"] == "public"
+    assert r["elsewhere"] == "changed" and r["deleted"] == ["private", True]
+    assert r["old_record"] == ["public", "changed"]
+    assert r["kept"]
+    assert r["short"] == ["public", [[["note-1", 1]]], None, False]
+    assert r["short_changed"] == ["changed", True]
+    assert r["submitted"] == ["", False] and r["back"] == "changed"
+    assert r["narrow"] == [True, True, False]

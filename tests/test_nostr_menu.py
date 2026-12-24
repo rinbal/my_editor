@@ -219,23 +219,6 @@ def test_the_drafts_panel_goes_when_no_account_is_in_use():
     assert hidden == [True] and toggles == [True, False]
 
 
-def test_publishing_is_said_in_words_without_an_event_id():
-    """The status bar said "Published to Nostr: 3/5 relays · note1qy2…";
-    it now says the note or article is published, and never how many
-    relays took it (lessons 36)."""
-    from main_window import MainWindow
-    said = []
-    win = SimpleNamespace(status=SimpleNamespace(showMessage=lambda text, ms=0, **context: said.append(text)))
-    win._say_published = lambda results, article: MainWindow._say_published(
-        win, results, article=article)
-    every = [("wss://a", True, ""), ("wss://b", True, "")]
-    some = [("wss://a", True, ""), ("wss://b", False, "blocked")]
-    MainWindow._on_nostr_note_published(win, "ab" * 32, every)
-    MainWindow._on_nostr_article_published(win, "naddr1xyz", some)
-    assert said == ["Your short post is public now.", "Your text is public now."]
-    assert not any("note1" in text or "naddr" in text for text in said)
-
-
 # -- one way to an account (_with_account) --------------------------------------------
 
 class AccountWindow(QObject):

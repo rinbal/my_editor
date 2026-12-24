@@ -48,6 +48,7 @@ import front_matter
 
 from . import refs
 from .article_publication import PUBLICATION_FIELD, ArticlePublication
+from .reach import fingerprint
 from .content_language import language_from_tags, language_tags, is_language_tag, normalize_language
 from .multilingual import PRIVATE_LINK_TAG, is_translation_tag
 from .bech32 import encode_nprofile, encode_npub
@@ -163,7 +164,11 @@ class ArticleDetails:
         author = event["pubkey"]
         details = cls.from_tags(event["tags"], signer=author)
         first = first_published or details.published_at or event["created_at"]
-        publication = ArticlePublication(author, details.identifier, first, event["id"])
+        publication = ArticlePublication(
+            author, details.identifier, first, event["id"], int(event["created_at"]),
+            fingerprint(str(event.get("content") or ""), title=details.title,
+                        summary=details.summary, image=details.image,
+                        hashtags=details.hashtags))
         return replace(details, published_at=first, publication=publication)
 
     def publication_for(self, author: str, identifier: str) -> Optional[ArticlePublication]:

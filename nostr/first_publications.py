@@ -53,6 +53,12 @@ class FirstPublications:
             return None
         return self._loaded().get(self._key(author, identifier))
 
+    def forget(self, author: str, identifier: str) -> None:
+        """The article was deleted: there is nothing out there to replace."""
+        dates = self._loaded()
+        if dates.pop(self._key(author, identifier), None) is not None:
+            write_json(self._path, {"version": 1, "articles": dates})
+
     def remember(self, author: str, identifier: str, published_at: int) -> None:
         """Note that the article went out at ``published_at`` (an earlier
         date already known stays)."""

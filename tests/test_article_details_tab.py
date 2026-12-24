@@ -103,6 +103,7 @@ def test_saving_the_draft_again_takes_the_tabs_title_and_details():
     sent = []
     profile = types.SimpleNamespace(user_pubkey=PK)
     window._publish_text = lambda _ed, _flavor: "The text."
+    window._is_article = types.MethodType(MainWindow._is_article, window)
     choice = MainWindow._draft_choice(window, ed, profile)
     assert (choice.identifier, choice.title, choice.summary) == (
         "my-post", "Set in the tab", "Own summary")

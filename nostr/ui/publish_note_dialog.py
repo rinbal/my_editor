@@ -22,7 +22,7 @@ builds; the name under it is chosen as for an article.
 
 from __future__ import annotations
 
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, List, NamedTuple, Optional, Sequence
 
 from PySide6.QtCore import QMimeData, QSize, Qt, Signal
 from PySide6.QtGui import QTextCursor, QTextDocumentFragment
@@ -61,6 +61,15 @@ from .secret_key_check import publishable
 
 # What did not happen, the title of a total failure (lessons 36).
 NOTE_NOT_PUBLISHED = N_("Your short post wasn’t published")
+
+
+class Posted(NamedTuple):
+    """The short post that went out: whose, its event, and whether it is
+    the document's text as written (nothing was changed on this page)."""
+
+    author: str
+    event_id: str
+    as_written: bool
 
 
 class NoteText(QTextEdit):
@@ -231,8 +240,11 @@ class PublishNoteDialog(QDialog):
         self._picker: Optional[MentionPicker] = None
         self._mention_at = -1
 
+        # What a relay took (Posted), for the document's window.
+        self.posted: Optional[Posted] = None
         self._build(active_profile, store)
         self._text_edit.set_note(content)
+        self._as_given = self._content()
         self._text_edit.textChanged.connect(self._refresh)
         self._refresh()
         fit_to_window(self, QSize(600, 440))
@@ -430,6 +442,8 @@ class PublishNoteDialog(QDialog):
             self._not_taken = job
             self._say_not_published(not_taken_words(results), answers_detail(results))
             return
+        self.posted = Posted(self._account.profile().user_pubkey.lower(),
+                             self._signed_event_id or "", self._content() == self._as_given)
         self.published.emit(self._signed_event_id or "", results)
         self.accept()
 

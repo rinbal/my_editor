@@ -680,7 +680,7 @@ class PublishedView(QWidget):
         if item.is_article and item.identifier:
             self.open_requested.emit(item)
         else:
-            self._open_on(item, self._default_reader(item).key)
+            self.read(item)
 
     def _default_reader(self, item: PublishedItem) -> web_readers.Reader:
         return web_readers.default_reader(web_kind(item), self._reader_choice())
@@ -720,6 +720,10 @@ class PublishedView(QWidget):
                 use(link, False)
         self._page_check(links, answered)
 
+    def read(self, item: PublishedItem) -> None:
+        """Open the post as its readers see it, in the default reading app."""
+        self._open_on(item, self._default_reader(item).key)
+
     def _open_on(self, item: PublishedItem, key: str) -> None:
         """Open the post in the reading app ``key``. Where Standup has no
         page for it yet, it opens on njump and the status line says why."""
@@ -729,7 +733,7 @@ class PublishedView(QWidget):
             QDesktopServices.openUrl(QUrl(link))
         self._resolve(item, key, use)
 
-    def _copy_link(self, item: PublishedItem) -> None:
+    def copy_link(self, item: PublishedItem) -> None:
         """The default reading app's link, so a shared link opens where
         the person reads (Standup, for an article): the one that is there."""
         def use(link: str, fallen_back: bool) -> None:
@@ -851,7 +855,7 @@ class PublishedView(QWidget):
         elif action.startswith("open:"):
             self._open_on(item, action[len("open:"):])
         elif action == "copy":
-            self._copy_link(item)
+            self.copy_link(item)
         elif action == "delete":
             self._ask_to_delete(item)
 
@@ -925,7 +929,7 @@ class PublishedView(QWidget):
             entry.triggered.connect(lambda _checked=False, key=app.key: self._open_on(item, key))
         copy = menu.addAction(_("Copy Link"))
         copy.setEnabled(has_link)
-        copy.triggered.connect(lambda: self._copy_link(item))
+        copy.triggered.connect(lambda: self.copy_link(item))
         menu.setDefaultAction(default or browse)
         menu.addSeparator()
         delete = menu.addAction(_("Delete…"))

@@ -659,6 +659,29 @@ def _draw_globe(painter: QPainter, ink: QColor) -> None:
     painter.drawLine(QPointF(2.7, 11.4), QPointF(15.3, 11.4))
 
 
+def _draw_computer(painter: QPainter, ink: QColor) -> None:
+    """A laptop: this computer."""
+    painter.setPen(_pen(ink, 1.4))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(3.5, 4, 11, 7.5), 1.2, 1.2)
+    painter.drawLine(QPointF(1.8, 14), QPointF(16.2, 14))
+
+
+def _draw_devices(painter: QPainter, ink: QColor) -> None:
+    """A laptop and a phone: all your devices."""
+    painter.setPen(_pen(ink, 1.4))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    screen = QPainterPath()
+    screen.moveTo(QPointF(8.6, 11))
+    screen.lineTo(QPointF(3, 11))
+    screen.lineTo(QPointF(3, 3.8))
+    screen.lineTo(QPointF(14, 3.8))
+    screen.lineTo(QPointF(14, 5.2))
+    painter.drawPath(screen)
+    painter.drawLine(QPointF(1.6, 13.8), QPointF(8.6, 13.8))
+    painter.drawRoundedRect(QRectF(11, 7, 5, 8), 1.2, 1.2)
+
+
 def _draw_ellipsis(painter: QPainter, ink: QColor) -> None:
     """Three dots: more."""
     painter.setPen(Qt.PenStyle.NoPen)
@@ -742,7 +765,8 @@ _GLYPHS = {"layout_folders": _draw_layout_folders, "layout_files": _draw_layout_
            "spreadsheet": _draw_spreadsheet, "presentation": _draw_presentation,
            "archive": _draw_archive, "book": _draw_book, "relay": _draw_relay,
            "photo": _draw_photo, "at": _draw_at, "ellipsis": _draw_ellipsis,
-           "info": _draw_info, "globe": _draw_globe}
+           "info": _draw_info, "globe": _draw_globe,
+           "computer": _draw_computer, "devices": _draw_devices}
 
 
 def paint(name: str, painter: QPainter, rect: QRectF, color: QColor) -> None:

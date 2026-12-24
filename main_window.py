@@ -333,6 +333,7 @@ from nostr.ui.draft_conflict_banner import DraftConflictBanner
 from nostr.ui.drafts_panel import DraftsPanel
 from nostr.draft_relays import PrivateDraftRelays
 from nostr.published import PublishedList
+from nostr.reach import Published
 from nostr.ui.draft_relays_sheet import DraftRelaysSheet
 from nostr.ui.published_view import PANEL_VIEW as PUBLISHED_VIEW
 from nostr.ui.published_view import PublishedView, add_to_panel as add_published_view
@@ -351,6 +352,8 @@ from nostr.ui.standup_submit import StandupWriter, thumbnail
 from nostr.ui.signer_approval import SignerApprovals
 from nostr.ui.standup_publications import PublicationLogos
 from nostr.ui.standup_submit_sheet import SubmitSheet
+from nostr.ui.reach_host import ReachHost
+from nostr.ui.reach_pill import PublishButton, ReachPill
 from nostr.ui.submission_pill import SubmissionPill
 from nostr.ui.submissions_host import Ports as SubmissionPorts, SubmissionsHost
 from nostr.ui.submissions_view import PANEL_VIEW as SUBMISSIONS_VIEW
@@ -591,6 +594,12 @@ class MainWindow(QMainWindow):
         # The status of the article in front, where it is submitted by the
         # account in use (plan 10.4): beside the tabs, and only then.
         self.submission_pill = SubmissionPill(is_dark=self.is_dark_theme)
+        # Who can read any other text, and Publish (reach_pill.py).
+        self.reach_pill = ReachPill(is_dark=self.is_dark_theme)
+        self.publish_button = PublishButton(is_dark=self.is_dark_theme)
+        self._reach = ReachHost(self, self.reach_pill, self.publish_button)
+        self.submission_pill.changed.connect(self._reach.refresh)
+        _WidthWatcher(self, self._reach.fit)
         corner = QWidget()
         corner_row = QHBoxLayout(corner)
         corner_row.setContentsMargins(0, 0, 4, 0)
@@ -600,6 +609,8 @@ class MainWindow(QMainWindow):
         # The list of all open documents, right after the last tab.
         corner_row.insertWidget(0, self.tabs.tabBar().list_button)
         corner_row.addWidget(self.plus_btn)
+        corner_row.addWidget(self.reach_pill)
+        corner_row.addWidget(self.publish_button)
         corner_row.addWidget(self.profile_chip)
         self.tabs.setCornerWidget(corner, Qt.TopRightCorner)
         self.status = ContextStatusBar()
@@ -677,6 +688,7 @@ class MainWindow(QMainWindow):
         self.nostr_state.changed.connect(self.profile_chip.setVisible)
         # The preview shows what will be published only while Nostr is in use.
         self.nostr_state.changed.connect(lambda _active: self._redraw_preview())
+        self.nostr_state.changed.connect(lambda _active: self._reach.refresh())
         # Where everyone reads and writes (NIP-65): verified, cached, and the
         # user's own lists remembered across launches. Every job and panel
         # that touches relays asks it where to go.
@@ -1892,6 +1904,7 @@ class MainWindow(QMainWindow):
         self._update_zoom_commands()
         self._update_submit_command()
         self._update_submission_pill()
+        self._reach.refresh()
         # The note a file viewer's Insert into Note goes to: the one in
         # front last.
         front = self.current_editor()
@@ -3558,10 +3571,13 @@ class MainWindow(QMainWindow):
         reader = load_settings().get("web_reader", web_readers.DISCOVER)
         self.web_reader = reader if web_readers.reader(reader) else web_readers.DISCOVER
         self._page_check = web_readers.PageCheck(self)
+        self._published = PublishedList(
+            relay_pool=self._relay_pool, relay_directory=self._relay_directory,
+            session_pool=self._session_pool, entitled_relays=self._entitled_relays, parent=self)
+        self._published.changed.connect(lambda: self._reach.refresh())
+        self._published.deletion_done.connect(lambda item, _results: self._reach.taken_back(item))
         self._published_view = PublishedView(
-            PublishedList(relay_pool=self._relay_pool, relay_directory=self._relay_directory,
-                          session_pool=self._session_pool,
-                          entitled_relays=self._entitled_relays, parent=self),
+            self._published,
             is_dark=self.is_dark_theme, page_check=self._page_check.first_found,
             reader_choice=lambda: self.web_reader)
         self._published_view.set_preview_image_loader(self._media_image_loader)
@@ -8782,6 +8798,8 @@ class MainWindow(QMainWindow):
         self._paint_paper_toggle()
         if hasattr(self, 'update_button'):
             self.update_button.update_theme(self.is_dark_theme)
+        if hasattr(self, '_reach'):
+            self._reach.apply_theme(self.is_dark_theme)
         for i in range(self.tabs.count()):
             widget = self.tabs.widget(i)
             notice = self._notice_from_widget(widget)
@@ -10411,8 +10429,7 @@ class MainWindow(QMainWindow):
         window = PublishWindow(
             lambda kind: (self._article_page if kind == AS_ARTICLE else self._note_page)(ed),
             kind, is_dark=self.is_dark_theme, parent=self)
-        window.finished.connect(
-            lambda _result: self._article_sheet_closed(window.pages.get(AS_ARTICLE), ed))
+        window.finished.connect(lambda _result: self._publish_window_closed(window, ed))
         window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self._publish_sheet = window
         window.open()
@@ -10438,7 +10455,6 @@ class MainWindow(QMainWindow):
         )
         # Composed for sharing, as a share sheet is: the document is not
         # changed by what is changed in it.
-        dialog.published.connect(self._on_nostr_note_published)
         return dialog
 
     def _toggle_ticks(self) -> None:
@@ -10561,6 +10577,7 @@ class MainWindow(QMainWindow):
     def _on_document_changed_for_article(self, ed) -> None:
         if ed is self.current_editor():
             self._update_submission_pill(typing=True)
+            self._reach.refresh(typing=True)
         panel = self._article_details_panel
         shown = (panel.isVisible() and panel.shows_article()
                  or self._article_headers.header_of(ed) is not None)
@@ -10666,12 +10683,14 @@ class MainWindow(QMainWindow):
         an article, while a Nostr account is in use: a written document
         that is not a note's draft. Code never. Submit to a Publication is
         offered for it."""
-        if ed is None or not self.nostr_state.active:
-            return False
-        if not (self._editor_kind(ed) == "rich" or getattr(ed, "_markdown_source", False)):
+        if ed is None or not self.nostr_state.active or not self._is_a_text(ed):
             return False
         binding = getattr(ed, "_draft_binding", None)
         return binding is None or binding.inner_kind == INNER_KIND_LONG_FORM
+
+    def _is_a_text(self, ed) -> bool:
+        """Whether ``ed`` holds words written to be read: never code."""
+        return self._editor_kind(ed) == "rich" or bool(getattr(ed, "_markdown_source", False))
 
     def _update_article_headers(self) -> None:
         """Every tab's article head, shown or taken away as it is wanted."""
@@ -11453,9 +11472,6 @@ class MainWindow(QMainWindow):
                              "back. MyEditor did not paste it. Keep it in a password "
                              "manager or a key app."), nostr=True)
 
-    def _on_nostr_note_published(self, _event_id_hex: str, results):
-        self._say_published(results, article=False)
-
     def _article_page(self, ed) -> PublishArticleDialog:
         active = self._profile_store.default()
         # Pre-fill metadata. Precedence:
@@ -11505,7 +11521,6 @@ class MainWindow(QMainWindow):
         )
         dialog.version_published.connect(lambda event, target=ed: self._language_version_published(target, event))
         dialog.open_original.connect(lambda target=ed: self._open_language_original(target))
-        dialog.published.connect(self._on_nostr_article_published)
         return dialog
 
     def _language_version_published(self, target, event):
@@ -11879,17 +11894,37 @@ class MainWindow(QMainWindow):
         if dialog is not None and ed is not None and shiboken6.isValid(ed) and dialog.details_changed():
             self._set_article_details(ed, dialog.details())
 
-    def _on_nostr_article_published(self, _naddr: str, results):
-        self._say_published(results, article=True)
+    def _publish_window_closed(self, window, ed) -> None:
+        """What the article's page changed goes to the document, and what
+        went out is said at the tab, with its link at hand; in the status
+        bar where there is no room for that. Never how many relays took
+        it (lessons 36: a relay that did not is said by nobody)."""
+        self._article_sheet_closed(window.pages.get(AS_ARTICLE), ed)
+        if window.result() != QDialog.Accepted or not shiboken6.isValid(ed):
+            return
+        short_post = None
+        if window.page is window.pages.get(AS_SHORT_POST):
+            now, posted = int(time.time()), window.page.posted
+            short_post = Published(posted.author, posted.event_id, "", now, now,
+                                   self._reach.fingerprint_of(ed))
+            if posted.as_written:
+                self._drop_short_post_draft(ed)
+        if not self._reach.went_out(ed, short_post):
+            self.status.showMessage(_("Your text is public now."), 8000, nostr=True)
 
-    def _say_published(self, results, *, article: bool) -> None:
-        """That it went out, in the status bar: never how many relays took
-        it (lessons 36: a relay that did not is said by nobody). No event
-        id, which the person has nothing to do with: the Published list
-        and the dialog itself say more."""
-        message = _("Your text is public now.") if article else _("Your short post is public "
-                                                                    "now.")
-        self.status.showMessage(message, 8000, nostr=True)
+    def _drop_short_post_draft(self, ed) -> None:
+        """A short post that went out as it was written needs no draft any
+        more: it cannot be changed, so it is listed once, as published. An
+        article keeps its draft, to be changed in."""
+        profile = self._profile_store.default()
+        binding = getattr(ed, "_draft_binding", None)
+        if (profile is None or binding is None or binding.inner_kind == INNER_KIND_LONG_FORM
+                or binding.profile_pubkey.lower() != profile.user_pubkey.lower()):
+            return
+        ed._draft_binding = None
+        ed.document().setModified(False)
+        self._update_tab_title(ed)
+        self._run_draft_deletion(profile, [(binding.identifier, binding.inner_kind)], quiet=True)
 
     # -- media (Blossom) --------------------------------------------------
 
@@ -12417,6 +12452,7 @@ class MainWindow(QMainWindow):
             identifier=item.identifier, title=details.title or item.title)
         ed._published_author = str(item.event.get("pubkey") or "").lower()
         ed._published_event = dict(item.event)
+        self._reach.reads_as_published(ed)
         self._multilingual.note_public(ed._published_event)
         self._update_tab_title()
 
@@ -13182,6 +13218,7 @@ class MainWindow(QMainWindow):
         if ed is self.current_editor():
             self._fill_article_details_panel(now)
             self._update_submission_pill()
+            self._reach.refresh()
             if getattr(self, "_multilingual", None) is not None:
                 self._multilingual.refresh()
 
