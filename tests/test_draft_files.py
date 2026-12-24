@@ -82,6 +82,10 @@ def test_a_preview_is_told_an_address_that_leads_nowhere():
     address = shown[5:-1]
     assert address.endswith(".mp4") and ".invalid/" in address
     assert file_shown(address) == SHA and file_shown(f"https://x.example/{SHA}.mp4") == ""
+    # Among words a film has no player: it is called by its name.
+    among = for_showing(f"{KEY}\n\n- See {KEY}", lambda _sha: "video/mp4", lambda _sha: "Our_sea.mp4")
+    assert among == f"{address}\n\n- See [Our\\_sea.mp4]({address})"
+    assert for_showing(f"See {KEY}", lambda _sha: "video/mp4", plain=True) == "See video"
     assert without_shown(f'<p>Hi <img src="{address}" /></p>') == "<p>Hi </p>"
 
 

@@ -273,7 +273,9 @@ def as_previewed(record, text: str) -> str:
     draft's own files named as previews know pictures and players
     (draft_files.for_showing)."""
     files = getattr(record, "files", {})
-    return for_showing(text, lambda sha: files[sha].mime if sha in files else "")
+    return for_showing(text, lambda sha: files[sha].mime if sha in files else "",
+                       lambda sha: files[sha].name if sha in files else "",
+                       plain=getattr(record, "is_note", False))
 
 
 def article_image_url(record: DraftRecord) -> str:

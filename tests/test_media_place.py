@@ -30,6 +30,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 import image_safety
 import media_badge
 from editor import HtmlEditor
+import main_window
 from main_window import MainWindow
 from markdown_writer import holds_faithfully, link_markdown
 from nostr.media.assets import AssetIndex, AssetState
@@ -237,6 +238,8 @@ class _Window:
     _media_badge = MainWindow._media_badge
     _media_context = MainWindow._media_context
     _upload_object = MainWindow._upload_object
+    _agree_to_upload = MainWindow._agree_to_upload
+    _file_label = staticmethod(MainWindow._file_label)
     _copy_link = staticmethod(MainWindow._copy_link)
 
     def __init__(self, tmp_path, *, nostr=True):
@@ -294,13 +297,25 @@ def _menu_on(win, ed, name):
     return menu
 
 
-def test_a_local_object_can_be_uploaded_from_its_menu(tmp_path):
+def test_a_local_object_can_be_uploaded_from_its_menu_once_that_is_agreed(tmp_path, monkeypatch):
     win = _Window(tmp_path)
     local = win._asset_manager.adopt_bytes(GIF_BYTES, alt="sketch")
     menu = _menu_on(win, HtmlEditor(), local.key)
     [upload] = [a for a in menu.actions() if a.text() == "Upload to Media Servers"]
+    asked = []
+
+    def answer(yes):
+        monkeypatch.setattr(main_window, "ask", lambda _parent, **kw: asked.append(kw) or yes)
+    answer(False)
+    upload.trigger()
+    assert win._asset_manager.get(local.sha256).upload_state is AssetState.LOCAL
+    answer(True)
     upload.trigger()
     assert win._asset_manager.get(local.sha256).upload_state is AssetState.SIGNING
+    win._asset_manager._uploader.fail(win._asset_manager._uploader.calls[-1].name)
+    upload.trigger()
+    assert win._asset_manager.get(local.sha256).upload_state is AssetState.SIGNING
+    assert [kw["title"] for kw in asked] == ["Upload “sketch”?"] * 2, "one that failed was agreed to"
 
 
 def test_an_uploaded_object_gives_its_link(tmp_path):

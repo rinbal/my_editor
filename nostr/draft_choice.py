@@ -13,6 +13,7 @@ plain text, or when it is long.
 from __future__ import annotations
 
 import re
+import secrets
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable
@@ -22,6 +23,10 @@ from .drafts import INNER_KIND_LONG_FORM, INNER_KIND_SHORT_NOTE
 # From this many characters on, a text reads as an article: where the
 # publish sheet suggests one too.
 LONG_POST_CHARS = 1_000
+
+# What tells an address apart that may be taken (unlisted_link_name): no
+# letter or digit that reads like another.
+_TELLING = "23456789abcdefghjkmnpqrstuvwxyz"
 
 _IMAGE = re.compile(r"!\[[^\]]*\]\(([^()\s]*)[^()]*\)")
 _ESCAPED = re.compile(r"\\([!-/:-@\[-`{-~])")
@@ -67,3 +72,9 @@ def free_link_name(name: str, taken: Callable[[str], bool]) -> str:
         n += 1
         found = f"{name}-{n}"
     return found
+
+
+def unlisted_link_name(name: str) -> str:
+    """``name`` with a short ending of its own: for a text saved while not
+    all the account's drafts are known, one of which may be called so."""
+    return f"{name}-{''.join(secrets.choice(_TELLING) for _ in range(4))}"

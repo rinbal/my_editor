@@ -21,7 +21,7 @@ nothing by halves (MainWindow._wait_on).
 from __future__ import annotations
 
 import re
-from typing import Callable, Dict, Iterable, List
+from typing import Callable, Dict, Iterable, List, Mapping
 
 from PySide6.QtCore import QObject, QRegularExpression, Signal
 from PySide6.QtGui import QPixmap, QTextFormat, QTextImageFormat
@@ -38,15 +38,16 @@ from ..blossom.store import MediaFile
 from ..draft_files import DraftFile, copies_only_of, file_shown, for_showing
 from ..draft_store import DraftState
 from ..media.draft_copies import ACCOUNT_LEFT, DraftCopies
+from . import media_card
 
 _NAME = re.compile(rf"{ASSET_KEY.pattern}(?:{WIDE_SUFFIX})?")
 _DESCRIBED = re.compile(r"!\[((?:[^\[\]\\]|\\.)*)\]\(")
 # A file in the text of a note, with the space the note is written with on
-# each side of it (MainWindow._publish_payload), and one in Markdown opened
-# as its text (MainWindow._load_markdown): a picture, or audio or video on
-# a line of its own.
+# each side of it (MainWindow._publish_payload), and one in Markdown: a
+# picture where it opened as its text (MainWindow._load_markdown), audio or
+# video anywhere, for Markdown has no word for them but their address.
 _IN_NOTE = rf" ?{_NAME.pattern} ?"
-_IN_MARKDOWN = rf"{_DESCRIBED.pattern}{_NAME.pattern}\)|^{_NAME.pattern}$"
+_IN_MARKDOWN = rf"!?{_DESCRIBED.pattern[1:]}{_NAME.pattern}\)|{_NAME.pattern}"
 
 
 class DraftMedia(QObject):
@@ -69,6 +70,10 @@ class DraftMedia(QObject):
         # What saves a draft whose files are on their way, by document: a
         # second Save changes what follows, never starts them over.
         self._saving: Dict[object, list] = {}
+        # Files a tab still shows, or can bring back with Undo, whose drafts
+        # were deleted, by account: their copies go once no tab is left that
+        # may.
+        self._withheld: Dict[str, List[DraftFile]] = {}
 
     # -- saving a draft --------------------------------------------------------
 
@@ -103,8 +108,11 @@ class DraftMedia(QObject):
                 # Not one of the servers takes a file it can't look into.
                 if self._agree_to_open(left):
                     window._wait_for_uploads(ed, left, going[1], draft=True)
+                    return
             elif window._ask_upload_again(sha, code, _("The draft was not saved.")):
                 self.send(ed, left, going[1])
+                return
+            window._draft_saves.end(ed, False)
         window._wait_on(ed, True, wait, ngettext(
             "Uploading {count} file to your media servers…",
             "Uploading {count} files to your media servers…", len(shas)).format(
@@ -186,6 +194,7 @@ class DraftMedia(QObject):
         away = set(self.copies.away(record.files))
         for ed in self._window._all_editors() if away else ():
             shown = {sha: record.files[sha] for sha in self.shas_in(ed) if sha in away}
+            ed._draft_files_shown = {*getattr(ed, "_draft_files_shown", ()), *shown}
             self.copies.expect(shown)
             self.copies.keep(shown)
 
@@ -205,18 +214,25 @@ class DraftMedia(QObject):
         self.copies.expect(record.files)
 
     def show(self, ed, record) -> None:
-        """``ed`` holds ``record`` now: its pictures are fetched, and one its
-        text only names, in a note or in Markdown opened as its text, is
-        put there as the picture it is."""
-        if record.files and (not record.is_article or getattr(ed, "_markdown_source", False)):
-            _put_in_place(ed.document(), _IN_NOTE if not record.is_article else _IN_MARKDOWN)
+        """``ed`` holds ``record`` now: its pictures are fetched, and a file
+        its text only names is put there as the picture, audio or video it
+        is, wherever it stands: its name is never read or written as text."""
+        if record.files:
+            _put_in_place(ed.document(), _IN_MARKDOWN if record.is_article else _IN_NOTE,
+                          record.files)
+        ed._draft_files_shown = {*getattr(ed, "_draft_files_shown", ()), *record.files}
         self.copies.keep(record.files)
 
     # -- previews ----------------------------------------------------------------
 
-    def for_showing(self, text: str) -> str:
+    def for_showing(self, text: str, *, plain: bool = False) -> str:
         """``text`` with its files named as the previews find them."""
-        return for_showing(text, self.copies.type_of)
+        return for_showing(text, self.copies.type_of, self._name_of, plain=plain)
+
+    def _name_of(self, sha: str) -> str:
+        """What a file is called: in its draft, else as it was added."""
+        asset = self._window._asset_manager.get(sha)
+        return self.copies.name_of(sha) or (asset.alt if asset is not None else "")
 
     def load_url(self, url: str) -> None:
         """The cover of a preview: one of a draft's own files, or on the
@@ -235,9 +251,7 @@ class DraftMedia(QObject):
         mime = self.copies.type_of(sha) if sha else ""
         if media_files.kind_of(mime) is None:
             return None
-        asset = self._window._asset_manager.get(sha)
-        name = self.copies.name_of(sha) or (asset.alt if asset is not None else "") or sha[:12]
-        return MediaFile(hash=sha, url="", mime_type=mime), mime, name
+        return MediaFile(hash=sha, url="", mime_type=mime), mime, self._name_of(sha) or sha[:12]
 
     # -- deleting drafts -----------------------------------------------------------
 
@@ -246,48 +260,70 @@ class DraftMedia(QObject):
         copies of the files of those a relay took the deletion of."""
         records = (self._window._draft_store.get(identifier) for identifier in identifiers)
         files = {r.identifier: list(r.files.values()) for r in records if r is not None}
-        gone: List[str] = []
-        job.tombstoned.connect(lambda identifier, _event: gone.append(identifier))
-
-        def finished(_deleted: int, failures: list) -> None:
-            kept = {identifier for identifier, _reason in failures}
-            self.delete_copies([file for identifier in gone if identifier not in kept
-                                for file in files.get(identifier, ())], profile)
-        job.finished.connect(finished)
+        gone: List[DraftFile] = []
+        job.confirmed.connect(lambda identifier: gone.extend(files.get(identifier, ())))
+        job.finished.connect(lambda _deleted, _failures: self.delete_copies(gone, profile))
 
     def delete_copies(self, files: Iterable[DraftFile], profile) -> None:
         """Delete the encrypted copies of drafts deleted just now, saying
         nothing: the drafts are gone, and what opened the copies with them.
-        Kept: any that another draft names, all while a draft can't be read
-        (it may name them), and one an open document still waits for."""
+        The drafts are read anew first, for one saved on another device
+        since may name a copy too. Not certain, the copies stay."""
+        files = list(files)
+        if files:
+            self._window._draft_sync.read_anew(
+                lambda whole: whole and self._delete_unneeded(files, profile))
+
+    def _delete_unneeded(self, files: List[DraftFile], profile) -> None:
+        """Kept: any copy another draft names, or one being saved now, and,
+        until its tab closes, what a tab shows or Undo can bring back that
+        is not on this computer."""
         window, store = self._window, self._window._draft_store
-        if store.is_loading or any(r.state is not DraftState.READY for r in store):
-            return
-        shown = {sha for ed in window._all_editors() for sha in self.shas_in(ed)}
-        waiting = set(self.copies.away(shown))
-        pairs = copies_only_of((f for f in files if f.sha256 not in waiting),
-                               (f for record in store for f in record.files.values()))
 
         def going() -> bool:
             current = window._profile_store.default()
             return current is not None and current.user_pubkey == profile.user_pubkey
-        if pairs and going():
+        if not going() or any(r.state is not DraftState.READY for r in store):
+            return
+        in_tabs = {sha for ed in window._all_editors()
+                   for sha in (*self.shas_in(ed), *getattr(ed, "_draft_files_shown", ()))}
+        waiting = set(self.copies.away(in_tabs))
+        self._withheld.setdefault(profile.user_pubkey, []).extend(
+            f for f in files if f.sha256 in waiting)
+        pairs = copies_only_of((f for f in files if f.sha256 not in waiting),
+                               (*window._draft_saves.files(),
+                                *(f for record in store for f in record.files.values())))
+        if pairs:
             self.copies.forget(cipher for cipher, _server in pairs)
             window._media_store.delete_on_servers(pairs, lambda _gone: None, going=going)
 
+    def tab_closed(self) -> None:
+        """A tab is gone, and Undo in it: the copies kept for it can go."""
+        profile = self._window._profile_store.default()
+        if profile is not None:
+            self.delete_copies(self._withheld.pop(profile.user_pubkey, ()), profile)
 
-def _put_in_place(doc, pattern: str) -> None:
+
+def _put_in_place(doc, pattern: str, files: Mapping[str, DraftFile]) -> None:
     """Each file of this app ``pattern`` finds named in the plain text of
-    ``doc`` as the object it is, described as Markdown describes it."""
+    ``doc`` as the object it is: a picture described as Markdown describes
+    it, audio and video under their name."""
     places = QRegularExpression(pattern)
     cursor = doc.find(places, 0)
     while not cursor.isNull():
         written = cursor.selectedText()
+        name = _NAME.search(written).group(0)
+        file = files.get(parse_asset_key(without_wide(name)))
+        words = _DESCRIBED.search(written)
+        alt = re.sub(r"\\(.)", r"\1", words.group(1)) if words else ""
         image = QTextImageFormat()
-        image.setName(_NAME.search(written).group(0))
-        words = _DESCRIBED.match(written)
-        image.setProperty(QTextFormat.Property.ImageAltText,
-                          re.sub(r"\\(.)", r"\1", words.group(1)) if words else "")
+        image.setName(name)
+        if file is not None and media_files.kind_of(file.mime) is not None:
+            alt = file.name or alt
+            width, height = media_card.size_for(file.mime)
+            image.setWidth(width)
+            image.setHeight(height)
+        image.setProperty(QTextFormat.Property.ImageAltText, alt)
         cursor.insertImage(image)
         cursor = doc.find(places, cursor.position())
     # Undo starts here, as after any load: what was loaded is this.

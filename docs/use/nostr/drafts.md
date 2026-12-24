@@ -6,6 +6,7 @@ A draft is a private text on all your devices. Only you can read it, and so are 
 
 - **Save a new text**: **⌘S** / **Ctrl+S**. The first time, MyEditor asks **Where should the text live?**: **On this computer**, as a file, or **On all your devices**, as a draft in your account. Both are private.
 - **Save again**: **⌘S** / **Ctrl+S** saves it in the same place, without a question. **File > Save As…** (**⇧⌘S** / **Ctrl+Shift+S**) asks again.
+- **Closing and quitting wait**: a tab you close with **Save** stays until its draft is saved, then closes by itself. Quitting waits too and says so. If you choose **Quit Anyway**, your text is back the next time you open MyEditor.
 - **The Drafts panel**: **Publish > Drafts** (**⇧⌘D** / **Ctrl+Shift+D**) shows your drafts beside the text, with a search field. Double-click a draft to open it in a tab. Right-click it for more, such as **Publish…** and **Delete Draft**.
 - **What you wrote last comes first**: **Keep Writing** holds the drafts you changed in the last seven days, **Earlier** the older ones. Drafts an import made wait under **Imported** at the end, with their number. Click that line, or press **Return** on it, to open or close it. Once you change and save an imported draft, it moves up to your own.
 - **Published is somewhere else**: once an article is public, it is listed in **Published** and not in Drafts any more, even while you change it. [What you published](publish.md#what-you-published)
@@ -24,10 +25,11 @@ They are as private as the text. When you save a draft, MyEditor encrypts each n
 - **When you publish**, MyEditor asks, then uploads the pictures for everyone. The published text holds only their public addresses.
 - **Editing a published article**: its pictures are public already and stay as they are. New ones are private until you publish again.
 - **Older drafts** whose pictures were uploaded for everyone stay as they are. MyEditor does not upload them again.
+- **If a media server loses a copy**, saving the draft again on a computer that has the picture sends it again.
 - **Without a connection**, nothing is half saved: MyEditor says what is missing, with **Try Again**, and your text stays in its tab. If it is a picture on its way to you, wait or try again before you save the draft as a file.
 - **Your media servers don't take encrypted files?** A few don't. MyEditor then asks before it uploads anything that others could open. To keep it private, click **Cancel** and add another server in **Media Servers…**.
 - **In another app**, or an older MyEditor, the text is all there, but the picture may not show. Publish such a draft from MyEditor: another app would publish an address nobody else can open.
-- **When you delete a draft**, MyEditor also asks your media servers to delete its encrypted copies, unless another draft uses them. Copies of a picture you only took out of a draft, or have published since, stay on the servers, unreadable to anyone else. The Media Library lists them under **Encrypted Files**, where you can delete them.
+- **When you delete a draft**, MyEditor also asks your media servers to delete its encrypted copies, unless another draft uses them or it can't be sure of that, for example while one of your relays does not answer. Copies of a picture you only took out of a draft, or have published since, stay on the servers, unreadable to anyone else. The Media Library lists them under **Encrypted Files**, where you can delete them.
 
 ## When your key app is asleep
 

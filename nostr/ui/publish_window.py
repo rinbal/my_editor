@@ -26,7 +26,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
 
 from . import appearance
-from .publish_sheet import make_sheet
+from .publish_sheet import AccountRow, make_sheet
 
 AS_ARTICLE = "article"
 AS_SHORT_POST = "note"
@@ -62,6 +62,8 @@ class PublishWindow(QDialog):
             page.head.chosen.connect(self._choose)
             page.finished.connect(self.done)
         elif page is not before:
+            # Another account may have been chosen on the other page.
+            page.findChild(AccountRow).follow()
             size = page.size()
         page.head.show_kind(kind)
         self.page = page

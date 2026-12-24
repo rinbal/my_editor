@@ -33,6 +33,7 @@ from nostr.publisher import (
     _safe_reason,
     draft_size_problem,
 )
+from tests.media_fakes import NoDraftSaves
 
 
 PK = "a" * 64
@@ -400,6 +401,7 @@ def test_the_save_command_says_the_signer_apps_limit_before_starting(monkeypatch
     monkeypatch.setattr(main_window, "inform", lambda parent, **kw: shown.append(kw))
     monkeypatch.setattr(main_window, "DraftPublishJob", lambda **kw: made.append(kw))
     host = types.SimpleNamespace(_is_stash_in_flight_for=lambda _ed: False,
+                                 _draft_saves=NoDraftSaves(),
                                  _key_vault=types.SimpleNamespace(has=lambda _pk: False))
     choice = types.SimpleNamespace(identifier="big")
     MainWindow._fire_draft_publish_job(host, object(), _make_profile(), choice,
@@ -502,7 +504,7 @@ def _save_host(monkeypatch, *, try_again=False):
     host = types.SimpleNamespace(
         said=[], informed=[], saved=[], statuses=[],
         _is_stash_in_flight_for=lambda ed: getattr(ed, "_active_stash_job", None) is not None,
-        _key_vault=types.SimpleNamespace(has=lambda _pk: True),
+        _key_vault=types.SimpleNamespace(has=lambda _pk: True), _draft_saves=NoDraftSaves(),
         _note_versions=lambda *_which: None,
         _relay_pool=None, _relay_directory=None, _session_pool=None,
         _entitled_relays=lambda: ())

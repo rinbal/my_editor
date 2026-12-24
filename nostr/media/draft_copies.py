@@ -12,7 +12,8 @@ encrypted copy of it on their media servers:
   encrypted under a random key of its own (SMF1, nostr/standup/crypto.py,
   the format a submission's pictures travel in) and uploaded with no word
   of what it is, one after another. One sent before is not sent again, so
-  Try Again goes on where it stopped.
+  Try Again goes on where it stopped; but whether the servers still have it
+  is asked once a session (:meth:`look`), and one they lost is sent anew.
 - **Fetched** for a draft opened here (:meth:`keep`, tried again by itself
   while no server answers), for what needs it now (:meth:`bring`:
   publishing, saving to a file, playing it), and to look at in a preview
@@ -52,6 +53,9 @@ _REST_S = 30.0
 # long, then twice as long, and so on, this many times.
 _AGAIN_MS = 15_000
 _AGAIN_TIMES = 6
+# A copy whose servers could not say whether they have it counts as there for
+# this long (seconds): a save doesn't wait for them again and again.
+_UNSURE_S = 60.0
 
 _WORSE_FIRST = (ERROR_CODES.NETWORK_UNAVAILABLE, ERROR_CODES.RATE_LIMITED,
                 ERROR_CODES.HASH_MISMATCH, ERROR_CODES.FILE_GONE)
@@ -108,6 +112,10 @@ class DraftCopies(QObject):
         self._assets, self._store, self._loader = assets, store, loader
         self._servers, self._decoder = servers, decoder
         self._files: Dict[str, DraftFile] = {}
+        # Other copies of the same files, by the copy's own sha256: another
+        # draft names them, and one of them may outlive the one in use.
+        self._spare: Dict[str, DraftFile] = {}
+        self._there: Dict[str, float] = {}      # copy -> there until (monotonic)
         self._pictures: "OrderedDict[str, object]" = OrderedDict()
         self._not_had: Dict[str, float] = {}
         self._fetching: Dict[str, List[Fetched]] = {}
@@ -125,6 +133,8 @@ class DraftCopies(QObject):
     def clear(self) -> None:
         """Another account is in use, or none: nothing of this one's stays."""
         self._files.clear()
+        self._spare.clear()
+        self._there.clear()
         self._pictures.clear()
         self._not_had.clear()
         self._fetching.clear()
@@ -143,6 +153,7 @@ class DraftCopies(QObject):
             if known is not None and known.cipher_sha256 == file.cipher_sha256:
                 file = with_servers(known, file.servers)
             elif known is not None:
+                self._spare[file.cipher_sha256] = file
                 continue                # one copy is enough: the one in use
             self._files[sha] = file
 
@@ -150,12 +161,66 @@ class DraftCopies(QObject):
         """Copies deleted from the servers: the files are sent anew when a
         draft with them is saved again."""
         gone = set(ciphers)
+        for cipher in gone:
+            self._spare.pop(cipher, None)
+            self._there.pop(cipher, None)
         for sha in [s for s, file in self._files.items() if file.cipher_sha256 in gone]:
-            del self._files[sha]
+            if not self._use_spare(sha):
+                del self._files[sha]
+
+    def _use_spare(self, sha256: str) -> bool:
+        """Count on another copy of the file from now on, if a draft names
+        one."""
+        spare = next((f for f in self._spare.values() if f.sha256 == sha256), None)
+        if spare is not None:
+            self._files[sha256] = self._spare.pop(spare.cipher_sha256)
+        return spare is not None
 
     def has(self, sha256: str) -> bool:
         """Whether the file has an encrypted copy on the media servers."""
         return sha256 in self._files
+
+    def is_there(self, sha256: str) -> bool:
+        """:meth:`has`, and the servers said so a while ago (look)."""
+        file = self._files.get(sha256)
+        return file is not None and self._there.get(file.cipher_sha256, 0) > time.monotonic()
+
+    def look(self, shas: Iterable[str], then: Callable[[], None]) -> None:
+        """Ask the servers for the copies of ``shas`` not asked for yet
+        (:meth:`is_there`), all at once, then ``then()``. One that is on none
+        of them is forgotten when the file is here, so it is sent anew; when
+        it is not, nothing better is to be had, and the draft keeps it."""
+        asked = [sha for sha in dict.fromkeys(shas) if self.has(sha) and not self.is_there(sha)]
+        left = {"count": len(asked)}
+
+        def ask(sha: str) -> None:
+            file = self._files.get(sha)
+            if file is None:
+                over()                          # another account is in use
+                return
+
+            def answered(there: Optional[bool]) -> None:
+                if self._files.get(sha) is not file:
+                    over()
+                elif there is False and self._use_spare(sha):
+                    ask(sha)
+                elif there is False and self._assets.has_bytes(sha):
+                    self.forget([file.cipher_sha256])
+                    over()
+                else:
+                    self._there[file.cipher_sha256] = \
+                        float("inf") if there else time.monotonic() + _UNSURE_S
+                    over()
+            self._store.held_on_servers(file.cipher_sha256, answered, also=file.servers)
+
+        def over() -> None:
+            left["count"] -= 1
+            if left["count"] <= 0:
+                then()
+        if not asked:
+            then()
+        for sha in asked:
+            ask(sha)
 
     def of(self, shas: Iterable[str]) -> Dict[str, DraftFile]:
         return {sha: self._files[sha] for sha in shas if sha in self._files}
@@ -167,9 +232,9 @@ class DraftCopies(QObject):
         stays known, it may still be on its server."""
         copies = {file.cipher_sha256: file.sha256 for file in named}
         files = set(copies.values())
-        return [file.cipher_sha256 for sha, file in self._files.items()
+        return [file.cipher_sha256 for file in (*self._files.values(), *self._spare.values())
                 if file.cipher_sha256 not in copies
-                and (sha in files or self._assets.has_bytes(sha))]
+                and (file.sha256 in files or self._assets.has_bytes(file.sha256))]
 
     def is_coming(self, sha256: str) -> bool:
         """Whether the picture is being fetched for a document."""
@@ -345,8 +410,16 @@ class DraftCopies(QObject):
             if not live():
                 return
             if not urls:
-                settle(None, next((c for c in _WORSE_FIRST if c in codes),
-                                  codes[0] if codes else ERROR_CODES.FILE_GONE))
+                code = next((c for c in _WORSE_FIRST if c in codes),
+                            codes[0] if codes else ERROR_CODES.FILE_GONE)
+                if code == ERROR_CODES.FILE_GONE and self._files.get(file.sha256) is file \
+                        and self._use_spare(file.sha256):
+                    # The servers lost this copy; another draft names one.
+                    del self._fetching[file.sha256]
+                    self.fetch(self._files[file.sha256],
+                               lambda data, why: [answer(data, why) for answer in waiting])
+                    return
+                settle(None, code)
                 return
             job = self._loader.download_to(urls.pop(0), file.cipher_sha256, path,
                                            size=crypto.media_cipher_size(file.size))
@@ -458,6 +531,7 @@ class Sending(_OneByOne):
 
     def __init__(self, copies: DraftCopies, shas: Iterable[str]) -> None:
         super().__init__(copies, shas)
+        self._looked = False            # the servers were asked what they have
         self._job = ""                  # the upload's name in the store
         self._file: Optional[DraftFile] = None
         store = copies._store
@@ -469,6 +543,13 @@ class Sending(_OneByOne):
         job, self._job = self._job, ""
         if job:
             self._copies._store.cancel_upload(job)
+
+    def _next(self) -> None:
+        if self._looked or self._over:
+            super()._next()
+            return
+        self._looked = True
+        self._copies.look(self._left, super()._next)
 
     def _ready(self, sha: str) -> bool:
         return self._copies.has(sha)
@@ -509,6 +590,7 @@ class Sending(_OneByOne):
             self._fail(ERROR_CODES.HASH_MISMATCH)
             return
         self._copies.learn({file.sha256: with_servers(file, servers)})
+        self._copies._there[file.cipher_sha256] = float("inf")
         self._copies._drop_sealed(file)
         self._copies.moved.emit()
         self.start()

@@ -150,6 +150,9 @@ class FakeUploader(QObject):
     def know_encrypted(self, _sha256: str) -> None:
         pass
 
+    def held_on_servers(self, _sha256: str, on_answer, *, also=()) -> None:
+        on_answer(True)
+
     def cancel_upload(self, name: str) -> None:
         self.cancelled.append(name)
 
@@ -169,14 +172,24 @@ class FakeUploader(QObject):
 class NoDraftMedia:
     """MainWindow's draft_media where no draft has a file of its own."""
 
-    copies = SimpleNamespace(has=lambda _sha: False, away=lambda _shas: [],
+    copies = SimpleNamespace(has=lambda _sha: False, is_there=lambda _sha: False, away=lambda _shas: [],
                              name_of=lambda _sha: "", is_coming=lambda _sha: False,
                              of=lambda _shas: {}, clear=lambda: None)
     all_here = staticmethod(lambda _ed, _again, **_how: True)
     bring = staticmethod(lambda _ed, _shas, then, **_how: then())
-    for_showing = staticmethod(lambda text: text)
+    for_showing = staticmethod(lambda text, **_how: text)
     play_card = staticmethod(lambda _address: None)
     follow_deletion = staticmethod(lambda _job, _identifiers, _profile: None)
+    tab_closed = staticmethod(lambda: None)
+
+
+class NoDraftSaves:
+    """MainWindow's draft_saves where no draft is being saved."""
+
+    begin = end = staticmethod(lambda _ed, _saved=False, **_how: None)
+    drop = staticmethod(lambda _ed: None)
+    covers = is_going = is_followed = was_left = staticmethod(lambda _ed: False)
+    wait = staticmethod(lambda _editors, **_how: True)
 
 
 def fake_alert(click: str | None = None):

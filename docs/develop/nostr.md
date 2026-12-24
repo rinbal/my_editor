@@ -85,7 +85,8 @@ Where drafts are kept is itself a NIP-37 setting on the person's relays, encrypt
 
 - Drafts you save with this version never expire. An imported draft you don't change is removed after 90 days (NIP-40); once you change and save it, it stays like any other draft.
 - A draft saved with an earlier version of MyEditor keeps the end date it was saved with (90 days after that save) until you save it again. The Drafts list shows that date in the draft's row ("Removed on ... unless you save it again"); open the draft and save it to keep it.
-- Notes are tagged with a private UUID; articles use a stable link name, so the draft and its eventual published article share the same address.
+- Notes are tagged with a private UUID; articles use a stable link name, so the draft and its eventual published article share the same address. While not every relay has told its drafts, a new article's link name gets a short random ending, so it can't replace a draft MyEditor does not know yet.
+- A draft counts as saved once a relay keeps it. Closing its tab and quitting wait for that (`nostr/ui/draft_saves.py`); what was typed or changed meanwhile stays unsaved in its tab.
 - Deleting a draft publishes an empty replacement so your other devices see it removed; it never expires, so a relay that kept an old copy cannot bring the draft back.
 
 ### Files in a draft
@@ -108,7 +109,7 @@ A picture, sound or film in a document is an asset, named `myeditor-asset:<sha25
 
 **What it does not hide**: that an account stores encrypted files, how large they are, and when and from where they are fetched. Whoever opens the draft has its keys: NIP-44 has no forward secrecy, so a leaked secret key opens old drafts and their files alike.
 
-**Deleting** a draft deletes its copies (BUD-02) once a relay has taken the deletion, except those another draft names, or an open tab still waits for, and only while every draft could be read. Copies of files taken out of a draft, or published since, stay.
+**Deleting** a draft deletes its copies (BUD-02) once a relay has taken that draft's deletion. The drafts are read anew first (`DraftSync.read_anew`): unless every relay answered and every draft could be opened, the copies stay. Kept in any case are those another draft names, those of a draft being saved right now, and, until its tab closes, those a tab shows or Undo can bring back and this computer does not hold. **Saving** a draft asks the media servers once a session whether they still have each copy it counts on (an unsigned `HEAD`), and sends a missing one again if the file is here. Copies of files taken out of a draft, or published since, stay.
 
 ## Media (Blossom)
 
