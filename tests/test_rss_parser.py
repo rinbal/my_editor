@@ -414,6 +414,18 @@ class TitleTests(unittest.TestCase):
             '</feed>')
         self.assertEqual([i.title for i in atom.items], ["Tom & Jerry live", "Xhtml title"])
 
+    def test_a_name_or_a_title_is_one_line_that_turns_nothing_around_it(self) -> None:
+        """A name with a direction character was shown backwards, and a
+        title with line breaks gave a draft with an empty name."""
+        feed = parse_feed(
+            '<rss version="2.0"><channel><title>&lt;b&gt;My&lt;/b&gt; \u202eblog\u2066</title>'
+            "<link>https://a.example</link><item><title>\n\none\n\n  two\u202e</title>"
+            "<author>Ada\u202b  L.</author><category>bread\u202e</category><guid>1</guid>"
+            "</item></channel></rss>")
+        (item,) = feed.items
+        self.assertEqual((feed.title, item.title, item.author, item.categories),
+                         ("My blog", "one two", "Ada L.", ("bread",)))
+
     def test_a_text_title_keeps_its_angle_brackets(self) -> None:
         item = parse_feed(_rss('<item><title>Using &lt;div&gt; tags</title><guid>1</guid>'
                                '</item>')).items[0]
