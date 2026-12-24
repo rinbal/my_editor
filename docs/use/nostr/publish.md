@@ -60,7 +60,7 @@ The original stays beside your writing as a read-only reference. The reference i
 
 ## Pictures
 
-Pictures you put into a document stay on this computer until you publish, then go to your media servers. **Settings > Upload files: Right Away** uploads them as soon as you add them instead. Camera and location details are removed from a cover before it is uploaded.
+Pictures you put into a document, and a cover you drop into Article Details, are private until you publish, then go to your media servers for everyone. Saved [as a draft](drafts.md#pictures-audio-and-video-in-a-draft), they go there encrypted, for you alone. **Settings > Upload files: Right Away** uploads them as soon as you add them instead. Camera and location details are removed from a cover before it is uploaded.
 
 ## Submit to a publication
 
