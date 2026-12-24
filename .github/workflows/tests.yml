@@ -40,13 +40,28 @@ jobs:
             part: 2
             parts: 3
           # No screen on these runners: Qt draws into memory, with the
-          # system's fonts.
+          # system's fonts. In two parts each, which leaves room under the
+          # time limit.
           - os: macos-latest
-            name: macos
+            name: macos 1 of 2
             qt_platform: offscreen
+            part: 0
+            parts: 2
+          - os: macos-latest
+            name: macos 2 of 2
+            qt_platform: offscreen
+            part: 1
+            parts: 2
           - os: ubuntu-22.04
-            name: linux
+            name: linux 1 of 2
             qt_platform: offscreen
+            part: 0
+            parts: 2
+          - os: ubuntu-22.04
+            name: linux 2 of 2
+            qt_platform: offscreen
+            part: 1
+            parts: 2
     env:
       QT_QPA_PLATFORM: ${{ matrix.qt_platform }}
     steps:
@@ -82,11 +97,11 @@ jobs:
       # A test that hangs (a dialog nobody answers, a wait that never
       # ends) stops the run after 45 minutes instead of GitHub's six
       # hours, and after five minutes in one test Python prints where
-      # every thread is. A part is every third test file, by name.
+      # every thread is. A part is every second or third test file, by name.
       - name: Run the tests
         timeout-minutes: 45
         shell: bash
         run: >-
           ls tests/test_*.py
-          | awk "NR % ${{ matrix.parts || 1 }} == ${{ matrix.part || 0 }}"
+          | awk "NR % ${{ matrix.parts }} == ${{ matrix.part }}"
           | xargs python -m pytest -q -o faulthandler_timeout=300
