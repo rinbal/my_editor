@@ -367,8 +367,8 @@ def test_the_window_says_once_who_can_see_its_files(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
     line = "Anyone with the link can see the files you add here."
     assert world.dialog._status.text() == line
-    assert world.dialog._empty_text.text() == (
-        "Images, videos, audio and files you add appear here. Anyone with the link can see them.")
+    assert world.dialog._empty_view.title.text() == "Your pictures and files live here"
+    assert world.dialog._empty_view.line.text() == "Ready to use in all your texts."
     world.dialog._say("“Garden.jpg” is no longer shared.")
     assert world.dialog._status.text() == "“Garden.jpg” is no longer shared."
     world.dialog._status_timer.timeout.emit()
@@ -415,35 +415,35 @@ def test_search_and_name_order(tmp_path, monkeypatch):
     assert names(world) == ["Mango.png"]
     world.dialog._search.setText("nothing like it")
     assert world.dialog._stack.currentWidget() is world.dialog._empty
-    assert world.dialog._empty_text.text() == "No items match “nothing like it”."
+    assert world.dialog._empty_view.title.text() == "No Results for “nothing like it”"
 
 
-def test_an_empty_library_says_one_sentence_and_offers_add(tmp_path, monkeypatch):
+def test_an_empty_library_says_little_and_offers_add(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
-    assert world.dialog._empty_text.text() == (
-        "Images, videos, audio and files you add appear here. Anyone with the link can see them.")
-    assert world.dialog._empty_button.text() == "Add…"
+    assert world.dialog._empty_view.title.text() == "Your pictures and files live here"
+    assert world.dialog._empty_view.line.text() == "Ready to use in all your texts."
+    assert world.dialog._empty_view.button.text() == "Add…"
 
 
 def test_a_loading_library_says_so(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
     world.store.fetch_started.emit()
-    assert world.dialog._empty_text.text() == "Loading…"
-    assert world.dialog._empty_button.isHidden()
+    assert world.dialog._empty_view.line.text() == "Loading…"
+    assert world.dialog._empty_view.button.isHidden()
 
 
 def test_a_library_that_could_not_be_listed_says_why_and_offers_try_again(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
     world.store.fetch_error.emit("NETWORK_UNAVAILABLE")
-    assert world.dialog._empty_text.text() == (
+    assert world.dialog._empty_view.line.text() == (
         "Couldn’t reach your media servers: check your internet connection and try again.")
-    assert world.dialog._empty_button.text() == "Try Again"
-    world.dialog._empty_button.click()
+    assert world.dialog._empty_view.button.text() == "Try Again"
+    world.dialog._empty_view.button.click()
     assert ("fetch", True) in world.store.calls
 
     world = build(tmp_path, monkeypatch)
     world.store.fetch_error.emit("SIGNER_REJECTED")
-    assert "key app" in world.dialog._empty_text.text()
+    assert "key app" in world.dialog._empty_view.line.text()
 
 
 def test_thumbnails_are_asked_for_as_tiles_come_into_view(tmp_path, monkeypatch):

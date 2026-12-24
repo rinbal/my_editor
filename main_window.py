@@ -11634,7 +11634,7 @@ class MainWindow(QMainWindow):
         if not self._can_be_an_article(ed):
             # Asked for from Einreichungen with no text in front (the menu's
             # command is dimmed then): said, never answered with nothing.
-            inform(self, title=_("Nothing to submit"),
+            inform(self, title=_("There is nothing to send yet"),
                    message=_("Open the text you want to send, then choose Send to an "
                              "Editorial Team again."), nostr=True)
             return
@@ -11695,8 +11695,8 @@ class MainWindow(QMainWindow):
             self._say_pictures_missing(unreadable)
             return None
         if not draft.content.strip():
-            inform(self, title=_("Nothing to submit"),
-                   message=_("The current document is empty."), nostr=True)
+            inform(self, title=_("There is nothing to send yet"),
+                   message=_("Write something first."), nostr=True)
             return None
         name = active.display_name or active.npub_short()
         byline = " · ".join([name, _("Article")] + ([ngettext(

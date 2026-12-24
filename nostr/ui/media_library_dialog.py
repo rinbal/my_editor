@@ -81,6 +81,7 @@ from ..blossom.errors import ERROR_CODES, friendly_message
 from ..blossom.store import MediaFile, MediaStore
 from ..media.media_visibility import PRIVATE, PUBLISHED_COPY, MediaVisibility
 from ..media.private_library import PrivateLibrary
+from .empty_view import EmptyView
 from .media_grid import (
     FAILED,
     FINISHING,
@@ -238,6 +239,7 @@ class MediaLibraryDialog(QDialog):
         appearance.surface(self, is_dark)
         if hasattr(self, "_grid"):
             self._grid.apply_theme(is_dark)
+            self._empty_view.apply_theme(is_dark)
         if getattr(self, "_quick_look", None) is not None:
             self._quick_look.apply_theme(is_dark)
 
@@ -395,22 +397,10 @@ class MediaLibraryDialog(QDialog):
     def _build_empty_page(self) -> QWidget:
         page = _DropPage(self._add_paths)
         column = QVBoxLayout(page)
-        column.addStretch(1)
-        self._empty_text = QLabel()
-        self._empty_text.setObjectName("media_empty")
-        self._empty_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty_text.setWordWrap(True)
-        self._empty_text.setTextFormat(Qt.TextFormat.PlainText)
-        column.addWidget(self._empty_text)
-        self._empty_button = QPushButton()
-        self._empty_button.setAutoDefault(False)
-        self._empty_button.clicked.connect(self._empty_action)
-        row = QHBoxLayout()
-        row.addStretch(1)
-        row.addWidget(self._empty_button)
-        row.addStretch(1)
-        column.addLayout(row)
-        column.addStretch(2)
+        column.setContentsMargins(0, 0, 0, 0)
+        self._empty_view = EmptyView(is_dark=self._is_dark)
+        self._empty_view.chosen.connect(self._empty_action)
+        column.addWidget(self._empty_view)
         self._empty = page
         return page
 
@@ -606,29 +596,27 @@ class MediaLibraryDialog(QDialog):
         return sum(1 for each in self._model.tiles if not each.is_file or rank(each) < mine)
 
     def _show_page(self) -> None:
-        """The grid, or one plain sentence where it would be."""
+        """The grid, or what stands in its place (empty_view.py)."""
         if self._model.rowCount():
             self._stack.setCurrentWidget(self._grid)
             return
-        text = self._search.text().strip()
-        button = ""
+        text, say = self._search.text().strip(), self._empty_view.say
         if self._fetch_failed and not self._store.files:
-            message, button = self._fetch_failed, _("Try Again")
+            say("", self._fetch_failed, symbol="alert", button=("again", _("Try Again")),
+                main=False)
         elif text:
-            message = _("No items match “{text}”.").format(text=text)
+            say(_("No Results for “{query}”").format(query=text),
+                _("Check the spelling or try a new search."), symbol="search")
         elif self._fetching:
-            message = _("Loading…")
+            say("", _("Loading…"), busy=True)
         else:
-            message = _("Images, videos, audio and files you add appear here. Anyone with "
-                        "the link can see them.")
-            button = _("Add…")
-        self._empty_text.setText(message)
-        self._empty_button.setText(button)
-        self._empty_button.setVisible(bool(button))
+            say(_("Your pictures and files live here"),
+                _("Ready to use in all your texts."), symbol="photo",
+                button=("add", _("Add…")))
         self._stack.setCurrentWidget(self._empty)
 
-    def _empty_action(self) -> None:
-        if self._fetch_failed:
+    def _empty_action(self, name: str) -> None:
+        if name == "again":
             self._refresh()
         else:
             self._choose_files()
@@ -1406,7 +1394,6 @@ def _extra_css(is_dark: bool) -> str:
     return (f"QLabel#media_status[tone=\"error\"] {{ color: {appearance.roles(is_dark).error}; }}\n"
             f"QLabel#media_status[tone=\"rest\"], QLabel#media_hint {{ color: {muted}; }}\n"
             "QLabel#media_hint, QLabel#media_status { font-size: 12px; }\n"
-            "QLabel#media_empty { font-size: 14px; }\n"
             "QToolButton#media_actions { font-size: 16px; padding: 0px 8px; }\n"
             "QToolButton#media_actions::menu-indicator { image: none; width: 0px; }\n")
 

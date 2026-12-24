@@ -400,5 +400,5 @@ def test_submitting_with_no_text_in_front_says_what_to_do(tmp_path, monkeypatch)
     # Asked for from Einreichungen: never answered with nothing.
     opened, said, details_open = _submit_window(tmp_path, monkeypatch, text=False)
     assert opened == [] and details_open == []
-    assert [alert["title"] for alert in said] == ["Nothing to submit"]
+    assert [alert["title"] for alert in said] == ["There is nothing to send yet"]
     assert "Open the text you want to send" in said[0]["message"]

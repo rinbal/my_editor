@@ -40,7 +40,7 @@ msgstr ""
 #: main_window.py:5943
 #: main_window.py:5624
 #: main_window.py:7565
-#: main_window.py:13431
+#: main_window.py:13432
 msgid "Cancel"
 msgstr ""
 
@@ -103,7 +103,7 @@ msgid "Purple"
 msgstr ""
 
 #: default_apps.py:200
-#: main_window.py:11111
+#: main_window.py:11113
 #: settings_window.py:397
 msgid "On This Computer"
 msgstr ""
@@ -271,7 +271,7 @@ msgstr ""
 #: editor.py:2497
 #: editor.py:3280
 #: main_window.py:2320
-#: main_window.py:12052
+#: main_window.py:12054
 #: sheet_tab.py:2746
 #: sheet_tab.py:2472
 msgid "Paste"
@@ -302,7 +302,7 @@ msgstr ""
 
 #: editor.py:2138
 #: main_window.py:5134
-#: main_window.py:12072
+#: main_window.py:12074
 msgid "Link"
 msgstr ""
 
@@ -511,7 +511,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: file_facts.py:184
-#: main_window.py:11700
+#: main_window.py:11702
 #: nostr/ui/standup_handoff.py:654
 #, python-brace-format
 msgid "{count} picture"
@@ -568,7 +568,7 @@ msgstr ""
 
 #: file_kinds.py:152
 #: media_files.py:114
-#: nostr/ui/media_library_dialog.py:1416
+#: nostr/ui/media_library_dialog.py:1403
 msgid "File"
 msgstr ""
 
@@ -706,7 +706,7 @@ msgstr ""
 #: file_list.py:374
 #: file_list.py:352
 #: nostr/imports/workspace.py:242
-#: nostr/ui/post_list.py:136
+#: nostr/ui/post_list.py:137
 #: nostr/ui/submission_thread.py:138
 msgid "Yesterday"
 msgstr ""
@@ -736,7 +736,7 @@ msgid "Open"
 msgstr ""
 
 #: file_list.py:955
-#: nostr/ui/media_library_dialog.py:950
+#: nostr/ui/media_library_dialog.py:938
 msgid "Choose a Folder"
 msgstr ""
 
@@ -771,10 +771,10 @@ msgid "New Note"
 msgstr ""
 
 #: file_list.py:1012
-#: nostr/ui/drafts_panel.py:1493
-#: nostr/ui/drafts_panel.py:1562
+#: nostr/ui/drafts_panel.py:1509
+#: nostr/ui/drafts_panel.py:1578
 #: nostr/ui/imports_window.py:380
-#: nostr/ui/media_library_dialog.py:373
+#: nostr/ui/media_library_dialog.py:375
 msgid "Search"
 msgstr ""
 
@@ -784,7 +784,7 @@ msgstr ""
 
 #: file_list.py:1042
 #: file_list.py:1626
-#: nostr/ui/media_library_dialog.py:354
+#: nostr/ui/media_library_dialog.py:356
 msgid "Files"
 msgstr ""
 
@@ -844,7 +844,7 @@ msgstr ""
 #: file_list.py:1877
 #: main_window.py:2895
 #: quick_look.py:87
-#: nostr/ui/media_library_dialog.py:774
+#: nostr/ui/media_library_dialog.py:762
 #: nostr/ui/media_preview.py:51
 msgid "Quick Look"
 msgstr ""
@@ -1095,8 +1095,8 @@ msgstr ""
 #: format_toolbar.py:316
 #: slash_menu.py:168
 #: slash_menu.py:176
-#: nostr/ui/media_library_dialog.py:436
-#: nostr/ui/media_library_dialog.py:769
+#: nostr/ui/media_library_dialog.py:426
+#: nostr/ui/media_library_dialog.py:757
 #: nostr/ui/reference_popover.py:78
 msgid "Insert"
 msgstr ""
@@ -1167,8 +1167,8 @@ msgstr ""
 #: settings_window.py:486
 #: nostr/ui/article_header.py:242
 #: nostr/ui/cover_field.py:331
-#: nostr/ui/draft_relays_sheet.py:183
-#: nostr/ui/media_library_dialog.py:761
+#: nostr/ui/draft_relays_sheet.py:204
+#: nostr/ui/media_library_dialog.py:749
 #: nostr/ui/media_servers_dialog.py:235
 msgid "Remove"
 msgstr ""
@@ -1578,7 +1578,7 @@ msgid "Your document is still open. Use Save As to choose another place."
 msgstr ""
 
 #: main_window.py:416
-#: main_window.py:11023
+#: main_window.py:11025
 msgid "Your changes will be lost if you don’t save them."
 msgstr ""
 
@@ -1594,7 +1594,7 @@ msgstr ""
 msgid "cropped"
 msgstr ""
 
-#: main_window.py:10997
+#: main_window.py:10999
 msgid "If you close the document now, the upload goes on to your media library, but the document doesn’t keep it."
 msgstr ""
 
@@ -1770,8 +1770,8 @@ msgstr ""
 #: main_window.py:2996
 #: main_window.py:3832
 #: main_window.py:3832
-#: nostr/ui/drafts_panel.py:1509
-#: nostr/ui/drafts_panel.py:1163
+#: nostr/ui/drafts_panel.py:1525
+#: nostr/ui/drafts_panel.py:1167
 msgid "Drafts"
 msgstr ""
 
@@ -1848,7 +1848,7 @@ msgstr ""
 
 #: main_window.py:5697
 #: sheet_window.py:188
-#: nostr/ui/media_library_dialog.py:947
+#: nostr/ui/media_library_dialog.py:935
 msgid "Save As"
 msgstr ""
 
@@ -1935,74 +1935,74 @@ msgstr ""
 msgid "Signing Out…"
 msgstr ""
 
-#: main_window.py:10814
+#: main_window.py:10816
 msgid "Insert Audio or Video"
 msgstr ""
 
-#: main_window.py:10980
+#: main_window.py:10982
 msgid "Quitting now stops copying it to your other media servers. It’s already in your Media Library."
 msgid_plural "Quitting now stops copying them to your other media servers. They’re already in your Media Library."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10988
+#: main_window.py:10990
 msgid "Quitting now stops the upload, and the file isn’t added to your Media Library."
 msgid_plural "Quitting now stops the uploads, and the files aren’t added to your Media Library."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10993
+#: main_window.py:10995
 msgid "Quitting now stops every upload: the documents won’t hold their files, and your Media Library won’t get its new ones."
 msgstr ""
 
-#: main_window.py:10996
+#: main_window.py:10998
 msgid "Quitting now stops the upload, and the document won’t hold the file."
 msgstr ""
 
-#: main_window.py:11112
+#: main_window.py:11114
 msgid "On this computer only. Publishing uploads it to your media servers."
 msgstr ""
 
-#: main_window.py:12518
+#: main_window.py:12519
 msgid "Drafts are saved on your usual relays again."
 msgstr ""
 
-#: main_window.py:12601
+#: main_window.py:12602
 msgid "Trying again. Approve the request in your key app…"
 msgstr ""
 
-#: main_window.py:12658
+#: main_window.py:12659
 #: main_window.py:2350
 #: main_window.py:8401
-#: nostr/ui/media_library_dialog.py:787
-#: nostr/ui/media_library_dialog.py:1035
+#: nostr/ui/media_library_dialog.py:775
+#: nostr/ui/media_library_dialog.py:1023
 #: nostr/ui/published_view.py:804
 msgid "Delete"
 msgstr ""
 
-#: main_window.py:12669
+#: main_window.py:12670
 msgid "It is deleted on all your devices. This can’t be undone."
 msgid_plural "They are deleted on all your devices. This can’t be undone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12772
+#: main_window.py:12773
 msgid "Your draft wasn’t deleted"
 msgstr ""
 
-#: main_window.py:12773
+#: main_window.py:12774
 msgid "Some drafts weren’t deleted"
 msgstr ""
 
-#: main_window.py:12773
+#: main_window.py:12774
 msgid "Your drafts weren’t deleted"
 msgstr ""
 
-#: main_window.py:13356
+#: main_window.py:13357
 msgid "Already saving this draft - wait for it to finish."
 msgstr ""
 
-#: main_window.py:13419
+#: main_window.py:13420
 msgid "(unknown account)"
 msgstr ""
 
@@ -2052,7 +2052,7 @@ msgstr ""
 #: main_window.py:2246
 #: main_window.py:3832
 #: nostr/imports/workspace.py:46
-#: nostr/ui/drafts_panel.py:661
+#: nostr/ui/drafts_panel.py:665
 #: nostr/ui/imports_window.py:509
 #: nostr/ui/imports_window.py:784
 #: nostr/ui/imports_window.py:798
@@ -2066,7 +2066,7 @@ msgstr ""
 
 #: main_window.py:2252
 #: main_window.py:420
-#: nostr/ui/draft_relays_sheet.py:590
+#: nostr/ui/draft_relays_sheet.py:624
 #: nostr/ui/profile_window.py:411
 #: nostr/ui/reach_host.py:186
 #: nostr/ui/save_destination_dialog.py:97
@@ -2079,7 +2079,7 @@ msgstr ""
 #: sheet_tab.py:1199
 #: sheet_tab.py:1200
 #: sheet_window.py:140
-#: nostr/ui/media_library_dialog.py:781
+#: nostr/ui/media_library_dialog.py:769
 #: nostr/ui/media_preview.py:104
 msgid "Save As…"
 msgstr ""
@@ -2387,12 +2387,12 @@ msgid "Submitted"
 msgstr ""
 
 #: main_window.py:3018
-#: nostr/ui/drafts_panel.py:1168
+#: nostr/ui/drafts_panel.py:1172
 msgid "Refresh Drafts"
 msgstr ""
 
 #: main_window.py:3025
-#: nostr/ui/drafts_panel.py:1327
+#: nostr/ui/drafts_panel.py:1331
 msgid "Where Drafts Are Kept…"
 msgstr ""
 
@@ -2448,8 +2448,8 @@ msgid "Previous Pane"
 msgstr ""
 
 #: main_window.py:3135
-#: shortcuts_dialog.py:449
-#: shortcuts_dialog.py:467
+#: shortcuts_dialog.py:450
+#: shortcuts_dialog.py:468
 msgid "Keyboard Shortcuts"
 msgstr ""
 
@@ -2487,10 +2487,10 @@ msgstr ""
 
 #: main_window.py:4729
 #: main_window.py:5134
-#: main_window.py:12077
+#: main_window.py:12079
 #: main_window.py:5115
 #: media_files.py:110
-#: nostr/ui/media_library_dialog.py:1416
+#: nostr/ui/media_library_dialog.py:1403
 msgid "Image"
 msgstr ""
 
@@ -2724,7 +2724,7 @@ msgstr ""
 
 #: main_window.py:8700
 #: nostr/ui/connect_dialog.py:398
-#: nostr/ui/media_library_dialog.py:777
+#: nostr/ui/media_library_dialog.py:765
 #: nostr/ui/published_view.py:975
 #: nostr/ui/published_view.py:884
 #: nostr/ui/reach_host.py:165
@@ -2816,7 +2816,8 @@ msgid "There is nothing to publish yet"
 msgstr ""
 
 #: main_window.py:10421
-#: main_window.py:12956
+#: main_window.py:12957
+#: main_window.py:11699
 msgid "Write something first."
 msgstr ""
 
@@ -2824,128 +2825,128 @@ msgstr ""
 msgid "Article details belong to a document written here."
 msgstr ""
 
-#: main_window.py:10922
+#: main_window.py:10924
 msgid "Audio or Video"
 msgstr ""
 
-#: main_window.py:10955
+#: main_window.py:10957
 #, python-brace-format
 msgid "{count} file is still uploading or being saved."
 msgid_plural "{count} files are still uploading or being saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10969
+#: main_window.py:10971
 msgid "Quitting now stops the download, and the file isn’t saved."
 msgid_plural "Quitting now stops the downloads, and the files aren’t saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:11098
+#: main_window.py:11100
 msgid "Uploaded"
 msgstr ""
 
-#: main_window.py:11099
+#: main_window.py:11101
 msgid "On your media servers: anyone with its link can view it."
 msgstr ""
 
-#: main_window.py:11103
+#: main_window.py:11105
 #: nostr/ui/cover_field.py:594
 #: nostr/ui/cover_field.py:406
 msgid "Uploading…"
 msgstr ""
 
-#: main_window.py:11104
+#: main_window.py:11106
 msgid "On its way to your media servers."
 msgstr ""
 
-#: main_window.py:11108
+#: main_window.py:11110
 msgid "Couldn’t Upload"
 msgstr ""
 
-#: main_window.py:11144
+#: main_window.py:11146
 msgid "Couldn’t upload. Publishing or saving as a draft tries again."
 msgstr ""
 
-#: main_window.py:11413
+#: main_window.py:11415
 msgid "Some files weren’t added to your Media Library."
 msgstr ""
 
-#: main_window.py:11482
+#: main_window.py:11484
 msgid "Don't Paste"
 msgstr ""
 
-#: main_window.py:11485
+#: main_window.py:11487
 msgid "This is a secret key"
 msgstr ""
 
-#: main_window.py:11486
+#: main_window.py:11488
 msgid "Anyone who has it can publish as its owner and read their private messages, and once published it can never be taken back. MyEditor did not paste it. Keep it in a password manager or a key app."
 msgstr ""
 
-#: main_window.py:11932
+#: main_window.py:11934
 msgid "Your text is public now."
 msgstr ""
 
-#: main_window.py:12106
-#: main_window.py:12120
+#: main_window.py:12108
+#: main_window.py:12122
 msgid "That link cannot be inserted."
 msgstr ""
 
-#: main_window.py:12186
+#: main_window.py:12188
 msgid "Your file wasn’t uploaded"
 msgstr ""
 
-#: main_window.py:12187
+#: main_window.py:12189
 msgid "Some files weren’t uploaded"
 msgstr ""
 
-#: main_window.py:12211
+#: main_window.py:12213
 msgid "That image could not be added."
 msgstr ""
 
-#: main_window.py:12536
+#: main_window.py:12537
 msgid "Draft isn't ready to open yet - still decrypting."
 msgstr ""
 
-#: main_window.py:12643
+#: main_window.py:12644
 msgid "MyEditor can’t read it well enough to delete it. Delete it in the app that made it."
 msgstr ""
 
-#: main_window.py:12657
+#: main_window.py:12658
 msgid "Delete this draft?"
 msgstr ""
 
-#: main_window.py:12743
+#: main_window.py:12744
 msgid "Deleting drafts…"
 msgstr ""
 
-#: main_window.py:12743
+#: main_window.py:12744
 #: latex/window.py:133
-#: nostr/ui/media_library_dialog.py:316
+#: nostr/ui/media_library_dialog.py:318
 #: nostr/ui/media_preview.py:165
 msgid "Stop"
 msgstr ""
 
-#: main_window.py:12744
+#: main_window.py:12745
 msgid "Deleting drafts"
 msgstr ""
 
-#: main_window.py:12955
+#: main_window.py:12956
 msgid "There is nothing to save yet"
 msgstr ""
 
-#: main_window.py:12998
+#: main_window.py:12999
 msgid "The draft was not saved: another account is in use."
 msgstr ""
 
-#: main_window.py:13034
+#: main_window.py:13035
 msgid "Replacing it overwrites its text on all your devices."
 msgstr ""
 
-#: main_window.py:13035
+#: main_window.py:13036
 #: main_window.py:7252
-#: main_window.py:13598
+#: main_window.py:13599
 #: sheet_window.py:151
 #: update_flow.py:141
 #: update_flow.py:172
@@ -2953,7 +2954,7 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-#: main_window.py:13437
+#: main_window.py:13438
 msgid "Saving under the current account would create a separate draft. How would you like to handle it?"
 msgstr ""
 
@@ -3378,7 +3379,7 @@ msgid "The list wasn’t shared. Try again in a moment."
 msgstr ""
 
 #: main_window.py:10097
-#: nostr/ui/media_library_dialog.py:970
+#: nostr/ui/media_library_dialog.py:958
 #, python-brace-format
 msgid "Saving “{name}”…"
 msgstr ""
@@ -3392,58 +3393,54 @@ msgstr ""
 msgid "This is a short post. It has no title, summary or cover; publish it as an article to give it some."
 msgstr ""
 
-#: main_window.py:10815
+#: main_window.py:10817
 #, python-brace-format
 msgid "Audio and video ({patterns})"
 msgstr ""
 
-#: main_window.py:10949
+#: main_window.py:10951
 #, python-brace-format
 msgid "“{name}” is still uploading."
 msgid_plural "{count} files are still uploading."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10952
+#: main_window.py:10954
 msgid "A file is still being saved."
 msgid_plural "{count} files are still being saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:11011
+#: main_window.py:11013
 msgid "Quit Anyway"
 msgstr ""
 
-#: main_window.py:11011
+#: main_window.py:11013
 msgid "Close Anyway"
 msgstr ""
 
-#: main_window.py:11110
+#: main_window.py:11112
 msgid "Publishing tries again."
 msgstr ""
 
-#: main_window.py:11150
+#: main_window.py:11152
 msgid "Not uploaded yet. Publishing or saving as a draft uploads it."
 msgstr ""
 
-#: main_window.py:11484
+#: main_window.py:11486
 msgid "Paste Public Key"
 msgstr ""
 
-#: main_window.py:11635
-#: main_window.py:11696
-msgid "Nothing to submit"
+#: main_window.py:11637
+#: main_window.py:11698
+msgid "There is nothing to send yet"
 msgstr ""
 
-#: main_window.py:11636
+#: main_window.py:11638
 msgid "Open the text you want to send, then choose Send to an Editorial Team again."
 msgstr ""
 
-#: main_window.py:11697
-msgid "The current document is empty."
-msgstr ""
-
-#: main_window.py:11700
+#: main_window.py:11702
 #: preview_pane.py:102
 #: nostr/refs.py:160
 #: nostr/ui/article_details_panel.py:232
@@ -3454,33 +3451,33 @@ msgstr ""
 msgid "Article"
 msgstr ""
 
-#: main_window.py:12514
+#: main_window.py:12515
 msgid "Drafts are now saved only on the relay you chose."
 msgid_plural "Drafts are now saved only on the {count} relays you chose."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12660
+#: main_window.py:12661
 #, python-brace-format
 msgid "Delete {count} draft?"
 msgid_plural "Delete {count} drafts?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12662
+#: main_window.py:12663
 #, python-brace-format
 msgid "Delete {count} Draft"
 msgid_plural "Delete {count} Drafts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12696
+#: main_window.py:12697
 msgid "An imported draft takes a second request, which tells other apps it is gone."
 msgid_plural "Imported drafts take a second request each, which tells other apps they are gone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12947
+#: main_window.py:12948
 #: nostr/ui/publish_article_dialog.py:1046
 #: nostr/ui/secret_key_check.py:63
 #: nostr/ui/secret_key_check.py:52
@@ -3488,7 +3485,7 @@ msgstr[1] ""
 msgid "This text contains a secret key"
 msgstr ""
 
-#: main_window.py:13114
+#: main_window.py:13115
 msgid "Draft saved."
 msgstr ""
 
@@ -4096,7 +4093,7 @@ msgid "“{name}” was changed in another app since you opened it."
 msgstr ""
 
 #: main_window.py:6234
-#: nostr/ui/draft_relays_sheet.py:584
+#: nostr/ui/draft_relays_sheet.py:620
 msgid "Save Anyway"
 msgstr ""
 
@@ -4210,106 +4207,106 @@ msgstr ""
 msgid "Import isn’t available right now"
 msgstr ""
 
-#: main_window.py:10880
+#: main_window.py:10882
 #, python-brace-format
 msgid "Couldn’t add “{name}”"
 msgstr ""
 
-#: main_window.py:10881
+#: main_window.py:10883
 #, python-brace-format
 msgid "MyEditor can read audio and video files of these kinds: {kinds}."
 msgstr ""
 
-#: main_window.py:11147
+#: main_window.py:11149
 #: nostr/blossom/upload_progress.py:148
-#: nostr/ui/media_library_dialog.py:1203
-#: nostr/ui/media_library_dialog.py:1242
-#: nostr/ui/media_library_dialog.py:1170
-#: nostr/ui/media_library_dialog.py:1189
-#: nostr/ui/media_library_dialog.py:1220
+#: nostr/ui/media_library_dialog.py:1191
+#: nostr/ui/media_library_dialog.py:1230
+#: nostr/ui/media_library_dialog.py:1158
+#: nostr/ui/media_library_dialog.py:1177
+#: nostr/ui/media_library_dialog.py:1208
 msgid "Preparing…"
 msgstr ""
 
-#: main_window.py:11412
+#: main_window.py:11414
 #, python-brace-format
 msgid "“{name}” wasn’t added to your Media Library."
 msgstr ""
 
-#: main_window.py:12442
+#: main_window.py:12443
 msgid "This article has a draft that can’t be shown yet."
 msgstr ""
 
-#: main_window.py:12523
+#: main_window.py:12524
 #, python-brace-format
 msgid "Copied event id {id}…"
 msgstr ""
 
-#: main_window.py:12640
+#: main_window.py:12641
 msgid "This draft was made in another app"
 msgid_plural "These {count} drafts were made in other apps"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12654
+#: main_window.py:12655
 #, python-brace-format
 msgid "Delete the draft “{name}”?"
 msgstr ""
 
-#: main_window.py:12673
+#: main_window.py:12674
 #, python-brace-format
 msgid "The web address of {count} draft holds a secret key. Another app may still show that draft."
 msgid_plural "The web addresses of {count} drafts hold a secret key. Another app may still show those drafts."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12689
+#: main_window.py:12690
 #, python-brace-format
 msgid "Your key app will ask you to approve each one, so expect {count} request. You can stop partway through."
 msgid_plural "Your key app will ask you to approve each one, so expect {count} requests. You can stop partway through."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12703
+#: main_window.py:12704
 #, python-brace-format
 msgid "{count} draft from another app is not included, and will be left alone."
 msgid_plural "{count} drafts from another app are not included, and will be left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12732
+#: main_window.py:12733
 msgid "These drafts can’t be deleted from here: delete them in the app that made them."
 msgstr ""
 
-#: main_window.py:12819
+#: main_window.py:12820
 msgid "Draft deleted."
 msgid_plural "{count} drafts deleted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:13032
+#: main_window.py:13033
 #, python-brace-format
 msgid "A draft named “{name}” already exists. Do you want to replace it?"
 msgstr ""
 
-#: main_window.py:13067
-#: main_window.py:13271
+#: main_window.py:13068
+#: main_window.py:13272
 msgid "Couldn't prepare the draft"
 msgstr ""
 
-#: main_window.py:13068
+#: main_window.py:13069
 msgid "Its contents could not be prepared for encryption."
 msgstr ""
 
-#: main_window.py:13434
+#: main_window.py:13435
 #, python-brace-format
 msgid "This draft was last saved as {original}, but you're signed in as {active}"
 msgstr ""
 
-#: main_window.py:13597
+#: main_window.py:13598
 msgid "Replace this draft with the newer version?"
 msgstr ""
 
-#: main_window.py:13598
+#: main_window.py:13599
 msgid "Your unsaved changes will be lost."
 msgstr ""
 
@@ -4422,69 +4419,69 @@ msgstr ""
 msgid "Show Steps"
 msgstr ""
 
-#: main_window.py:10842
+#: main_window.py:10844
 #, python-brace-format
 msgid "“{name}” is too large"
 msgstr ""
 
-#: main_window.py:10843
+#: main_window.py:10845
 #, python-brace-format
 msgid "Your media servers take files up to {size}."
 msgstr ""
 
-#: main_window.py:10974
+#: main_window.py:10976
 #, python-brace-format
 msgid "Quitting also stops saving “{name}”."
 msgid_plural "Quitting also stops saving {count} files."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:11416
+#: main_window.py:11418
 #, python-brace-format
 msgid "“{name}” wasn’t added to your Media Library. {reason}"
 msgstr ""
 
-#: main_window.py:12443
+#: main_window.py:12444
 msgid "Its draft couldn’t be decrypted: double-click it in the Drafts panel to try again, or open the version that is published now."
 msgstr ""
 
-#: main_window.py:12446
+#: main_window.py:12447
 msgid "Its draft is still being decrypted: choose Edit again once its title shows in the Drafts panel, or open the version that is published now."
 msgstr ""
 
-#: main_window.py:12455
+#: main_window.py:12456
 msgid "This article has a draft with changes you haven’t published."
 msgstr ""
 
-#: main_window.py:12457
+#: main_window.py:12458
 msgid "Open the draft to go on with it, or open the version that is published."
 msgstr ""
 
-#: main_window.py:12711
+#: main_window.py:12712
 msgid "Not included:"
 msgstr ""
 
-#: main_window.py:12754
+#: main_window.py:12755
 #, python-brace-format
 msgid "Deleting draft {current} of {total}…"
 msgstr ""
 
-#: main_window.py:12911
+#: main_window.py:12912
 #: main_window.py:5661
 msgid "That account isn’t signed in anymore"
 msgstr ""
 
-#: main_window.py:12912
+#: main_window.py:12913
 #: main_window.py:5662
 msgid "Add it again in Publish > Account to save here."
 msgstr ""
 
-#: main_window.py:13426
+#: main_window.py:13427
 #, python-brace-format
 msgid "Switch to {name} and Save"
 msgstr ""
 
-#: main_window.py:13429
+#: main_window.py:13430
 #, python-brace-format
 msgid "Save a Copy as {name}"
 msgstr ""
@@ -4530,8 +4527,8 @@ msgstr ""
 msgid "{error} Check that it's turned on and connected, then try again."
 msgstr ""
 
-#: main_window.py:12448
-#: main_window.py:12460
+#: main_window.py:12449
+#: main_window.py:12461
 msgid "Open Published Version"
 msgstr ""
 
@@ -4540,18 +4537,18 @@ msgstr ""
 msgid "Couldn't reload “{name}”"
 msgstr ""
 
-#: main_window.py:12461
+#: main_window.py:12462
 msgid "Open Draft"
 msgstr ""
 
 #: media_files.py:110
-#: nostr/ui/media_library_dialog.py:1416
+#: nostr/ui/media_library_dialog.py:1403
 msgid "Video"
 msgstr ""
 
 #: media_files.py:110
-#: nostr/ui/media_library_dialog.py:354
-#: nostr/ui/media_library_dialog.py:1416
+#: nostr/ui/media_library_dialog.py:356
+#: nostr/ui/media_library_dialog.py:1403
 msgid "Audio"
 msgstr ""
 
@@ -4604,7 +4601,7 @@ msgid "This audio or video format can’t be played on this computer. Open it in
 msgstr ""
 
 #: media_tabs.py:206
-#: nostr/ui/media_library_dialog.py:620
+#: nostr/ui/media_library_dialog.py:611
 #: nostr/ui/media_viewer.py:118
 #: nostr/ui/published_view.py:231
 #: nostr/ui/submission_detail.py:656
@@ -5906,6 +5903,7 @@ msgid "Remove the speech model"
 msgstr ""
 
 #: settings_window.py:434
+#: nostr/ui/draft_relays_sheet.py:171
 msgid "Automatic"
 msgstr ""
 
@@ -6668,94 +6666,99 @@ msgstr ""
 
 #: shortcuts_dialog.py:120
 msgctxt "shortcut group"
-msgid "PDF Reading"
+msgid "Publish"
 msgstr ""
 
-#: shortcuts_dialog.py:126
-msgctxt "key"
-msgid "Ctrl"
+#: shortcuts_dialog.py:121
+msgctxt "shortcut group"
+msgid "PDF Reading"
 msgstr ""
 
 #: shortcuts_dialog.py:127
 msgctxt "key"
-msgid "Shift"
+msgid "Ctrl"
 msgstr ""
 
 #: shortcuts_dialog.py:128
 msgctxt "key"
-msgid "Alt"
+msgid "Shift"
 msgstr ""
 
 #: shortcuts_dialog.py:129
 msgctxt "key"
-msgid "Enter"
+msgid "Alt"
 msgstr ""
 
 #: shortcuts_dialog.py:130
 msgctxt "key"
-msgid "Return"
+msgid "Enter"
 msgstr ""
 
 #: shortcuts_dialog.py:131
 msgctxt "key"
-msgid "Space"
+msgid "Return"
 msgstr ""
 
 #: shortcuts_dialog.py:132
 msgctxt "key"
-msgid "Tab"
+msgid "Space"
 msgstr ""
 
 #: shortcuts_dialog.py:133
 msgctxt "key"
-msgid "Esc"
+msgid "Tab"
 msgstr ""
 
 #: shortcuts_dialog.py:134
 msgctxt "key"
-msgid "Home"
+msgid "Esc"
 msgstr ""
 
 #: shortcuts_dialog.py:135
 msgctxt "key"
-msgid "End"
+msgid "Home"
 msgstr ""
 
 #: shortcuts_dialog.py:136
 msgctxt "key"
-msgid "PgUp"
+msgid "End"
 msgstr ""
 
 #: shortcuts_dialog.py:137
 msgctxt "key"
-msgid "PgDown"
+msgid "PgUp"
 msgstr ""
 
 #: shortcuts_dialog.py:138
 msgctxt "key"
-msgid "Del"
+msgid "PgDown"
 msgstr ""
 
 #: shortcuts_dialog.py:139
 msgctxt "key"
-msgid "Backspace"
+msgid "Del"
 msgstr ""
 
 #: shortcuts_dialog.py:140
 msgctxt "key"
+msgid "Backspace"
+msgstr ""
+
+#: shortcuts_dialog.py:141
+msgctxt "key"
 msgid "Click"
 msgstr ""
 
-#: shortcuts_dialog.py:471
+#: shortcuts_dialog.py:472
 msgid "Every key MyEditor answers to on this computer. Type to filter."
 msgstr ""
 
-#: shortcuts_dialog.py:478
-#: shortcuts_dialog.py:480
+#: shortcuts_dialog.py:479
+#: shortcuts_dialog.py:481
 msgid "Filter Shortcuts"
 msgstr ""
 
-#: shortcuts_dialog.py:511
+#: shortcuts_dialog.py:512
 msgid "No shortcuts match your filter."
 msgstr ""
 
@@ -8064,8 +8067,8 @@ msgid "This draft is damaged"
 msgstr ""
 
 #: nostr/draft_sync.py:860
-#: nostr/ui/drafts_panel.py:1993
-#: nostr/ui/drafts_panel.py:2064
+#: nostr/ui/drafts_panel.py:2009
+#: nostr/ui/drafts_panel.py:2080
 msgid "Your key app can’t decrypt drafts"
 msgstr ""
 
@@ -9645,8 +9648,8 @@ msgid "Hand In New Version…"
 msgstr ""
 
 #: nostr/standup/situations.py:50
-#: nostr/ui/drafts_panel.py:2463
-#: nostr/ui/drafts_panel.py:1921
+#: nostr/ui/drafts_panel.py:2479
+#: nostr/ui/drafts_panel.py:1937
 msgid "Publish…"
 msgstr ""
 
@@ -9670,7 +9673,7 @@ msgstr ""
 
 #: nostr/standup/situations.py:54
 #: nostr/ui/draft_conflict_banner.py:48
-#: nostr/ui/drafts_panel.py:615
+#: nostr/ui/drafts_panel.py:619
 #: nostr/ui/reach_pill.py:135
 #: nostr/ui/standup_publish_sheet.py:153
 #: nostr/ui/submissions_host.py:317
@@ -10855,7 +10858,7 @@ msgstr ""
 
 #: nostr/ui/article_details_panel.py:223
 #: nostr/ui/imports_badge.py:27
-#: nostr/ui/media_library_dialog.py:352
+#: nostr/ui/media_library_dialog.py:354
 #: nostr/ui/publish_article_dialog.py:1036
 #: nostr/ui/readiness_view.py:135
 msgid "Show"
@@ -11085,7 +11088,7 @@ msgstr ""
 
 #: nostr/ui/connect_dialog.py:292
 #, python-brace-format
-msgid "Technical: a connection by {protocol} (Nostr Connect). The code is a nostrconnect link and renews by itself; MyEditor and your signer app meet on these relays: {relays}. Some signer apps show a connection address instead, which starts with bunker://. Connect with Bunker46 opens the link on your Bunker46's connections page."
+msgid "Technical: a connection by {protocol} (Nostr Connect). The code is a nostrconnect link and renews by itself; MyEditor and your key app meet on these relays: {relays}. Some key apps show a connection address instead, which starts with bunker://. Sign In with Bunker46 opens the link on your Bunker46's connections page."
 msgstr ""
 
 #: nostr/ui/connect_dialog.py:374
@@ -11330,161 +11333,173 @@ msgstr ""
 msgid "A newer version of this draft was published from another device."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:117
+#: nostr/ui/draft_relays_sheet.py:121
 msgid "The setting wasn’t saved"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:126
-#: nostr/ui/draft_relays_sheet.py:163
+#: nostr/ui/draft_relays_sheet.py:130
+#: nostr/ui/draft_relays_sheet.py:167
 msgid "Where Drafts Are Kept"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:172
+#: nostr/ui/draft_relays_sheet.py:193
 msgid "Draft relays"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:191
+#: nostr/ui/draft_relays_sheet.py:212
 msgid "Add a relay:"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:197
+#: nostr/ui/draft_relays_sheet.py:218
 #: nostr/ui/imports_window.py:362
 #: nostr/ui/membership_window.py:969
 #: nostr/ui/membership_window.py:1088
 msgid "Add"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:220
+#: nostr/ui/draft_relays_sheet.py:247
 msgid "Relays still looked at for drafts"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:232
+#: nostr/ui/draft_relays_sheet.py:259
 msgid "Stop Looking…"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:574
+#: nostr/ui/draft_relays_sheet.py:611
 msgid "Drafts will be kept on your usual relays."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:575
+#: nostr/ui/draft_relays_sheet.py:612
 msgid "Drafts are kept on your usual relays."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:165
-msgid "Drafts are encrypted wherever they are kept. With relays chosen here, drafts are saved only there. When you change this, your drafts move with it. Apps that don’t read this setting won’t see the drafts saved there."
+#: nostr/ui/draft_relays_sheet.py:169
+msgid "Wherever they are kept, nobody but you can read them."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:213
+#: nostr/ui/draft_relays_sheet.py:172
+msgid "Only on relays I choose"
+msgstr ""
+
+#: nostr/ui/draft_relays_sheet.py:175
+msgid "Where your account already is. Right for almost everyone."
+msgstr ""
+
+#: nostr/ui/draft_relays_sheet.py:176
+msgid "For people who run or rent one."
+msgstr ""
+
+#: nostr/ui/draft_relays_sheet.py:226
+msgid "Your drafts move there when you save. Apps that don’t read this setting won’t see them."
+msgstr ""
+
+#: nostr/ui/draft_relays_sheet.py:240
 msgid "Still looking for drafts on:"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:215
+#: nostr/ui/draft_relays_sheet.py:242
 msgid "These relays are no longer in the setting, but may still hold drafts saved there before it changed. MyEditor moves them to where drafts are kept now once each relay answers."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:260
+#: nostr/ui/draft_relays_sheet.py:287
 msgid "Reading where your drafts are kept…"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:268
+#: nostr/ui/draft_relays_sheet.py:295
 msgid "Your key app didn’t decrypt it: open it and try again."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:297
+#: nostr/ui/draft_relays_sheet.py:325
 msgid "Enter a relay’s address. It starts with wss://."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:300
+#: nostr/ui/draft_relays_sheet.py:328
 msgid "That relay is already in the list."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:390
+#: nostr/ui/draft_relays_sheet.py:424
 msgid "Stop looking for drafts on this relay?"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:393
+#: nostr/ui/draft_relays_sheet.py:427
 msgid "Stop Looking"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:419
-#: nostr/ui/draft_relays_sheet.py:443
+#: nostr/ui/draft_relays_sheet.py:453
+#: nostr/ui/draft_relays_sheet.py:477
 msgid "Reading your drafts…"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:486
+#: nostr/ui/draft_relays_sheet.py:520
 msgid "Some relays being left didn’t answer: check your internet connection and try again, or choose Save Anyway to leave the drafts kept only there behind."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:490
+#: nostr/ui/draft_relays_sheet.py:524
 msgid "Some relays being left send only their newest drafts: choose Save Anyway to leave the older ones kept only there behind."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:494
+#: nostr/ui/draft_relays_sheet.py:528
 msgid "Some relays being left didn’t give your drafts back: approve signing in to them if your key app asks, then try again, or choose other relays."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:498
+#: nostr/ui/draft_relays_sheet.py:532
 msgid "The relays your drafts would move to turned some of them down: choose other relays and try again."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:501
+#: nostr/ui/draft_relays_sheet.py:535
 msgid "Some drafts couldn’t be moved: check your internet connection and try again."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:569
+#: nostr/ui/draft_relays_sheet.py:606
 msgid "Drafts will be saved only on these relays:"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:570
+#: nostr/ui/draft_relays_sheet.py:607
 msgid "Drafts are saved only on these relays:"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:572
+#: nostr/ui/draft_relays_sheet.py:609
 msgid "Drafts will be kept on your usual relays:"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:573
+#: nostr/ui/draft_relays_sheet.py:610
 msgid "Drafts are kept on your usual relays:"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:586
-msgid "Use My Usual Relays"
-msgstr ""
-
-#: nostr/ui/draft_relays_sheet.py:272
+#: nostr/ui/draft_relays_sheet.py:299
 msgid "Where your drafts are kept couldn’t be read"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:438
+#: nostr/ui/draft_relays_sheet.py:472
 msgid "Moving your drafts…"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:465
+#: nostr/ui/draft_relays_sheet.py:499
 msgid "It was changed on another device while this was open: this is the setting as it is now."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:303
+#: nostr/ui/draft_relays_sheet.py:331
 #, python-brace-format
 msgid "Drafts can be kept on at most {count} relay."
 msgid_plural "Drafts can be kept on at most {count} relays."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/draft_relays_sheet.py:352
+#: nostr/ui/draft_relays_sheet.py:386
 #, python-brace-format
 msgid "{relay}, a usual relay"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:391
+#: nostr/ui/draft_relays_sheet.py:425
 #, python-brace-format
 msgid "Drafts kept only on {relay} won’t be shown any more."
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:444
+#: nostr/ui/draft_relays_sheet.py:478
 msgid "Saving. Approve the request in your key app if it asks…"
 msgstr ""
 
-#: nostr/ui/draft_relays_sheet.py:437
+#: nostr/ui/draft_relays_sheet.py:471
 #, python-brace-format
 msgid "Moving {count} draft…"
 msgid_plural "Moving {count} drafts…"
@@ -11510,135 +11525,136 @@ msgstr ""
 msgid "Removed on {date} unless you save it again"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:846
-#: nostr/ui/drafts_panel.py:856
+#: nostr/ui/drafts_panel.py:850
+#: nostr/ui/drafts_panel.py:860
 #: nostr/ui/imports_window.py:243
 msgid "Imports"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:847
+#: nostr/ui/drafts_panel.py:851
 msgid "Open the Imports window"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:990
-#: nostr/ui/drafts_panel.py:1011
-#: nostr/ui/drafts_panel.py:1012
+#: nostr/ui/drafts_panel.py:994
+#: nostr/ui/drafts_panel.py:1015
+#: nostr/ui/drafts_panel.py:1016
 #: nostr/ui/imports_activity.py:271
 #: nostr/ui/imports_activity.py:315
 #: nostr/ui/media_player.py:194
 msgid "Pause"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1011
+#: nostr/ui/drafts_panel.py:1015
 #: nostr/ui/imports_activity.py:321
 msgid "Resume"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1171
+#: nostr/ui/drafts_panel.py:1175
 msgid "Search Drafts"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1233
+#: nostr/ui/drafts_panel.py:1237
 msgid "Private. Only you see these."
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1295
-#: nostr/ui/media_library_dialog.py:737
+#: nostr/ui/drafts_panel.py:1299
+#: nostr/ui/media_library_dialog.py:725
 msgid "Refresh"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1319
-#: nostr/ui/media_library_dialog.py:386
-#: nostr/ui/media_library_dialog.py:387
+#: nostr/ui/drafts_panel.py:1323
+#: nostr/ui/media_library_dialog.py:388
+#: nostr/ui/media_library_dialog.py:389
 msgid "Actions"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1331
+#: nostr/ui/drafts_panel.py:1335
 msgid "Select All Drafts"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1333
-#: nostr/ui/drafts_panel.py:1360
-#: nostr/ui/drafts_panel.py:1925
-#: nostr/ui/drafts_panel.py:2488
+#: nostr/ui/drafts_panel.py:1337
+#: nostr/ui/drafts_panel.py:1364
+#: nostr/ui/drafts_panel.py:1941
+#: nostr/ui/drafts_panel.py:2504
 msgid "Delete Draft"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:1336
+#: nostr/ui/drafts_panel.py:1340
 msgid "Hide Drafts"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2000
+#: nostr/ui/drafts_panel.py:2016
 #, python-brace-format
 msgid "{n} draft is locked until your key app answers."
 msgid_plural "{n} drafts are locked until your key app answers."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/drafts_panel.py:2022
+#: nostr/ui/drafts_panel.py:2038
 #, python-brace-format
 msgid "Decrypting {ready} of {total}"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2437
+#: nostr/ui/drafts_panel.py:2453
 msgid "Show Preview"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2457
-#: nostr/ui/drafts_panel.py:1922
+#: nostr/ui/drafts_panel.py:2473
+#: nostr/ui/drafts_panel.py:1938
 msgid "Continue Editing"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2469
-#: nostr/ui/drafts_panel.py:1924
+#: nostr/ui/drafts_panel.py:2485
+#: nostr/ui/drafts_panel.py:1940
 msgid "Copy Event ID"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2485
-#: nostr/ui/drafts_panel.py:1359
+#: nostr/ui/drafts_panel.py:2501
+#: nostr/ui/drafts_panel.py:1363
 #, python-brace-format
 msgid "Delete {n} Draft"
 msgid_plural "Delete {n} Drafts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/drafts_panel.py:1163
+#: nostr/ui/drafts_panel.py:1167
 msgid "Your saved private drafts"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2018
+#: nostr/ui/drafts_panel.py:2034
 msgid "Some drafts can’t be shown: each says why in the list."
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2059
+#: nostr/ui/drafts_panel.py:2075
 #: nostr/ui/published_view.py:664
 #: nostr/ui/submissions_view.py:359
 msgid "No account in use"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2060
+#: nostr/ui/drafts_panel.py:2076
 msgid "Set up an account in the Publish menu to keep your drafts on all your devices."
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2065
+#: nostr/ui/drafts_panel.py:2081
 msgid "Connect one that can, such as Amber or nsec.app."
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2076
+#: nostr/ui/drafts_panel.py:2092
 msgid "Your drafts live here"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2076
+#: nostr/ui/drafts_panel.py:2092
 msgid "Private, and on all your devices."
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2086
+#: nostr/ui/drafts_panel.py:2102
+#: nostr/ui/media_library_dialog.py:609
 #: nostr/ui/published_view.py:675
 #: nostr/ui/submissions_view.py:369
 msgid "Check the spelling or try a new search."
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2450
+#: nostr/ui/drafts_panel.py:2466
 msgid "Retry Decryption"
 msgstr ""
 
@@ -11657,36 +11673,37 @@ msgstr ""
 msgid "Saved {time}"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:852
+#: nostr/ui/drafts_panel.py:856
 #, python-brace-format
 msgid "{count} new"
 msgid_plural "{count} new"
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/drafts_panel.py:2020
+#: nostr/ui/drafts_panel.py:2036
 msgid "Refreshing drafts"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:855
+#: nostr/ui/drafts_panel.py:859
 #, python-brace-format
 msgid "Imports, {count} new post"
 msgid_plural "Imports, {count} new posts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/drafts_panel.py:2079
+#: nostr/ui/drafts_panel.py:2095
 msgid "Bring Your Blog…"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2085
+#: nostr/ui/drafts_panel.py:2101
+#: nostr/ui/media_library_dialog.py:608
 #: nostr/ui/published_view.py:674
 #: nostr/ui/submissions_view.py:368
 #, python-brace-format
 msgid "No Results for “{query}”"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2087
+#: nostr/ui/drafts_panel.py:2103
 msgid "Clear Search"
 msgstr ""
 
@@ -11695,12 +11712,12 @@ msgstr ""
 msgid "Imported from {host}"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:730
+#: nostr/ui/drafts_panel.py:734
 #, python-brace-format
 msgid "View: {title}"
 msgstr ""
 
-#: nostr/ui/drafts_panel.py:2078
+#: nostr/ui/drafts_panel.py:2094
 msgid "Keep This Text Here"
 msgstr ""
 
@@ -12737,7 +12754,7 @@ msgstr ""
 
 #: nostr/ui/media_grid.py:295
 #: nostr/ui/media_grid.py:382
-#: nostr/ui/media_library_dialog.py:760
+#: nostr/ui/media_library_dialog.py:748
 msgid "Retry"
 msgstr ""
 
@@ -12750,297 +12767,296 @@ msgstr ""
 msgid "couldn’t upload: {reason}"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:102
+#: nostr/ui/media_library_dialog.py:103
 msgid "Only images, videos, audio and documents can be added: choose one of those."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1065
+#: nostr/ui/media_library_dialog.py:1053
 msgid "Anyone with the link will no longer see it, and anything you published with it will no longer show it."
 msgid_plural "Anyone with the link will no longer see them, and anything you published with them will no longer show them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1444
+#: nostr/ui/media_library_dialog.py:1431
 msgid "A media server it’s on didn’t let your account delete it: try again with the account that added it."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1529
+#: nostr/ui/media_library_dialog.py:1516
 #, python-brace-format
 msgid "At least {used} of {quota} used"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:312
+#: nostr/ui/media_library_dialog.py:314
 msgid "Saving"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:317
+#: nostr/ui/media_library_dialog.py:319
 msgid "Stop Saving"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:345
-#: nostr/ui/media_library_dialog.py:624
+#: nostr/ui/media_library_dialog.py:347
+#: nostr/ui/media_library_dialog.py:615
 msgid "Add…"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:346
+#: nostr/ui/media_library_dialog.py:348
 msgid "Add images, videos, audio or files from your computer"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:363
+#: nostr/ui/media_library_dialog.py:365
 msgid "Sort By"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:374
+#: nostr/ui/media_library_dialog.py:376
 msgid "Search Media"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1010
+#: nostr/ui/media_library_dialog.py:998
 msgid "The editorial team can no longer open this file of your submission. You can’t undo this action."
 msgid_plural "The editorial team can no longer open these files of your submissions. You can’t undo this action."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1104
+#: nostr/ui/media_library_dialog.py:1092
 #, python-brace-format
 msgid "“{name}” is still on one of your media servers. {reason}"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1106
+#: nostr/ui/media_library_dialog.py:1094
 #, python-brace-format
 msgid "“{name}” wasn’t deleted. {reason}"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1113
+#: nostr/ui/media_library_dialog.py:1101
 msgid "The file"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1124
+#: nostr/ui/media_library_dialog.py:1112
 msgid "Add to Media Library"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1313
+#: nostr/ui/media_library_dialog.py:1301
 msgid "Couldn’t reach your media servers: check your internet connection and try again."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1344
+#: nostr/ui/media_library_dialog.py:1332
 msgid "Anyone with the link can see the files you add here."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1531
+#: nostr/ui/media_library_dialog.py:1518
 #, python-brace-format
 msgid "Full: {used} of {quota} used"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:163
+#: nostr/ui/media_library_dialog.py:164
 msgid "Insert from Media Library"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:163
+#: nostr/ui/media_library_dialog.py:164
 msgid "Media Library"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:353
+#: nostr/ui/media_library_dialog.py:355
 msgid "All Items"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:353
+#: nostr/ui/media_library_dialog.py:355
 msgid "Images"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:354
+#: nostr/ui/media_library_dialog.py:356
 msgid "Videos"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:358
+#: nostr/ui/media_library_dialog.py:360
 msgid "Submission Files"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:364
+#: nostr/ui/media_library_dialog.py:366
 msgid "Newest First"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:364
+#: nostr/ui/media_library_dialog.py:366
 msgid "Oldest First"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:365
+#: nostr/ui/media_library_dialog.py:367
 msgid "Largest First"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:365
+#: nostr/ui/media_library_dialog.py:367
 msgid "Smallest First"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:366
+#: nostr/ui/media_library_dialog.py:368
 msgid "Name"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:422
+#: nostr/ui/media_library_dialog.py:412
 msgid "Alt text:"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:425
+#: nostr/ui/media_library_dialog.py:415
 msgid "Alt text"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:426
+#: nostr/ui/media_library_dialog.py:416
 msgid "Describe the image for people who can’t see it"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:740
+#: nostr/ui/media_library_dialog.py:728
 msgid "Media Servers…"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:763
+#: nostr/ui/media_library_dialog.py:751
 msgid "Cancel Upload"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:781
+#: nostr/ui/media_library_dialog.py:769
 msgid "Save to Folder…"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:852
+#: nostr/ui/media_library_dialog.py:840
 msgid "MyEditor is still checking whether this image is private. One moment."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:947
+#: nostr/ui/media_library_dialog.py:935
 msgid "All Files (*)"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1017
+#: nostr/ui/media_library_dialog.py:1005
 msgid "If this is a file of one of your submissions, the editorial team can no longer open it. You can’t undo this action."
 msgid_plural "If these are files of your submissions, the editorial team can no longer open them. You can’t undo this action."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1070
-#: nostr/ui/media_library_dialog.py:786
+#: nostr/ui/media_library_dialog.py:1058
+#: nostr/ui/media_library_dialog.py:774
 msgid "Stop Sharing"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1145
+#: nostr/ui/media_library_dialog.py:1133
 msgid "Some files weren’t added"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1158
+#: nostr/ui/media_library_dialog.py:1146
 msgid "The pasted image couldn’t be read."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1308
+#: nostr/ui/media_library_dialog.py:1296
 msgid "Your media servers may not have listed every file: choose Refresh to look again."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1533
+#: nostr/ui/media_library_dialog.py:1520
 #, python-brace-format
 msgid "Almost full: {used} of {quota} used"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1535
+#: nostr/ui/media_library_dialog.py:1522
 #, python-brace-format
 msgid "{used} of {quota} used"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:550
+#: nostr/ui/media_library_dialog.py:540
 msgid "Encrypted file of a submission"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:622
-msgid "Images, videos, audio and files you add appear here. Anyone with the link can see them."
-msgstr ""
-
-#: nostr/ui/media_library_dialog.py:841
+#: nostr/ui/media_library_dialog.py:829
 msgid "This file can’t be used until its server answers."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:842
+#: nostr/ui/media_library_dialog.py:830
 msgid "MyEditor is still checking this file. One moment."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:855
+#: nostr/ui/media_library_dialog.py:843
 msgid "This image can’t be used until your key app lets MyEditor check whether it is private."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1006
+#: nostr/ui/media_library_dialog.py:994
 #, python-brace-format
 msgid "Delete “{name}”?"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1007
+#: nostr/ui/media_library_dialog.py:995
 #, python-brace-format
 msgid "Delete {count} item?"
 msgid_plural "Delete {count} items?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1024
+#: nostr/ui/media_library_dialog.py:1012
 msgid "It’s also gone from the other app that keeps it privately. You can’t undo this action."
 msgid_plural "They’re also gone from the other apps that keep them privately. You can’t undo this action."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1030
+#: nostr/ui/media_library_dialog.py:1018
 msgid "Anything you published with it will no longer show it. You can’t undo this action."
 msgid_plural "Anything you published with them will no longer show them. You can’t undo this action."
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1062
+#: nostr/ui/media_library_dialog.py:1050
 #, python-brace-format
 msgid "Stop sharing “{name}”?"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1063
+#: nostr/ui/media_library_dialog.py:1051
 #, python-brace-format
 msgid "Stop sharing {count} item?"
 msgid_plural "Stop sharing {count} items?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: nostr/ui/media_library_dialog.py:1125
+#: nostr/ui/media_library_dialog.py:1113
 #, python-brace-format
 msgid "Images, Videos, Audio and Files ({patterns})"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1277
-#: nostr/ui/media_library_dialog.py:1178
+#: nostr/ui/media_library_dialog.py:1265
+#: nostr/ui/media_library_dialog.py:1166
 #, python-brace-format
 msgid "“{name}” wasn’t added. {reason}"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:618
-#, python-brace-format
-msgid "No items match “{text}”."
+#: nostr/ui/media_library_dialog.py:613
+msgid "Your pictures and files live here"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:777
+#: nostr/ui/media_library_dialog.py:614
+msgid "Ready to use in all your texts."
+msgstr ""
+
+#: nostr/ui/media_library_dialog.py:765
 msgid "Copy Links"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:780
+#: nostr/ui/media_library_dialog.py:768
 #: nostr/ui/media_preview.py:100
 msgid "Open in Browser"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1091
+#: nostr/ui/media_library_dialog.py:1079
 #, python-brace-format
 msgid "“{name}” is no longer shared."
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1096
+#: nostr/ui/media_library_dialog.py:1084
 #, python-brace-format
 msgid "“{name}” is still shared. {reason}"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1144
+#: nostr/ui/media_library_dialog.py:1132
 #, python-brace-format
 msgid "“{name}” wasn’t added"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:1163
+#: nostr/ui/media_library_dialog.py:1151
 msgid "Pasted Image"
 msgstr ""
 
-#: nostr/ui/media_library_dialog.py:771
+#: nostr/ui/media_library_dialog.py:759
 msgid "Insert in Document"
 msgstr ""
 

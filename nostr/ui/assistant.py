@@ -139,7 +139,7 @@ def stylesheet(is_dark: bool) -> str:
     QPushButton#link:focus {{ border-color: {appearance.roles(is_dark).focus}; }}
     QPushButton#link[tone="destructive"] {{ color: {r.error}; }}
     QPushButton#link:disabled {{ color: {muted}; }}
-    QRadioButton {{ font-weight: 600; }}
+    QRadioButton {{ font-weight: 600; color: {fg}; background: transparent; }}
     QProgressBar {{
         background: {field}; border: 1px solid {border}; border-radius: 3px; max-height: 6px;
     }}

@@ -290,9 +290,9 @@ class ConnectDialog(QDialog):
         # The protocol's name and the relays are data, not words: no
         # translated text names a NIP (tests/test_i18n.py's glossary).
         facts = _("Technical: a connection by {protocol} (Nostr Connect). The code is a "
-                  "nostrconnect link and renews by itself; MyEditor and your signer app meet "
-                  "on these relays: {relays}. Some signer apps show a connection address "
-                  "instead, which starts with bunker://. Connect with Bunker46 opens the link "
+                  "nostrconnect link and renews by itself; MyEditor and your key app meet "
+                  "on these relays: {relays}. Some key apps show a connection address "
+                  "instead, which starts with bunker://. Sign In with Bunker46 opens the link "
                   "on your Bunker46's connections page.").format(protocol="NIP-46",
                                                                   relays=relays)
         if last_try:
