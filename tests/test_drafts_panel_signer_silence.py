@@ -130,8 +130,8 @@ def test_drafts_that_wait_are_one_line_not_a_row_each():
     p = waiting(locked_store(48))
     assert listed(p) == []
     assert status_of(p) == ("48 drafts are locked until your signer app answers.", False)
-    assert p._locked_label.isVisibleTo(p)
-    assert p._locked_label.text() == "48 drafts are locked until your signer app answers."
+    assert p._locked_line.label.isVisibleTo(p)
+    assert p._locked_line.label.text() == "48 drafts are locked until your signer app answers."
 
 
 def test_one_draft_reads_as_one():
@@ -144,13 +144,13 @@ def test_one_try_again_and_no_message_under_the_line():
     assert len(try_again_buttons(p)) == 1
     # The empty state used to say it all again, with a second button.
     assert not showing_placeholder(p)
-    assert not p._empty_action.isVisibleTo(p)
+    assert not p._empty.button.isVisibleTo(p)
 
 
 def test_the_line_is_quiet_not_red():
     for dark in (True, False):
         p = waiting(locked_store(), is_dark=dark)
-        label = p._locked_label
+        label = p._locked_line.label
         label.ensurePolished()
         colour = label.palette().color(label.foregroundRole()).name().lower()
         assert colour == THEME_TOKENS[dark]["muted"].lower()
@@ -159,10 +159,10 @@ def test_the_line_is_quiet_not_red():
 
 def test_a_small_lock_goes_with_the_line():
     p = waiting(locked_store())
-    assert p._locked_symbol.isVisibleTo(p)
-    assert not p._locked_symbol.pixmap().isNull()
+    assert p._locked_line.symbol.isVisibleTo(p)
+    assert not p._locked_line.symbol.pixmap().isNull()
     # Decoration: the sentence says it.
-    assert p._locked_symbol.accessibleName() == ""
+    assert p._locked_line.symbol.accessibleName() == ""
 
 
 def test_drafts_already_open_list_as_always():
@@ -221,13 +221,13 @@ def test_try_again_is_a_link():
     button = try_again_buttons(p)[0]
     assert button.cursor().shape() == Qt.PointingHandCursor
     assert button.isFlat()
-    assert button.font().pointSizeF() == p._locked_label.font().pointSizeF()
+    assert button.font().pointSizeF() == p._locked_line.label.font().pointSizeF()
 
 
 def test_when_the_signer_answers_the_line_goes_and_the_drafts_open():
     p = waiting(locked_store(3))
     p.set_signer_unreachable(False)
-    assert not p._locked_label.isVisibleTo(p)
+    assert not p._locked_line.label.isVisibleTo(p)
     assert try_again_buttons(p) == []
     assert len(listed(p)) == 3
     assert status_of(p) == ("Decrypting 0 of 3", False)
@@ -246,7 +246,7 @@ def test_an_incapable_signer_still_wins_because_no_retry_can_help():
     p = waiting(locked_store(2))
     p.set_signer_unsupported(True)
     assert status_of(p)[0] == "Your signer app can’t decrypt drafts"
-    assert not p._locked_label.isVisibleTo(p)
+    assert not p._locked_line.label.isVisibleTo(p)
     assert try_again_buttons(p) == []
 
 
@@ -256,8 +256,8 @@ def test_a_search_that_finds_nothing_still_says_so():
     p = waiting(store)
     p._search_edit.setText("zzzznomatch")
     assert showing_placeholder(p)
-    assert p._empty_action.text() == "Clear Search"
-    p._empty_action.click()
+    assert p._empty.button.text() == "Clear Search"
+    p._empty.button.click()
     assert p._search_edit.text() == ""
     assert not showing_placeholder(p)
 
@@ -276,7 +276,7 @@ def test_a_placeholder_with_no_remedy_hides_the_button():
     p = DraftsPanel()
     p.set_active_profile(None)
     assert showing_placeholder(p)
-    assert not p._empty_action.isVisibleTo(p)
+    assert not p._empty.button.isVisibleTo(p)
 
 
 def test_every_control_has_a_name_in_each_empty_state():
@@ -286,7 +286,7 @@ def test_every_control_has_a_name_in_each_empty_state():
     empty_store.bind_profile(PK)
     empty = panel(empty_store)
     assert showing_placeholder(empty)
-    assert not empty._empty_action.isVisibleTo(empty)
+    assert not empty._empty.button.isVisibleTo(empty) and empty._empty.link.isVisibleTo(empty)
     assert unnamed_controls(empty) == []
     assert empty._list.accessibleName() == "Drafts"
 
@@ -358,7 +358,7 @@ for state in ("unreachable", "unsupported"):
     text, _problem = p._status_line()
     if state == "unreachable":
         # The waiting line wraps: every word is there, however narrow.
-        label = p._locked_label
+        label = p._locked_line.label
         r[state] = [text, label.heightForWidth(label.width()), label.height(),
                     label.text() == text, label.wordWrap()]
     else:

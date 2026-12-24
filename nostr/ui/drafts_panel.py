@@ -12,8 +12,10 @@ Layout, top to bottom:
   │  Refreshing drafts…                      │  the banner, only with
   ├──────────────────────────────────────────┤  something to say
   │  [▢] Imports                    14 new › │  the Imports row
-  │  Article title                      2h   │  list rows
-  │  blog.example.com · first words of body  │
+  │  Keep Writing                            │  the drafts, in sections
+  │  Article title                           │
+  │  ▤ 14:05  First words of the body        │
+  │  › Imported                          48  │  one that opens
   │                                          │
   │   (empty state placeholder)              │
   └──────────────────────────────────────────┘
@@ -75,12 +77,20 @@ undecrypted, loading or failed draft has ``inner_kind == 0``, and
 filtering on it hid drafts instead of sorting them. Search is the only
 filter, so clearing the field always shows every draft in the store.
 
-The rows are painted by post_list.py, which the Published view uses
-too, so both lists read alike: grouped by date as Notes groups notes,
-two lines each (the title; what it is, when, and the words after the
-title), selected as a Mac list selects. A draft's row is an item of
-Qt's own list with its words in roles, so selection, the keyboard and
-the scrollbar are the platform's.
+The drafts stand in one fixed order, with no setting for it: Keep
+Writing, Earlier, and Imported, which is closed and says how many it
+holds (panel_sections.py). The rows are painted by post_list.py, which
+the Published view uses too, so both lists read alike: two lines each
+(the title; what it is, when, and the words after the title), selected
+as a Mac list selects. A draft's row is an item of Qt's own list with its
+words in roles, so selection, the keyboard and the scrollbar are the
+platform's. When something changes, the list is brought in line row by
+row (``_sync_rows``): what stays keeps its item, and with it the
+selection, the keyboard's place and what someone is looking at.
+
+Until the account has published something, a line over the list says
+that these texts are private; after that it never comes back
+(``set_publications``).
 
 Cross-platform discipline:
   - Glyphs are drawn (format_icons.py) or Unicode (⋯), so the panel
@@ -98,9 +108,10 @@ it does, the panel won't crash, it'll just show the disconnected state.
 from __future__ import annotations
 
 import time
+from contextlib import nullcontext
 from typing import Callable, List, Optional, Tuple
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
@@ -139,7 +150,6 @@ from i18n import _, ngettext
 from segmented_control import MARK_SIZE, Segment, SegmentedControl
 
 from ..draft_store import DraftRecord, DraftState, DraftStore
-from ..imports.constants import IDENTIFIER_PREFIX
 from ..profiles import Profile
 # Colour, type and record-to-words live in ``drafts_common`` because the
 # preview popover needs the same three things and cannot import this
@@ -151,6 +161,9 @@ from .drafts_common import (
     THEME_TOKENS as _THEME_TOKENS,
     format_absolute_date,
     format_absolute_time as _format_absolute_time,
+    is_imported,
+    is_untouched_import,
+    original_date,
     secondary_font as _secondary_font,
     source_host as _source_host,
 )
@@ -161,11 +174,15 @@ from .drafts_preview import (
     preview_is_eligible,
 )
 from .eliding_label import ElidingLabel
-from .post_list import (
-    EMPTY_SYMBOL_SIZE, FAILED, LOADING, READY, ROW_ROLE, PostRow, PostRowDelegate, list_date,
-    section_height, section_starts, symbol_pixmap, words_after_title,
-)
+from .empty_view import EmptyView
+from .fold_lines import FoldHandle, keep_place
 from .imports_glyphs import glyph
+from .panel_sections import IMPORTED, Folds, draft_sections, lines
+from .post_list import (
+    FAILED, LOADING, READY, ROW_ROLE, Fold, PostRow, PostRowDelegate, list_date, section_height,
+    words_after_title,
+)
+from .quiet_line import QuietLine
 
 
 # Qt's largest widget size, which lets a band take its own height again.
@@ -217,13 +234,15 @@ QFrame#drafts_panel_search_band {{
     border: none;
     border-bottom: 1px solid {t["border"]};
 }}
+/* One ground for the whole page, as the other views have: the panel's glow
+   behind the line that says "Private" made it look like a banner. */
+QWidget#drafts_panel_page {{ background: {t["panel_bg"]}; }}
 QFrame#drafts_panel_imports {{ background: {t["panel_bg"]}; border: none; }}
 QFrame#drafts_panel_banner {{
     background: {t["panel_bg"]};
     border: none;
     border-bottom: 1px solid {t["border"]};
 }}
-QLabel#drafts_panel_locked {{ color: {t["muted"]}; }}
 /* Try Again under the line, as a link: a quiet way to ask now, where a
    bordered button would make the line read as a problem. The transparent
    border leaves room for the focus ring without moving the words. */
@@ -292,8 +311,7 @@ QToolButton#drafts_panel_icon_btn::menu-indicator {{ image: none; width: 0px; }}
 QToolButton#drafts_panel_icon_btn:focus,
 QToolButton#drafts_panel_view_popup:focus,
 QPushButton#drafts_panel_imports_open:focus,
-QPushButton#drafts_panel_imports_action:focus,
-QPushButton#drafts_panel_empty_action:focus {{ border-color: {t["accent"]}; }}
+QPushButton#drafts_panel_imports_action:focus {{ border-color: {t["accent"]}; }}
 
 QLineEdit#drafts_panel_search {{
     background: {t["panel_bg"]};
@@ -310,17 +328,6 @@ QListWidget#drafts_panel_list {{
     border: none;
 }}
 QListWidget#drafts_panel_list::item {{ border: none; background: transparent; }}
-
-QLabel#drafts_panel_empty_title {{ color: {t["chrome_fg"]}; font-weight: 600; }}
-QLabel#drafts_panel_empty_body {{ color: {t["muted"]}; }}
-QPushButton#drafts_panel_empty_action {{
-    background: transparent;
-    color: {t["row_fg"]};
-    border: 1px solid {t["border"]};
-    border-radius: 4px;
-    padding: 4px 12px;
-}}
-QPushButton#drafts_panel_empty_action:hover {{ background: {t["hover_bg"]}; }}
 
 """
 
@@ -358,16 +365,6 @@ def _control_height() -> int:
     default control size is 28.
     """
     return max(_MIN_CONTROL_PX, QFontMetrics(QApplication.font()).height() + 8)
-
-
-def _save_shortcut_text() -> str:
-    """The stash shortcut in the host platform's own notation.
-
-    A literal "Ctrl+Shift+S" tells a Mac user to press a combination
-    that does nothing there; the same sequence renders as ⇧⌘S.
-    ``writing.md``: "Write for how people use each device."
-    """
-    return QKeySequence("Ctrl+Shift+S").toString(QKeySequence.NativeText)
 
 
 # --------------------------------------------------------------------------- #
@@ -411,12 +408,6 @@ def _display_meta(record: DraftRecord) -> str:
     if host and preview:
         return f"{host} · {preview}"
     return host or preview
-
-
-def is_imported(record: DraftRecord) -> bool:
-    """Whether a draft came from Imports (its identifier, or the source it
-    names inside)."""
-    return record.identifier.startswith(IDENTIFIER_PREFIX) or bool(_source_host(record))
 
 
 def expiry_note(expiration: Optional[int]) -> str:
@@ -478,10 +469,13 @@ _ROW_STATES = {DraftState.READY: READY, DraftState.LOADING: LOADING,
 
 def _draft_row(record: DraftRecord, *, now: int) -> PostRow:
     """One draft as its row draws it (post_list.py): the title, then what
-    it is, when it was saved and the words after the title. A draft still
+    it is, when it was saved and the words after the title. An imported one
+    never changed has its original's date, which it is also listed by: all
+    of them were saved in the minute of the import. A draft still
     decrypting knows none of that yet; one that could not be decrypted
     says why, with an alert at the end of its title."""
-    when = list_date(record.created_at, now)
+    when = list_date(original_date(record) if is_untouched_import(record)
+                     else record.created_at, now)
     state = _ROW_STATES.get(record.state, READY)
     if record.state is DraftState.LOADING:
         return PostRow(_display_title(record), when=when, state=state)
@@ -491,7 +485,7 @@ def _draft_row(record: DraftRecord, *, now: int) -> PostRow:
                        mark="alert")
     expiring = not is_imported(record) and bool(expiry_note(record.expiration))
     return PostRow(_display_title(record), kind=_KIND_NAMES.get(record.inner_kind, ""),
-                   when=when, detail=detail or _("No additional text"), state=state,
+                   when=when, detail=detail, state=state,
                    mark="clock" if expiring else "")
 
 
@@ -1077,6 +1071,9 @@ class DraftsPanel(QFrame):
       open_imports()             , the Imports row: open the Imports window
       pause_import()             , the Imports row's Pause
       resume_import()            , the Imports row's Resume or Try Again
+      keep_text_requested()      , the empty list's button: save the text
+                                   in front as a draft
+      bring_blog_requested()     , the empty list's link: import a blog
 
     Switching profiles is not one of these: the ProfileChip at the end
     of the tab row owns that menu and names the account.
@@ -1095,6 +1092,12 @@ class DraftsPanel(QFrame):
                                    another view beside Drafts
       show_view(key) / current_view()
       set_imports_state(...)     , what the Imports row says
+      show_imported()            , the imported drafts, open and in sight
+      set_text_in_front(bool)    , whether a text is open that the empty
+                                   list's button could save
+      set_publications(p)        , what knows whether an account published
+                                   something (FirstPublications)
+      account_published(pubkey)  , it has now
 
     Hovering a row opens a preview of that draft after half a second.
     That surface lives in ``drafts_preview.py``; the panel owns one
@@ -1121,6 +1124,8 @@ class DraftsPanel(QFrame):
     open_imports = Signal()
     pause_import = Signal()
     resume_import = Signal()
+    keep_text_requested = Signal()
+    bring_blog_requested = Signal()
 
     DRAFTS_VIEW = "drafts"
 
@@ -1141,8 +1146,15 @@ class DraftsPanel(QFrame):
         self._loading: bool = False
         self._sync_message: str = ""
         # Maps draft identifier → QListWidgetItem so signal updates can
-        # find their row without scanning.
+        # find their row without scanning. ``_order`` is every line of the
+        # list from the top, by ``_items`` key or, for a section that
+        # opens, by ``_fold_items`` key (``_sync_rows``).
         self._items: dict[str, QListWidgetItem] = {}
+        self._fold_items: dict[str, QListWidgetItem] = {}
+        self._order: List[Tuple[str, str]] = []
+        self._folds = Folds()
+        self._text_in_front: bool = False
+        self._publications = None
         # The panel's views: (key, title, hint) each, Drafts first.
         self._views: List[Tuple[str, str, str]] = [
             (self.DRAFTS_VIEW, _("Drafts"), _("Your saved private drafts"))]
@@ -1172,6 +1184,9 @@ class DraftsPanel(QFrame):
 
         self._build_ui()
         self._preview.attach_list(self._list)
+        # After the preview: it is asked first, so Space on Imported opens it.
+        self._fold_handle = FoldHandle(self._list)
+        self._fold_handle.toggled.connect(self._on_fold_toggled)
         self.apply_theme(is_dark)
         self._refresh_empty_state()
         self._render_status()
@@ -1194,11 +1209,14 @@ class DraftsPanel(QFrame):
     def _build_mode_stack(self) -> QWidget:
         """The views, one page each: Drafts, and whatever ``add_view``
         adds. The Imports row belongs to the drafts list, so it lives on
-        its page, at the top of the list."""
+        its page, at the top of the list, and so does the line that says
+        these texts are private."""
         self._mode_stack = QStackedWidget()
         self._mode_stack.setObjectName("drafts_panel_mode_stack")
 
         drafts_mode = QWidget()
+        drafts_mode.setObjectName("drafts_panel_page")
+        drafts_mode.setAttribute(Qt.WA_StyledBackground, True)
         drafts_mode_layout = QVBoxLayout(drafts_mode)
         drafts_mode_layout.setContentsMargins(0, 0, 0, 0)
         drafts_mode_layout.setSpacing(0)
@@ -1207,6 +1225,11 @@ class DraftsPanel(QFrame):
         self._imports_row.pause_requested.connect(self.pause_import)
         self._imports_row.resume_requested.connect(self.resume_import)
         drafts_mode_layout.addWidget(self._imports_row)
+        self._private_line = QuietLine("lock")
+        self._private_line.setContentsMargins(GUTTER, 8, GUTTER, 2)
+        self._private_line.label.setText(_("Private. Only you see these."))
+        self._private_line.hide()
+        drafts_mode_layout.addWidget(self._private_line)
         drafts_mode_layout.addWidget(self._build_body(), 1)
         self._mode_stack.addWidget(drafts_mode)
         self._view_pages[self.DRAFTS_VIEW] = drafts_mode
@@ -1326,7 +1349,7 @@ class DraftsPanel(QFrame):
         for action in (self._bulk_separator, self._select_all_action,
                        self._delete_selected_action):
             action.setVisible(drafts)
-        listed = hasattr(self, "_list") and self._list.count() > 0
+        listed = bool(self._items)
         self._select_all_action.setEnabled(drafts and listed)
         selected = self.selected_identifiers() if listed else []
         self._delete_selected_action.setText(
@@ -1418,24 +1441,7 @@ class DraftsPanel(QFrame):
         small lock, the sentence in secondary text, and Try Again as a
         link under it. Not an error, so not red: nothing is wrong with
         the drafts, and the remedy is the person opening an app."""
-        line = QWidget()
-        row = QHBoxLayout(line)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
-        # Decoration, so a screen reader passes over it; the sentence says it.
-        self._locked_symbol = QLabel()
-        self._locked_symbol.setAccessibleName("")
-        self._locked_symbol.setAlignment(Qt.AlignCenter)
-        row.addWidget(self._locked_symbol, 0, Qt.AlignTop)
-        words = QVBoxLayout()
-        words.setContentsMargins(0, 0, 0, 0)
-        words.setSpacing(1)
-        # Wrapped, not elided: said whole however narrow the panel.
-        self._locked_label = QLabel()
-        self._locked_label.setObjectName("drafts_panel_locked")
-        self._locked_label.setFont(_secondary_font())
-        self._locked_label.setWordWrap(True)
-        words.addWidget(self._locked_label)
+        line = QuietLine("lock")
         # Its action under it, leading, as an inline message has it.
         self._banner_action = QPushButton(_("Try Again"))
         self._banner_action.setObjectName("drafts_panel_banner_action")
@@ -1443,20 +1449,10 @@ class DraftsPanel(QFrame):
         self._banner_action.setFlat(True)
         self._banner_action.setCursor(Qt.PointingHandCursor)
         self._banner_action.clicked.connect(self.retry_signer.emit)
-        words.addWidget(self._banner_action, 0, Qt.AlignLeft)
-        row.addLayout(words, 1)
+        line.words.addWidget(self._banner_action, 0, Qt.AlignLeft)
         self._locked_line = line
         line.hide()
         return line
-
-    def _paint_locked_symbol(self) -> None:
-        """The lock, in the line's own grey, as tall as a line of it."""
-        metrics = QFontMetrics(_secondary_font())
-        size = max(10, round(metrics.height() * 0.8))
-        self._locked_symbol.setFixedSize(size, metrics.height())
-        self._locked_symbol.setPixmap(symbol_pixmap(
-            "lock", size, QColor(_THEME_TOKENS[bool(self._is_dark)]["muted"]),
-            self.devicePixelRatioF() or 2.0))
 
     # -- the window's grid ----------------------------------------------------
 
@@ -1529,45 +1525,9 @@ class DraftsPanel(QFrame):
         self._body_stack.addWidget(self._list)
 
         # Empty / disconnected / unsupported / no-results state.
-        self._empty_widget = QWidget()
-        empty_layout = QVBoxLayout(self._empty_widget)
-        empty_layout.setContentsMargins(GUTTER, 24, GUTTER, 24)
-        empty_layout.setSpacing(8)
-        empty_layout.addStretch(1)
-        # A quiet symbol over the title, as Apple's empty states have one;
-        # decoration, so a screen reader passes over it.
-        self._empty_symbol = QLabel()
-        self._empty_symbol.setAlignment(Qt.AlignCenter)
-        self._empty_symbol.setAccessibleName("")
-        self._empty_symbol_name = ""
-        empty_layout.addWidget(self._empty_symbol)
-        self._empty_title = QLabel("")
-        self._empty_title.setObjectName("drafts_panel_empty_title")
-        self._empty_title.setAlignment(Qt.AlignCenter)
-        self._empty_title.setWordWrap(True)
-        empty_layout.addWidget(self._empty_title)
-        self._empty_body = QLabel("")
-        self._empty_body.setObjectName("drafts_panel_empty_body")
-        self._empty_body.setFont(_secondary_font())
-        self._empty_body.setAlignment(Qt.AlignCenter)
-        self._empty_body.setWordWrap(True)
-        empty_layout.addWidget(self._empty_body)
-        # A branch gets a button when it has a remedy to offer. writing.md:
-        # "guide people on actions they can take, and give them a button
-        # or link to do so if possible." The label and the handler both
-        # belong to the branch, so the button dispatches through
-        # ``_empty_action_handler`` rather than being wired to one of them
-        # for the life of the panel. It joins the panel only while a branch
-        # offers one, so no unnamed button waits hidden for screen readers.
-        self._empty_action = QPushButton()
-        self._empty_action.setObjectName("drafts_panel_empty_action")
-        self._empty_action.setMinimumHeight(_control_height())
-        self._empty_action_handler: Optional[Callable[[], None]] = None
-        self._empty_action.clicked.connect(self._on_empty_action)
-        self._empty_action.hide()
-        self._empty_layout = empty_layout
-        empty_layout.addStretch(2)
-        self._body_stack.addWidget(self._empty_widget)
+        self._empty = EmptyView(is_dark=self._is_dark)
+        self._empty.chosen.connect(self._on_empty_choice)
+        self._body_stack.addWidget(self._empty)
         return container
 
     # -- public API: views --------------------------------------------------
@@ -1682,6 +1642,54 @@ class DraftsPanel(QFrame):
         self._imports_row.show_state(available=available, new_posts=new_posts,
                                      activity=activity, action=action)
 
+    def show_imported(self) -> None:
+        """Show the imported drafts, as after an import: the Drafts view
+        with no search, Imported open and in sight. The keyboard stays
+        where it is."""
+        self.show_view(self.DRAFTS_VIEW)
+        self._search_edit.clear()
+        self._folds.choose(self._account(), IMPORTED, True)
+        self._sync_rows()
+        self._fold_handle.bring_into_sight(IMPORTED)
+
+    # -- public API: a first text, a first publication ---------------------
+
+    def set_text_in_front(self, available: bool) -> None:
+        """Whether a text is open that could be saved as a draft: the empty
+        list offers to keep it only then."""
+        if bool(available) != self._text_in_front:
+            self._text_in_front = bool(available)
+            self._refresh_empty_state()
+
+    def set_publications(self, publications) -> None:
+        """What knows, across launches, which accounts published something
+        (first_publications.FirstPublications)."""
+        self._publications = publications
+        self._refresh_private_line()
+
+    def account_published(self, pubkey: str = "") -> None:
+        """The account ``pubkey`` (the one in use, when not said) has
+        published something: it knows the difference now, so the line that
+        says drafts are private has done its work, here for good."""
+        pubkey = pubkey or self._account()
+        if self._publications is not None and pubkey:
+            self._publications.remember_author(pubkey)
+        self._refresh_private_line()
+
+    def _account(self) -> str:
+        return self._active_profile.user_pubkey.lower() if self._active_profile else ""
+
+    def _refresh_private_line(self) -> None:
+        """Over a list with drafts in it and no search, until the account
+        has published something."""
+        published = (self._publications is not None
+                     and self._publications.has_published(self._account()))
+        shown = (self._body_stack.currentWidget() is self._list and bool(self._order)
+                 and not self._search_text and not published)
+        self._private_line.setVisible(shown)
+        # Heard on arriving at the list too, which Tab reaches past the line.
+        self._list.setAccessibleDescription(self._private_line.label.text() if shown else "")
+
     # -- public API: theming ----------------------------------------------
 
     def apply_theme(self, is_dark: bool) -> None:
@@ -1697,10 +1705,8 @@ class DraftsPanel(QFrame):
         self._preview.apply_theme(is_dark)
         if hasattr(self, "_imports_row"):
             self._imports_row.update()
-        if hasattr(self, "_empty_symbol"):
-            self._paint_empty_symbol()
-        if hasattr(self, "_locked_symbol"):
-            self._paint_locked_symbol()
+        for part in (self._empty, self._private_line, self._locked_line):
+            part.apply_theme(is_dark)
         if getattr(self, "_row_delegate", None) is not None:
             self._row_delegate.set_dark(is_dark)
 
@@ -1795,9 +1801,7 @@ class DraftsPanel(QFrame):
             self._sync_message = ""
         # Only the drafts not open yet leave the list or come back to it:
         # the rows someone may be reading keep their place and selection.
-        for record in list(self._store or []):
-            if record.state is DraftState.LOADING:
-                self._on_record_changed(record.identifier)
+        self._sync_rows()
         self._refresh_empty_state()
         self._render_status()
 
@@ -1951,7 +1955,7 @@ class DraftsPanel(QFrame):
         # status line's sentence then): wrapped rather than elided, with
         # the lock and Try Again.
         locked = self._locked_drafts() > 0
-        self._locked_label.setText(text if locked else "")
+        self._locked_line.label.setText(text if locked else "")
         self._locked_line.setVisible(locked)
         text = "" if locked else text
         self._status_label.set_full_text(text)
@@ -2024,31 +2028,32 @@ class DraftsPanel(QFrame):
     # -- empty states ------------------------------------------------------
 
     def _refresh_empty_state(self) -> None:
-        """Pick the body card: the list, or one of four placeholders.
+        """Show the list, or what stands in its place, with the line over
+        it.
 
         Branches on the number of *visible* rows, not on the store size.
         Filtering to zero results used to leave the stack on the list, so
-        a search that matched nothing showed a blank rectangle. With the
-        kind chips gone and search the only filter, that is the panel's
-        most likely dead end.
+        a search that matched nothing showed a blank rectangle.
         """
+        self._body_stack.setCurrentWidget(self._empty if self._say_what_is_missing()
+                                          else self._list)
+        self._refresh_private_line()
+
+    def _say_what_is_missing(self) -> bool:
+        """Say in the list's place why it has nothing to show. Whether
+        there was something to say."""
+        say = self._empty.say
         if self._active_profile is None:
             # The host closes the panel when no account is in use; should it
             # show anyway, it says where an account comes from.
-            self._show_placeholder(
-                _("No Nostr account in use"),
+            say(_("No Nostr account in use"),
                 _("Create an account, connect your signer app or restore an "
-                  "account from its backup, all in the Nostr menu."),
-            )
-            return
+                  "account from its backup, all in the Nostr menu."))
+            return True
         if self._signer_unsupported:
-            self._show_placeholder(
-                _("Your signer app can’t decrypt drafts"),
-                _("Drafts are encrypted in a way this signer app can’t open. To use "
-                  "drafts, connect a signer app that can, such as Amber or nsec.app."),
-                symbol="alert",
-            )
-            return
+            say(_("Your signer app can’t decrypt drafts"),
+                _("Connect one that can, such as Amber or nsec.app."), symbol="alert")
+            return True
         if self._store is None or len(self._store) == 0:
             if self._loading:
                 # A first refresh in flight is not an empty library.
@@ -2057,106 +2062,132 @@ class DraftsPanel(QFrame):
                 # displaying anything, they can interpret the lack of
                 # content as a problem with your app." Rows arrive into
                 # the list and the banner narrates the wait.
-                self._body_stack.setCurrentIndex(0)
-                return
-            body = _("Press {shortcut} in any tab to save it as an encrypted draft. "
-                     "Your drafts appear here, on every computer you use with "
-                     "this account.")
-            self._show_placeholder(
-                _("No Drafts"),
-                body.format(shortcut=_save_shortcut_text()),
+                return False
+            say(_("Your drafts live here"), _("Private, and on all your devices."),
                 symbol="pages",
-            )
-            return
+                button=("keep", _("Keep This Text Here")) if self._text_in_front else None,
+                link=("blog", _("Bring Your Blog…")))
+            return True
         # Drafts that all wait for the signer app leave the list empty
         # without a search: the line over it says it, once.
-        if self._list.count() == 0 and self._search_text:
+        if not self._order and self._search_text:
             # Apple's own words for a search that found nothing.
-            self._show_placeholder(
-                _("No Results for “{query}”").format(query=self._search_text.strip()),
-                _("Check the spelling or try a new search."),
-                action=_("Clear Search"),
-                on_action=self._search_edit.clear,
-                symbol="search",
-            )
-            return
-        self._body_stack.setCurrentIndex(0)
+            say(_("No Results for “{query}”").format(query=self._search_text.strip()),
+                _("Check the spelling or try a new search."), symbol="search",
+                button=("clear", _("Clear Search")), main=False)
+            return True
+        return False
 
-    def _show_placeholder(
-        self,
-        title: str,
-        body: str,
-        *,
-        action: str = "",
-        on_action: Optional[Callable[[], None]] = None,
-        symbol: str = "",
-    ) -> None:
-        self._empty_symbol_name = symbol
-        self._paint_empty_symbol()
-        self._empty_title.setText(title)
-        self._empty_body.setText(body)
-        self._empty_action_handler = on_action if action else None
-        button = self._empty_action
-        if action:
-            button.setText(action)
-            if button.parentWidget() is None:
-                # After the symbol, the title and the body, before the
-                # space below.
-                self._empty_layout.insertWidget(4, button, 0, Qt.AlignHCenter)
-            button.show()
-        elif button.parentWidget() is not None:
-            self._empty_layout.removeWidget(button)
-            button.hide()
-            button.setParent(None)
-        self._body_stack.setCurrentIndex(1)
-
-    def _paint_empty_symbol(self) -> None:
-        name = self._empty_symbol_name
-        self._empty_symbol.setVisible(bool(name))
-        if name:
-            self._empty_symbol.setPixmap(symbol_pixmap(
-                name, EMPTY_SYMBOL_SIZE, QColor(_THEME_TOKENS[bool(self._is_dark)]["muted"]),
-                self.devicePixelRatioF() or 2.0))
-
-    def _on_empty_action(self) -> None:
-        handler = self._empty_action_handler
-        if handler is not None:
-            handler()
+    def _on_empty_choice(self, name: str) -> None:
+        if name == "keep":
+            self.keep_text_requested.emit()
+        elif name == "blog":
+            self.bring_blog_requested.emit()
+        elif name == "clear":
+            self._search_edit.clear()
 
     # -- list rebuild + filter --------------------------------------------
 
     def _clear_list(self) -> None:
-        # Block signals across the clear: currentItemChanged fires while
-        # the items are being destroyed, and the handler would reach into
-        # a row widget that no longer exists.
-        blocked = self._list.blockSignals(True)
         self._list.clear()
-        self._list.blockSignals(blocked)
         self._items.clear()
+        self._fold_items.clear()
+        self._order.clear()
 
     def _rebuild_list(self) -> None:
+        """Every row anew, from the top: another store, or another search."""
         self._clear_list()
-        if self._store is None:
-            self._refresh_empty_state()
-            self._render_status()
-            return
-        for record in self._store.all():
-            if self._passes_filter(record):
-                self._insert_row(record)
-        self._refresh_sections()
-        self._ensure_current_row()
+        self._sync_rows()
         self._refresh_empty_state()
         self._render_status()
+
+    def _sync_rows(self, changed: str = "", *, hold: bool = True) -> None:
+        """Bring the list in line with the store: what is gone leaves, what
+        is new comes in, what belongs elsewhere now (a draft just saved, an
+        imported one changed for the first time) moves there, and
+        ``changed`` is drawn anew. Every row that stays keeps its item, so
+        the selection, the keyboard's place and an open preview stay with
+        it; ``hold`` keeps the rows in sight where they are, too."""
+        if self._store is None:
+            return
+        now = self.preview_now()
+        sections = draft_sections(filter(self._passes_filter, self._store), now,
+                                  folding=not self._search_text)
+        opened = self._folds.opened(self._account(), sections,
+                                    settled=self.isVisible() and not self._loading)
+        wanted = {}
+        for line in lines(sections, opened):
+            wanted[("fold", line.fold.key) if line.fold else ("row", line.row.identifier)] = line
+        with keep_place(self._list) if hold else nullcontext():
+            for at in range(len(self._order) - 1, -1, -1):
+                if self._order[at] not in wanted:
+                    self._drop_line(at)
+            present = set(self._order)
+            for at, (key, line) in enumerate(wanted.items()):
+                if key not in present:
+                    self._add_line(at, key, line)
+                elif self._order[at] != key:
+                    self._move_line(self._order.index(key, at), at)
+                elif key[1] == changed and line.row is not None:
+                    self._decorate_item(self._items[changed], line.row)
+                self._draw_line(key, line)
+        self._ensure_current_row()
+
+    def _add_line(self, at: int, key: Tuple[str, str], line) -> None:
+        item = QListWidgetItem()
+        if line.fold is None:
+            item.setData(Qt.UserRole, line.row.identifier)
+            self._decorate_item(item, line.row)
+            self._items[key[1]] = item
+        else:
+            # The keyboard rests on it, but it is no draft to select.
+            item.setFlags(Qt.ItemIsEnabled)
+            self._fold_items[key[1]] = item
+        self._list.insertItem(at, item)
+        self._order.insert(at, key)
+
+    def _move_line(self, start: int, at: int) -> None:
+        self._list.model().moveRow(QModelIndex(), start, QModelIndex(), at)
+        self._order.insert(at, self._order.pop(start))
+
+    def _drop_line(self, at: int) -> None:
+        kind, key = self._order.pop(at)
+        if kind == "row":
+            self._preview.on_record_removed(key)
+        (self._items if kind == "row" else self._fold_items).pop(key, None)
+        self._list.takeItem(at)
+
+    def _draw_line(self, key: Tuple[str, str], line) -> None:
+        """The section's title over a row, or what the line of a section
+        that opens says."""
+        if line.fold is None:
+            item = self._items[key[1]]
+            row = item.data(ROW_ROLE)._replace(section=line.heading)
+        else:
+            item = self._fold_items[key[1]]
+            row = Fold(line.fold.key, line.fold.title, len(line.fold.rows), open=line.open,
+                       section=line.heading)
+            item.setData(Qt.AccessibleTextRole, row.spoken)
+        if item.data(ROW_ROLE) != row:
+            item.setData(ROW_ROLE, row)
+
+    def _on_fold_toggled(self, key: str, is_open: bool) -> None:
+        # Its rows come or go under a preview that may describe one.
+        self._preview.close(disarm=True)
+        self._folds.choose(self._account(), key, is_open)
+        self._sync_rows(hold=False)
 
     def _ensure_current_row(self) -> None:
         """Give the list a current row so arrow keys work on arrival.
 
         Without it, tabbing into a freshly populated list leaves
         ``currentRow() == -1``: the arrow keys have no anchor and the
-        Menu key resolves no row at all.
+        Menu key resolves no row at all. The first draft, rather than the
+        line of a section over it.
         """
-        if self._list.count() and self._list.currentRow() < 0:
-            self._list.setCurrentRow(0)
+        if self._order and self._list.currentRow() < 0:
+            self._list.setCurrentRow(next(
+                (at for at, (kind, _key) in enumerate(self._order) if kind == "row"), 0))
 
     def _passes_filter(self, record: DraftRecord) -> bool:
         """Search is the only filter, so an empty field shows everything.
@@ -2180,117 +2211,32 @@ class DraftsPanel(QFrame):
         haystack = f"{record.title} {record.snippet} {record.content}".lower()
         return needle in haystack
 
-    def _insert_row(self, record: DraftRecord, *, at_index: Optional[int] = None) -> None:
-        item = QListWidgetItem()
-        item.setData(Qt.UserRole, record.identifier)
-        self._decorate_item(item, record)
-        if at_index is None:
-            self._list.addItem(item)
-        else:
-            self._list.insertItem(at_index, item)
-        self._items[record.identifier] = item
-
     def _decorate_item(self, item: QListWidgetItem, record: DraftRecord) -> None:
         """What one row draws and what a screen reader says for it.
 
-        Called from both ``_insert_row`` and ``_update_row`` so what a
-        screen reader hears cannot drift from what the row shows. The row
-        keeps the section title it has (``_refresh_sections`` owns that);
+        In one place, so what a screen reader hears cannot drift from what
+        the row shows. The section's title over it is ``_draw_line``'s;
         the tooltip is the painter's, shown only where a title is cut.
         """
         old = item.data(ROW_ROLE)
         row = _draft_row(record, now=self.preview_now())
-        if isinstance(old, PostRow) and old.section:
-            row = row._replace(section=old.section)
-        item.setData(ROW_ROLE, row)
+        item.setData(ROW_ROLE, row._replace(section=old.section) if old else row)
         item.setData(Qt.AccessibleTextRole, _accessible_row_text(record))
         item.setData(TITLE_ROLE, (record.title or record.snippet or "").strip())
-
-    def _refresh_sections(self) -> None:
-        """Give each row that starts a date section that section's title
-        (Today, Yesterday, Previous 7 Days...), and take it from the
-        others. Run after the rows change, and as the panel is shown, so
-        a day that turned over moves its drafts along."""
-        now = self.preview_now()
-        items = [self._list.item(row) for row in range(self._list.count())]
-        times = []
-        for item in items:
-            record = self.preview_record(item.data(Qt.UserRole))
-            times.append(record.created_at if record is not None else 0)
-        for item, section in zip(items, section_starts(times, now)):
-            row = item.data(ROW_ROLE)
-            if isinstance(row, PostRow) and row.section != section:
-                item.setData(ROW_ROLE, row._replace(section=section))
-
-    def _remove_row(self, identifier: str) -> None:
-        item = self._items.pop(identifier, None)
-        if item is None:
-            return
-        row = self._list.row(item)
-        if row >= 0:
-            self._list.takeItem(row)
-        self._refresh_sections()
-
-    def _update_row(self, identifier: str) -> None:
-        item = self._items.get(identifier)
-        if item is None or self._store is None:
-            return
-        record = self._store.get(identifier)
-        if record is None:
-            return
-        self._decorate_item(item, record)
-        self._refresh_sections()
 
     # -- store-signal handlers --------------------------------------------
 
     def _on_record_added(self, identifier: str) -> None:
-        if self._store is None:
-            return
-        record = self._store.get(identifier)
-        if record is None or not self._passes_filter(record):
-            # Not a row (outside a search, or waiting for the signer app),
-            # but counted in the line over the list all the same.
-            self._refresh_empty_state()
-            self._render_status()
-            return
-        # Insert in the natural store order (newest-first). Easiest is
-        # to re-look-up the position from store.all(), N is small.
-        ordered = self._store.all()
-        idx = next((i for i, r in enumerate(ordered) if r.identifier == identifier), -1)
-        if idx < 0:
-            return
-        # Walk the visible list, count rows whose underlying record is
-        # newer-or-equal in store order, and insert there.
-        visible_idx = 0
-        for i, r in enumerate(ordered):
-            if r.identifier == identifier:
-                break
-            if r.identifier in self._items:
-                visible_idx += 1
-        self._insert_row(record, at_index=visible_idx)
-        self._refresh_sections()
-        self._ensure_current_row()
+        # Not always a row (outside a search, waiting for the signer app,
+        # in a closed section), but counted in the line over the list.
+        self._sync_rows(identifier)
         self._refresh_empty_state()
         self._render_status()
 
     def _on_record_changed(self, identifier: str) -> None:
-        # The change may have made the row newly-pass or newly-fail the
-        # current filter, recompute and adjust if needed.
-        if self._store is None:
-            return
-        record = self._store.get(identifier)
-        if record is None:
-            return
-        present = identifier in self._items
-        passes = self._passes_filter(record)
-        if present and not passes:
-            self._preview.on_record_removed(identifier)
-            self._remove_row(identifier)
-            self._refresh_empty_state()
-        elif not present and passes:
-            self._on_record_added(identifier)  # treat as fresh insertion
-        else:
-            self._update_row(identifier)
+        self._sync_rows(identifier)
+        self._refresh_empty_state()
+        if identifier in self._items:
             # A row that has just finished decrypting under the pointer
             # becomes previewable without the user moving off and back.
             self._preview.on_record_changed(identifier)
@@ -2298,7 +2244,7 @@ class DraftsPanel(QFrame):
 
     def _on_record_removed(self, identifier: str) -> None:
         self._preview.on_record_removed(identifier)
-        self._remove_row(identifier)
+        self._sync_rows()
         self._refresh_empty_state()
         self._render_status()
 
@@ -2332,10 +2278,9 @@ class DraftsPanel(QFrame):
             if search is not None:
                 search(text)
             return
-        # Closed and disarmed before the rebuild, not after: the rebuild
-        # destroys every row widget, and typing must never leave a
-        # preview anchored to one of them or open one for whichever row
-        # slid under a stationary pointer.
+        # Closed and disarmed before the rebuild, not after: typing must
+        # never leave a preview at a row that went, or open one for
+        # whichever row slid under a stationary pointer.
         self._preview.on_search_changed()
         self._search_text = text
         self._rebuild_list()
@@ -2543,7 +2488,7 @@ class DraftsPanel(QFrame):
         if name == "delete":
             self._request_delete([i for i in target if isinstance(i, str)])
         elif name == "preview":
-            item = self._item_of(target)
+            item = self._items.get(target)
             if item is not None:
                 self._show_preview_for(item)
         elif name == "retry":
@@ -2557,24 +2502,17 @@ class DraftsPanel(QFrame):
             if record is not None:
                 self._copy_event_id(record)
 
-    def _item_of(self, identifier: str) -> Optional[QListWidgetItem]:
-        for row in range(self._list.count()):
-            item = self._list.item(row)
-            if item is not None and item.data(Qt.UserRole) == identifier:
-                return item
-        return None
-
     # -- lifetime ----------------------------------------------------------
 
     def showEvent(self, event) -> None:
-        # Dates are relative to today: a panel shown on another day says
-        # "Yesterday" where it said "Today".
-        for row in range(self._list.count()):
-            item = self._list.item(row)
-            record = self.preview_record(item.data(Qt.UserRole))
+        # Dates and sections are relative to today: a panel shown on
+        # another day says "Yesterday" where it had a time.
+        for identifier, item in self._items.items():
+            record = self.preview_record(identifier)
             if record is not None:
                 self._decorate_item(item, record)
-        self._refresh_sections()
+        self._sync_rows()
+        self._refresh_private_line()
         super().showEvent(event)
 
     def hideEvent(self, event) -> None:

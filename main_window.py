@@ -283,8 +283,6 @@ from nostr.imports_controller import ImportsController
 from nostr.ui.imports_activity import activity_line
 from nostr.ui.imports_window import SETTINGS_KEY as IMPORTS_SETTINGS_KEY
 from nostr.ui.imports_window import ImportsWindow
-from nostr.imports.constants import IDENTIFIER_PREFIX as IMPORT_IDENTIFIER_PREFIX
-from nostr.imports.constants import SOURCE_TAG as IMPORT_SOURCE_TAG
 from nostr.article_details import (
     ArticleDetails, default_title, front_matter_with)
 from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
@@ -328,6 +326,7 @@ from nostr.signer_limits import size_detail
 from nostr.ui.connect_dialog import ConnectDialog
 from nostr.ui.profile_chip import ProfileChip
 from nostr.ui.draft_conflict_banner import DraftConflictBanner
+from nostr.ui.drafts_common import is_imported
 from nostr.ui.drafts_panel import DraftsPanel
 from nostr.draft_relays import PrivateDraftRelays
 from nostr.published import PublishedList
@@ -3541,6 +3540,7 @@ class MainWindow(QMainWindow):
         self._drafts_panel.set_preview_image_loader(self._media_image_loader)
         self._drafts_panel.set_preview_pictures(self._text_picture, self._web_images.ready)
         self._drafts_panel.set_active_profile(self._profile_store.default())
+        self._drafts_panel.set_publications(self._first_publications)
         # The panel's outbound actions all route back through the host.
         self._drafts_panel.open_draft.connect(self._on_panel_open_draft)
         self._drafts_panel.publish_draft.connect(self._on_panel_publish_draft)
@@ -10134,8 +10134,10 @@ class MainWindow(QMainWindow):
         self.act_imports_badge.blockSignals(blocked)
 
     def _show_drafts_from_imports(self) -> None:
-        """Show Drafts, after an import: this window and its Drafts panel."""
+        """Show Drafts, after an import: this window, and in its Drafts
+        panel what was imported."""
         self._show_drafts_panel()
+        self._drafts_panel.show_imported()
         self.raise_()
         self.activateWindow()
 
@@ -11854,6 +11856,7 @@ class MainWindow(QMainWindow):
         and the dialog itself say more."""
         message = _("Your article is published.") if article else _("Your note is published.")
         self.status.showMessage(message, 8000, nostr=True)
+        self._drafts_panel.account_published()
 
     # -- media (Blossom) --------------------------------------------------
 
@@ -12724,8 +12727,7 @@ class MainWindow(QMainWindow):
             record = self._draft_store.get(identifier)
             if record is None:
                 continue
-            if identifier.startswith(IMPORT_IDENTIFIER_PREFIX) or any(
-                    tag and tag[0] == IMPORT_SOURCE_TAG for tag in record.inner_tags):
+            if is_imported(record):
                 found[identifier] = record.event_id
         return found
 

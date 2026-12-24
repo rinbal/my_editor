@@ -213,7 +213,9 @@ def test_publishing_is_said_in_words_without_an_event_id():
     relays took it (lessons 36)."""
     from main_window import MainWindow
     said = []
-    win = SimpleNamespace(status=SimpleNamespace(showMessage=lambda text, ms=0, **context: said.append(text)))
+    known = []
+    win = SimpleNamespace(status=SimpleNamespace(showMessage=lambda text, ms=0, **context: said.append(text)),
+                          _drafts_panel=SimpleNamespace(account_published=lambda: known.append(1)))
     win._say_published = lambda results, article: MainWindow._say_published(
         win, results, article=article)
     every = [("wss://a", True, ""), ("wss://b", True, "")]
@@ -221,4 +223,5 @@ def test_publishing_is_said_in_words_without_an_event_id():
     MainWindow._on_nostr_note_published(win, "ab" * 32, every)
     MainWindow._on_nostr_article_published(win, "naddr1xyz", some)
     assert said == ["Your note is published.", "Your article is published."]
+    assert known == [1, 1]                  # the drafts need no "Private" line any more
     assert not any("note1" in text or "naddr" in text for text in said)

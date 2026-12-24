@@ -4,12 +4,21 @@
 notes), and taking it back.
 
   ┌──────────────────────────────────────────┐
-  │  Why self-custody still matters          │  an article's title, or a
-  │  Article · 7 October 2026                │  note's first line; what it is
-  │  Hello from MyEditor                     │  and when it first went out
-  │  Note · 6 October 2026                   │
+  │  December                                │  the month it first went out
+  │  Why self-custody still matters          │  an article's title; what it
+  │  ▤ Dec 7  Nobody can take what only you… │  is, when, its first words
+  │  › Short Posts                        6  │  the month's notes, closed
+  │  November                                │
+  │  Hello from MyEditor                     │  a note on its own: its
+  │  ◌ Nov 24                                │  first line
   │             Load More Notes              │  while older notes may be there
   └──────────────────────────────────────────┘
+
+Which sections there are is panel_sections.py's. More notes arriving
+fill the months they belong to: the number at Short Posts says how many
+are loaded, and the rows in sight stay where they are. A line over the
+list says that everyone can read these, while the list holds a single
+post: the first one is where the difference to a draft is learned.
 
 The view owns its list, its states and its actions, and fits in any
 container; the Drafts panel shows it as its second view, Published
@@ -27,6 +36,11 @@ through two signals:
                              first publication date
     status_message(str)      a sentence for the host's status line ("" to
                              clear it)
+    publish_requested()      the empty view's button: publish the text in
+                             front (``set_text_in_front`` says whether
+                             there is one)
+    has_published(str)       the account (its public key) has published
+                             something, as this list shows
 
 What is read and how an item is deleted is nostr/published.py
 (PublishedList); the view shows that and passes on what the person asks.
@@ -47,15 +61,15 @@ from __future__ import annotations
 import sys
 import time
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import List, NamedTuple, Optional, Tuple
 
 from PySide6.QtCore import QAbstractListModel, QEvent, QModelIndex, QPoint, QRect, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QColor, QContextMenuEvent, QDesktopServices, QFontMetrics, QGuiApplication, QKeySequence,
 )
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QFrame, QLabel, QListView, QMenu, QProgressBar,
-    QPushButton, QStackedLayout, QStyle, QVBoxLayout, QWidget,
+    QAbstractItemView, QApplication, QFrame, QListView, QMenu, QStackedLayout, QStyle,
+    QVBoxLayout, QWidget,
 )
 
 import alerts
@@ -74,9 +88,12 @@ from ..published import (
 from . import post_list
 from .drafts_preview import PreviewAction, PreviewController
 from .drafts_common import (
-    LIST_GUTTER, MIN_CONTROL_PX, ROW_LINE_GAP, THEME_TOKENS, format_absolute_time,
-    secondary_font,
+    LIST_GUTTER, ROW_LINE_GAP, THEME_TOKENS, format_absolute_time, secondary_font,
 )
+from .empty_view import EmptyView
+from .fold_lines import FoldHandle, keep_place
+from .panel_sections import Folds, Line, lines, published_sections
+from .quiet_line import QuietLine
 
 ITEM_ROLE = Qt.ItemDataRole.UserRole + 1     # the PublishedItem, None for Load More
 STATE_ROLE = Qt.ItemDataRole.UserRole + 4    # the item's deletion state
@@ -183,8 +200,7 @@ def published_row(item: PublishedItem, deletion: str = "", *, now: int) -> post_
     summary = _summary(item) if item.is_article else ""
     detail = summary or post_list.words_after_title(item.title,
                                                     derive_preview_snippet(content))
-    return post_list.PostRow(display_title(item), kind=kind, when=when,
-                             detail=detail or _("No additional text"))
+    return post_list.PostRow(display_title(item), kind=kind, when=when, detail=detail)
 
 
 def _summary(item: PublishedItem) -> str:
@@ -225,89 +241,113 @@ def more_accessible(model: PublishedList) -> str:
 # The rows                                                                    #
 # --------------------------------------------------------------------------- #
 
+class _Shown(NamedTuple):
+    """One line of the list as it is drawn: a post, a month's Short Posts,
+    or (neither) Load More."""
+
+    key: str
+    item: Optional[PublishedItem] = None
+    drawn: object = None            # its PostRow or its Fold
+
+
 class _Rows(QAbstractListModel):
-    """The list's rows: the items, then Load More while older notes may
-    be there. ``reload`` keeps the selection and the scroll position."""
+    """The list's lines: the posts under their months (panel_sections.py),
+    then Load More while older notes may be there. ``reload`` keeps the
+    selection, and ``folds`` which months' short posts are open."""
 
     _MORE = "\x00more"
 
     def __init__(self, model: PublishedList, parent=None) -> None:
         super().__init__(parent)
         self._model = model
-        self._items: List[PublishedItem] = []
-        self._rows: List[post_list.PostRow] = []
-        self._more = False
+        self._shown: List[_Shown] = []
         self._needle = ""
+        self._folds = Folds()
 
     def set_search(self, text: str) -> None:
         """Show only the items whose title or text holds ``text``."""
         self._needle = " ".join(text.split()).casefold()
         self.reload()
 
-    def searching(self) -> bool:
-        return bool(self._needle)
+    def open_section(self, key: str, is_open: bool) -> None:
+        self._folds.choose(self._account(), key, is_open)
+        self.reload()
+
+    def _account(self) -> str:
+        account = self._model.account
+        return account.user_pubkey.lower() if account is not None else ""
 
     def _matches(self, item: PublishedItem) -> bool:
         if not self._needle:
             return True
         return self._needle in f"{item.title} {item.event.get('content') or ''}".casefold()
 
-    def keys(self) -> List[str]:
-        return [item.id for item in self._items] + ([self._MORE] if self._more else [])
+    def _lines(self) -> List[_Shown]:
+        if self._model.state != READY:
+            return []
+        now = int(time.time())
+        sections = published_sections(filter(self._matches, self._model.items()), now,
+                                      folding=not self._needle)
+        opened = self._folds.opened(self._account(), sections, settled=True)
+        shown = [self._drawn(line, now) for line in lines(sections, opened)]
+        if self._model.has_more or self._model.loading_more or self._model.more_failed:
+            shown.append(_Shown(self._MORE))
+        return shown
+
+    def _drawn(self, line: Line, now: int) -> _Shown:
+        if line.fold is not None:
+            fold = post_list.Fold(line.fold.key, line.fold.title, len(line.fold.rows),
+                                  open=line.open, section=line.heading)
+            return _Shown(f"\x00{fold.key}", drawn=fold)
+        item = line.row
+        row = published_row(item, self._model.deletion_state(item.id), now=now)
+        return _Shown(item.id, item, row._replace(section=line.heading))
 
     def reload(self) -> None:
-        items = ([item for item in self._model.items() if self._matches(item)]
-                 if self._model.state == READY else [])
-        more = self._model.state == READY and (
-            self._model.has_more or self._model.loading_more or self._model.more_failed)
-        old_keys = self.keys()
-        new_keys = [item.id for item in items] + ([self._MORE] if more else [])
+        shown = self._lines()
+        old_keys = [line.key for line in self._shown]
+        new_keys = [line.key for line in shown]
         if new_keys == old_keys:
-            self._items = items
-            self._draw_rows()
-            if new_keys:
-                self.dataChanged.emit(self.index(0), self.index(len(new_keys) - 1))
+            self._shown = shown
+            if shown:
+                self.dataChanged.emit(self.index(0), self.index(len(shown) - 1))
             return
         self.layoutAboutToBeChanged.emit()
         persistent = self.persistentIndexList()
         moved = [old_keys[index.row()] if 0 <= index.row() < len(old_keys) else None
                  for index in persistent]
-        self._items, self._more = items, more
-        self._draw_rows()
+        self._shown = shown
         rows = {key: row for row, key in enumerate(new_keys)}
         for index, key in zip(persistent, moved):
             row = rows.get(key, -1)
             self.changePersistentIndex(index, self.index(row) if row >= 0 else QModelIndex())
         self.layoutChanged.emit()
 
-    def _draw_rows(self) -> None:
-        """Each item's row, with its date section on the first of each."""
-        now = int(time.time())
-        sections = post_list.section_starts([item.first_published for item in self._items],
-                                            now)
-        self._rows = [published_row(item, self._model.deletion_state(item.id), now=now)
-                      ._replace(section=section)
-                      for item, section in zip(self._items, sections)]
-
     def item_at(self, row: int) -> Optional[PublishedItem]:
-        return self._items[row] if 0 <= row < len(self._items) else None
+        return self._shown[row].item if 0 <= row < len(self._shown) else None
 
     def is_more(self, row: int) -> bool:
-        return self._more and row == len(self._items)
+        return 0 <= row < len(self._shown) and self._shown[row].key == self._MORE
 
     def rowCount(self, parent=QModelIndex()) -> int:
-        return 0 if parent.isValid() else len(self._items) + (1 if self._more else 0)
+        return 0 if parent.isValid() else len(self._shown)
 
     def flags(self, index):
+        if index.isValid() and isinstance(self._shown[index.row()].drawn, post_list.Fold):
+            # The keyboard rests on it, but it is no post to select.
+            return Qt.ItemFlag.ItemIsEnabled
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         if not index.isValid():
             return None
-        item = self.item_at(index.row())
+        _key, item, drawn = self._shown[index.row()]
+        if role == post_list.ROW_ROLE:
+            return drawn
+        if isinstance(drawn, post_list.Fold):
+            return (drawn.spoken if role in (Qt.ItemDataRole.DisplayRole,
+                                             Qt.ItemDataRole.AccessibleTextRole) else None)
         if item is None:
-            if not self.is_more(index.row()):
-                return None
             if role == Qt.ItemDataRole.DisplayRole:
                 return more_label(self._model)
             if role == Qt.ItemDataRole.AccessibleTextRole:
@@ -320,8 +360,6 @@ class _Rows(QAbstractListModel):
             return display_title(item)
         if role == Qt.ItemDataRole.AccessibleTextRole:
             return accessible_text(item, state)
-        if role == post_list.ROW_ROLE:
-            return self._rows[index.row()]
         if role == ITEM_ROLE:
             return item
         if role == STATE_ROLE:
@@ -410,24 +448,6 @@ def _view_css(is_dark: bool) -> str:
     return f"""
 QWidget#published_view {{ background: {t["panel_bg"]}; }}
 QListView#published_list {{ background: {t["panel_bg"]}; border: none; }}
-QLabel#published_empty_title {{ color: {t["chrome_fg"]}; font-weight: 600; }}
-QLabel#published_empty_body {{ color: {t["muted"]}; }}
-QPushButton#published_empty_action {{
-    background: transparent;
-    color: {t["row_fg"]};
-    border: 1px solid {t["border"]};
-    border-radius: 4px;
-    padding: 4px 12px;
-}}
-QPushButton#published_empty_action:hover {{ background: {t["hover_bg"]}; }}
-QPushButton#published_empty_action:focus {{ border-color: {t["accent"]}; }}
-QProgressBar#published_busy {{
-    background: {t["chrome_bg"]};
-    border: 1px solid {t["border"]};
-    border-radius: 3px;
-    max-height: 6px;
-}}
-QProgressBar#published_busy::chunk {{ background: {t["accent"]}; border-radius: 2px; }}
 """
 
 
@@ -443,6 +463,7 @@ def add_to_panel(panel, view: "PublishedView") -> None:
                    refresh=view.refresh,
                    refresh_name=_("Refresh Published Notes and Articles"),
                    search=view.set_search_text, search_name=_("Search Published"))
+    view.has_published.connect(panel.account_published)
 
 
 class PublishedView(QWidget):
@@ -451,10 +472,14 @@ class PublishedView(QWidget):
     Signals:
       open_requested(object)   an article (PublishedItem) to edit in a tab
       status_message(str)      a sentence for the host's status line
+      publish_requested()      the empty view's button
+      has_published(str)       this account has published something
     """
 
     open_requested = Signal(object)
     status_message = Signal(str)
+    publish_requested = Signal()
+    has_published = Signal(str)
 
     def __init__(self, model: PublishedList, *, is_dark: bool = True,
                  page_check=None, reader_choice=lambda: "",
@@ -473,6 +498,7 @@ class PublishedView(QWidget):
         self._rows = _Rows(model, self)
         self._last = (model.state, model.refreshing, model.more_failed)
         self._search_text = ""
+        self._text_in_front = True
         self._build()
         # Bound methods, not lambdas: they go with the view if it goes first.
         model.changed.connect(self._on_changed)
@@ -502,6 +528,13 @@ class PublishedView(QWidget):
         self._rows.set_search(text)
         self._show_state()
 
+    def set_text_in_front(self, available: bool) -> None:
+        """Whether a text is open that could be published: the empty view
+        offers to publish it only then."""
+        if bool(available) != self._text_in_front:
+            self._text_in_front = bool(available)
+            self._show_state()
+
     def refresh(self) -> None:
         self._model.refresh()
 
@@ -513,7 +546,8 @@ class PublishedView(QWidget):
         self.setStyleSheet(_view_css(self._is_dark))
         self._delegate.set_dark(self._is_dark)
         self._preview.apply_theme(self._is_dark)
-        self._paint_empty_symbol()
+        self._empty.apply_theme(self._is_dark)
+        self._public_line.apply_theme(self._is_dark)
 
     # -- building ---------------------------------------------------------------
 
@@ -545,107 +579,96 @@ class PublishedView(QWidget):
         self._preview.attach_list(self._list)
         # Return and Delete belong to the list, see ``eventFilter``.
         self._list.installEventFilter(self)
-        self._stack.addWidget(self._list)
+        self._fold_handle = FoldHandle(self._list)
+        self._fold_handle.toggled.connect(self._on_fold_toggled)
 
-        self._placeholder = QWidget()
-        column = QVBoxLayout(self._placeholder)
-        column.setContentsMargins(LIST_GUTTER, 24, LIST_GUTTER, 24)
-        column.setSpacing(8)
-        column.addStretch(1)
-        self._busy = QProgressBar()
-        self._busy.setObjectName("published_busy")
-        self._busy.setRange(0, 0)               # the wait has no known length
-        self._busy.setTextVisible(False)
-        self._busy.setMaximumWidth(160)
-        self._busy.setAccessibleName(_("Loading"))
-        column.addWidget(self._busy, 0, Qt.AlignmentFlag.AlignHCenter)
-        # A quiet symbol over the title, as Apple's empty states have one.
-        self._empty_symbol = QLabel()
-        self._empty_symbol.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty_symbol_name = ""
-        column.addWidget(self._empty_symbol)
-        self._empty_title = QLabel()
-        self._empty_title.setObjectName("published_empty_title")
-        self._empty_body = QLabel()
-        self._empty_body.setObjectName("published_empty_body")
-        self._empty_body.setFont(secondary_font())
-        for label in (self._empty_title, self._empty_body):
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setWordWrap(True)
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            column.addWidget(label)
-        self._empty_action = QPushButton(_("Try Again"))
-        self._empty_action.setObjectName("published_empty_action")
-        self._empty_action.setMinimumHeight(MIN_CONTROL_PX)
-        self._empty_action.clicked.connect(self._model.refresh)
-        column.addWidget(self._empty_action, 0, Qt.AlignmentFlag.AlignHCenter)
-        column.addStretch(2)
-        self._stack.addWidget(self._placeholder)
+        self._page = QWidget()
+        column = QVBoxLayout(self._page)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        self._public_line = QuietLine("globe")
+        self._public_line.setContentsMargins(LIST_GUTTER, 8, LIST_GUTTER, 2)
+        self._public_line.label.setText(_("Public. Everyone can read these."))
+        self._public_line.hide()
+        column.addWidget(self._public_line)
+        column.addWidget(self._list, 1)
+        self._stack.addWidget(self._page)
+        self._empty = EmptyView(is_dark=self._is_dark)
+        self._empty.chosen.connect(self._on_empty_choice)
+        self._stack.addWidget(self._empty)
 
     # -- what is shown ----------------------------------------------------------
 
     def _on_changed(self) -> None:
         current = self._list.currentIndex()
         row = current.row() if current.isValid() else -1
-        self._rows.reload()
+        item = self._rows.item_at(row)
+        with keep_place(self._list):
+            self._rows.reload()
         if row >= 0 and not self._list.currentIndex().isValid() and self._rows.rowCount():
-            # The row went (deleted): the keyboard stays where it was.
+            # The row went (deleted, or among its month's short posts): the
+            # keyboard stays where it was, on the next one if it was deleted.
             nearest = self._rows.index(min(row, self._rows.rowCount() - 1))
+            flags = self._list.selectionModel().SelectionFlag
+            deleted = item is None or self._model.item(item.id) is None
             self._list.selectionModel().setCurrentIndex(
-                nearest, self._list.selectionModel().SelectionFlag.ClearAndSelect)
+                nearest, flags.ClearAndSelect if deleted else flags.NoUpdate)
         self._show_state()
         self._say_what_changed()
+        if self._model.state == READY and self._model.items():
+            self.has_published.emit(self._model.account.user_pubkey)
+
+    def _on_fold_toggled(self, key: str, is_open: bool) -> None:
+        # Its rows come or go under a preview that may describe one.
+        self._preview.close(disarm=True)
+        self._rows.open_section(key, is_open)
 
     def _show_state(self) -> None:
-        state = self._model.state
+        missing = self._say_what_is_missing()
+        self._stack.setCurrentWidget(self._empty if missing else self._page)
+        first = (not missing and not self._search_text
+                 and len(self._model.items()) == 1 and not self._model.has_more)
+        self._public_line.setVisible(first)
+        # Heard on arriving at the list too, which Tab reaches past the line.
+        self._list.setAccessibleDescription(self._public_line.label.text() if first else "")
+        if not missing and not self._list.currentIndex().isValid():
+            # The arrow keys need somewhere to start; nothing is
+            # selected until the person moves.
+            self._list.selectionModel().setCurrentIndex(
+                self._rows.index(0), self._list.selectionModel().SelectionFlag.NoUpdate)
+
+    def _say_what_is_missing(self) -> bool:
+        """Say in the list's place why it has nothing to show. Whether
+        there was something to say."""
+        state, say = self._model.state, self._empty.say
         if state == SIGNED_OUT:
-            self._show_placeholder(_("No account in use"),
-                                   _("Choose an account in the Nostr menu to see what you "
-                                     "published."))
-        elif state == LOADING:
-            self._show_placeholder("", _("Looking for your notes and articles…"), busy=True)
+            say(_("No account in use"),
+                _("Choose an account in the Nostr menu to see what you published."))
+        elif state == LOADING or not self._model.items() and self._model.loading_more:
+            # Also while reading on past pages that showed nothing (all
+            # deleted): still the first read, as far as the person can tell.
+            say("", _("Looking for your notes and articles…"), busy=True)
         elif state == UNREACHABLE:
-            self._show_placeholder(_("Couldn’t load what you published"),
-                                   _(failures.CHECK_CONNECTION), action=True, symbol="alert")
-        elif not self._model.items() and self._model.loading_more:
-            # Reading on past pages that showed nothing (all deleted):
-            # still the first read, as far as the person can tell.
-            self._show_placeholder("", _("Looking for your notes and articles…"), busy=True)
+            say(_("Couldn’t load what you published"), _(failures.CHECK_CONNECTION),
+                symbol="alert", button=("again", _("Try Again")), main=False)
         elif self._search_text and not self._rows.rowCount():
-            self._show_placeholder(
-                _("No Results for “{query}”").format(query=self._search_text),
+            say(_("No Results for “{query}”").format(query=self._search_text),
                 _("Check the spelling or try a new search."), symbol="search")
         elif not self._model.items() and not (self._model.has_more
                                               or self._model.more_failed):
-            self._show_placeholder(_("Nothing Published Yet"),
-                                   _("Notes and articles you publish appear here."),
-                                   symbol="note")
+            say(_("Nothing public yet"),
+                _("What you publish appears here, with its link."), symbol="globe",
+                button=(("publish", _("Publish This Text…")) if self._text_in_front
+                        else None))
         else:
-            self._stack.setCurrentWidget(self._list)
-            if not self._list.currentIndex().isValid():
-                # The arrow keys need somewhere to start; nothing is
-                # selected until the person moves.
-                self._list.selectionModel().setCurrentIndex(
-                    self._rows.index(0), self._list.selectionModel().SelectionFlag.NoUpdate)
+            return False
+        return True
 
-    def _show_placeholder(self, title: str, body: str, *, busy: bool = False,
-                          action: bool = False, symbol: str = "") -> None:
-        self._empty_symbol_name = symbol
-        self._paint_empty_symbol()
-        self._empty_title.setText(title)
-        self._empty_title.setVisible(bool(title))
-        self._empty_body.setText(body)
-        self._busy.setVisible(busy)
-        self._empty_action.setVisible(action)
-        self._stack.setCurrentWidget(self._placeholder)
-
-    def _paint_empty_symbol(self) -> None:
-        name = self._empty_symbol_name
-        self._empty_symbol.setVisible(bool(name))
-        if name:
-            self._empty_symbol.setPixmap(post_list.symbol_pixmap(
-                name, post_list.EMPTY_SYMBOL_SIZE, QColor(THEME_TOKENS[self._is_dark]["muted"]),
-                self.devicePixelRatioF() or 2.0))
+    def _on_empty_choice(self, name: str) -> None:
+        if name == "publish":
+            self.publish_requested.emit()
+        elif name == "again":
+            self._model.refresh()
 
     def _say_what_changed(self) -> None:
         """A sentence for the host when a read began, or ended short of
