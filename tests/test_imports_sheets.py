@@ -177,6 +177,19 @@ def test_a_list_of_websites_is_followed_as_a_whole(sheet, controller):
     assert len(controller.sources()) == count
 
 
+@pytest.mark.parametrize("address, known, state", [
+    (FEED, False, FOUND), (FEED, True, FOLLOWED), (LIST, False, SOURCES)])
+def test_return_goes_on_from_whatever_was_found(sheet, controller, address, known, state):
+    """On Windows and Linux, Return presses the button with the focus: it
+    was on Back once the question had made way for the answer."""
+    if known:
+        controller.follow(address, "")
+    sheet.address.setFocus()
+    type_address(sheet, address)
+    settle()
+    assert sheet.state == state and buttons(sheet)[1] != "Back"
+
+
 def test_a_list_with_no_websites(sheet):
     sheet.use_paste()
     sheet.paste.setPlainText('<?xml version="1.0"?><opml version="2.0"><body>'
