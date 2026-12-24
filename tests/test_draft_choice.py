@@ -17,7 +17,6 @@ the person being asked.
   text is saved nowhere yet; after that it never asks again.
 """
 
-import json
 import os
 import re
 import sys

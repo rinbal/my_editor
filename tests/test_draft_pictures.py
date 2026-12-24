@@ -357,7 +357,7 @@ def test_a_film_of_a_draft_comes_back_wherever_it_stood_and_never_as_its_name(co
     while not (found := ed.document().find("X")).isNull():
         found.insertImage(here._asset_image(ed, film, alt="Beach.mp4"))
     there = computer("there")
-    record = arrives(there, save_draft(here, ed))
+    arrives(there, save_draft(here, ed))
     there._on_panel_open_draft("two-weeks")
     opened = there.current_editor()
     assert "myeditor-asset" not in opened.toPlainText() and "play Beach.mp4" in opened.toPlainText()
