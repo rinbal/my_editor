@@ -327,6 +327,7 @@ from nostr.search import Nip50SearchClient
 from nostr.signer_limits import size_detail
 from nostr.ui.connect_dialog import ConnectDialog
 from nostr.ui.draft_media import DraftMedia
+from nostr.ui.draft_saves import DraftSaves
 from nostr.ui.profile_chip import ProfileChip
 from nostr.ui.draft_conflict_banner import DraftConflictBanner
 from nostr.ui.drafts_common import is_imported
@@ -943,6 +944,8 @@ class MainWindow(QMainWindow):
             assets=self._asset_manager, store=self._media_store,
             loader=self._media_image_loader, servers=self._server_list.recovery_servers,
             decoder=image_safety.decode_image_bytes, parent=self), self._media_image_loader)
+        # The drafts being saved: closing a tab and quitting wait for them.
+        self._draft_saves = DraftSaves(self, self._save_in_the_account)
         self._draft_store.record_changed.connect(self._draft_media.learn)
         self._draft_store.record_removed.connect(self._draft_media.unlearn)
         self._draft_store.cleared.connect(self._draft_media.copies.clear)
@@ -4294,7 +4297,8 @@ class MainWindow(QMainWindow):
             if widget is kept:
                 continue
             self.close_tab(index)
-            if self.tabs.indexOf(widget) >= 0:
+            if self.tabs.indexOf(widget) >= 0 \
+                    and not self._draft_saves.is_followed(self._editor_from_widget(widget)):
                 return                      # not closed: asked, and kept open
 
     def close_tab(self, index: int):
@@ -4320,6 +4324,11 @@ class MainWindow(QMainWindow):
                 and not self._may_leave_uploads(uploading, quitting=False):
             return
         if editor and editor.document().isModified():
+            if self._draft_saves.covers(editor) and not self._draft_saves.is_followed(editor):
+                # Being saved as it is: nothing to ask. Closed again while
+                # it waits, it asks, so nobody is kept waiting.
+                self._close_once_saved(editor)
+                return
             file_name = os.path.basename(editor._file_path) if getattr(editor, '_file_path', None) else _("Untitled")
             r = _ask_save_changes(
                 self, _("Do you want to save the changes you made to \u201c{name}\u201d?").format(
@@ -4332,8 +4341,19 @@ class MainWindow(QMainWindow):
                 # Not saved, and still unsaved: it stays. Reverted at the
                 # question instead, it has nothing left to lose.
                 if not self.save() and editor.document().isModified():
+                    if self._draft_saves.is_going(editor):
+                        self._close_once_saved(editor)
                     return
         self._discard_tab(index)
+
+    def _close_once_saved(self, ed) -> None:
+        """Close the tab of ``ed`` as soon as its draft is saved, so nothing
+        is lost: not saved, or changed meanwhile, it stays open."""
+        def over(saved: bool) -> None:
+            index = self._editor_widget_index(ed)
+            if saved and index >= 0 and not ed.document().isModified():
+                self._discard_tab(index)
+        self._draft_saves.then(ed, over)
 
     def _discard_tab(self, index: int) -> None:
         """Take a document's tab away for good, asking nothing (close_tab
@@ -4378,6 +4398,7 @@ class MainWindow(QMainWindow):
         if editor and hasattr(editor, '_backup'):
             editor._backup.delete()
         if editor:
+            self._draft_saves.drop(editor)
             path = getattr(editor, '_file_path', None)
             if path:
                 self._unwatch(path)
@@ -4448,29 +4469,36 @@ class MainWindow(QMainWindow):
 
     def _save_tabs(self, indexes) -> bool:
         """Save the tabs at ``indexes``, each as File > Save would; False
-        as soon as one is not saved (cancelled, or it failed)."""
+        as soon as one is not saved (cancelled, or it failed). A draft may
+        still be on its way then (DraftSaves.wait)."""
         widgets = [self.tabs.widget(i) for i in indexes]
         for widget in widgets:
             index = self.tabs.indexOf(widget)
             if index < 0:
                 continue
             self.tabs.setCurrentIndex(index)
-            if not self.save():
+            if not self.save() and not self._draft_saves.is_going(
+                    self._editor_from_widget(widget)):
                 return False
         return True
 
-    def _resolve_unsaved_before_closing(self) -> bool:
-        """Save, discard or keep unsaved documents. True means close."""
+    def _resolve_unsaved_before_closing(self, *, comes_back: bool = True) -> bool:
+        """Save, discard or keep unsaved documents. True means close, once
+        the drafts being saved are: unless the person won't wait, which is
+        offered while MyEditor ``comes_back`` with their text."""
         editors = [ed for i in range(self.tabs.count())
                    if (ed := self._editor_from_widget(self.tabs.widget(i))) is not None]
         # Quitting stops every upload, the documents' and the Media
         # Library's alike, and every Save As still downloading.
         uploading = self._uploading(*editors) + self._library_uploads()
         saving = self._media_saves()
-        unsaved = self._unsaved_tabs()
+        saved_soon = [ed for ed in editors if self._draft_saves.covers(ed)]
+        unsaved = [i for i in self._unsaved_tabs()
+                   if self._editor_from_widget(self.tabs.widget(i)) not in saved_soon]
         if not unsaved:
             # Nothing to save: what is still uploading or saving is the question.
-            return self._may_leave_uploads(uploading, quitting=True, saving=saving)
+            return self._may_leave_uploads(uploading, quitting=True, saving=saving) \
+                and self._draft_saves.wait(saved_soon, leave=comes_back)
         words = self._save_question_words(uploading, quitting=True, saving=saving)
         if len(unsaved) == 1:
             path = self._tab_file_path(self.tabs.widget(unsaved[0]))
@@ -4488,8 +4516,9 @@ class MainWindow(QMainWindow):
         if answer == "cancel":
             return False
         if answer == "save":
-            return self._save_tabs(unsaved)
-        return True
+            return self._save_tabs(unsaved) and self._draft_saves.wait(
+                editors, leave=comes_back)
+        return self._draft_saves.wait(saved_soon, leave=comes_back)
 
     def _editor_from_widget(self, w) -> HtmlEditor | None:
         if isinstance(w, HtmlEditor):
@@ -5314,6 +5343,8 @@ class MainWindow(QMainWindow):
             return
         assets = self._uploads_needed(ed, cover=cover)
         if assets is None:
+            if draft:
+                self._draft_saves.end(ed, False)
             return
         if draft:
             private = [asset for asset in assets if asset.upload_state not in _UPLOADING
@@ -5416,12 +5447,13 @@ class MainWindow(QMainWindow):
         """Upload ``assets`` and run ``then()`` once all are there. A failure
         stops it, saying why, with Try Again."""
         def failed(sha: str, code: str) -> None:
-            if not self._ask_upload_again(sha, code, _("The draft was not saved.") if draft
+            left = self._uploads_needed(ed, cover=cover) \
+                if self._ask_upload_again(sha, code, _("The draft was not saved.") if draft
                                           else _("Nothing was published.")) \
-                    or self._editor_widget_index(ed) < 0:
-                return
-            left = self._uploads_needed(ed, cover=cover)
+                and self._editor_widget_index(ed) >= 0 else None
             if left is None:
+                if draft:
+                    self._draft_saves.end(ed, False)
                 return
             if draft:
                 left = [asset for asset in left if asset in assets]
@@ -5438,8 +5470,10 @@ class MainWindow(QMainWindow):
     def _cancel_upload_waits(self) -> None:
         """Nothing goes out once its account is no longer in use."""
         waits, self._upload_waits = self._upload_waits, {}
-        for wait in waits.values():
+        for (ed, purpose), wait in waits.items():
             wait.cancel()
+            if purpose is True:
+                self._draft_saves.end(ed, False)
         if waits:
             self.status.clearMessage()
 
@@ -5680,6 +5714,8 @@ class MainWindow(QMainWindow):
         return ask(self, title=title, message=message, buttons=buttons, caution=True)
 
     def save(self) -> bool:
+        """File > Save, for the tab in front. True only once it is saved: a
+        draft is on its way then, and False (DraftSaves knows of it)."""
         if self.current_pdf_viewer() is not None:
             self.status.showMessage(_("PDFs open read-only; there is nothing to save."), 3000)
             return True
@@ -5697,27 +5733,8 @@ class MainWindow(QMainWindow):
             ed = self.current_editor()
             binding = getattr(ed, "_draft_binding", None) if ed else None
             if binding is not None and self._has_active_nostr_profile():
-                if self._is_stash_in_flight_for(ed):
-                    self._stash_already_running_message()
-                    return True
-                # On Ctrl+S we never silently fork: if the binding
-                # belongs to a different profile, the user has to make
-                # an intentional choice. We don't offer "save a copy"
-                # here because Ctrl+S is meant to mean "save what I
-                # have" - silently changing identity violates that.
-                mismatch_pk = self._draft_binding_profile_mismatch(ed)
-                if mismatch_pk is not None:
-                    outcome = self._resolve_mismatch(ed, mismatch_pk, allow_fork=False)
-                    if outcome == "cancel":
-                        return False
-                    if outcome == "switch":
-                        if not self._switch_active_profile_to(mismatch_pk):
-                            inform(
-                                self, title=_("That account isn\u2019t signed in anymore"),
-                                message=_("Add it again in Publish > Account to save here."))
-                            return False
                 self._save_in_the_account(ed)
-                return True
+                return not ed.document().isModified()
             return self.save_as()
         ed = self.current_editor()
         result = self._ask_before_losing(ed, path) if ed else "save"
@@ -7667,7 +7684,7 @@ class MainWindow(QMainWindow):
             else:
                 window.finished.connect(lambda _result: QTimer.singleShot(0, self._uninstall))
             return
-        if answer != "uninstall" or not self._resolve_unsaved_before_closing():
+        if answer != "uninstall" or not self._resolve_unsaved_before_closing(comes_back=False):
             return
         uninstaller = removal.Uninstaller(kind, self)
         uninstaller.removed.connect(self._close_after_removal)
@@ -7750,7 +7767,8 @@ class MainWindow(QMainWindow):
         if index < 0:
             return False
         self.tabs.setCurrentIndex(index)
-        return self.save()
+        ed = self._editor_from_widget(self.tabs.widget(index))
+        return self.save() or self._draft_saves.is_going(ed) and self._draft_saves.wait([ed])
 
     def _confirm_save_before_update(self):
         """The record of the tabs could not be written, so the restart brings
@@ -7765,7 +7783,8 @@ class MainWindow(QMainWindow):
         if r == "cancel":
             return False
         if r == "save":
-            return self._save_tabs(self._unsaved_tabs())
+            return self._save_tabs(self._unsaved_tabs()) \
+                and self._draft_saves.wait(self._all_editors())
         return True
 
     def _check_for_updates_manual(self):
@@ -9646,7 +9665,8 @@ class MainWindow(QMainWindow):
         for i in range(self.tabs.count()):
             ed = self._editor_from_widget(self.tabs.widget(i))
             if ed and hasattr(ed, '_backup'):
-                if os.path.abspath(ed._backup.path) in claimed:
+                if os.path.abspath(ed._backup.path) in claimed \
+                        or self._draft_saves.was_left(ed):
                     ed._backup.release()
                 else:
                     ed._backup.delete()
@@ -13007,28 +13027,8 @@ class MainWindow(QMainWindow):
             self.save_as()
             return
 
-        # Profile mismatch handling. On the Save-As path we allow
-        # forking because the user has explicitly asked "save somewhere"
-        # rather than the silent "save what I have" that Ctrl+S means.
-        mismatch_pk = self._draft_binding_profile_mismatch(ed)
-        if mismatch_pk is not None:
-            outcome = self._resolve_mismatch(ed, mismatch_pk, allow_fork=True)
-            if outcome == "cancel":
-                return
-            if outcome == "switch":
-                if not self._switch_active_profile_to(mismatch_pk):
-                    # Profile was removed between detection and
-                    # confirmation - surface and bail rather than fall
-                    # through to a save under the wrong identity.
-                    inform(
-                        self, title=_("That account isn\u2019t signed in anymore"),
-                        message=_("Add it again in Publish > Account to save here."))
-                    return
-                # After the switch, the binding now matches active, so
-                # we proceed normally below.
-            elif outcome == "fork":
-                self._fork_draft_binding(ed)
-
+        if not self._in_the_drafts_account(ed, allow_fork=True):
+            return
         in_the_account = (getattr(ed, "_draft_binding", None) is not None
                           or self._published_article_of(ed) is not None)
         dlg = SaveDestinationDialog(
@@ -13041,29 +13041,75 @@ class MainWindow(QMainWindow):
         else:
             self._save_in_the_account(ed)
 
+    def _in_the_drafts_account(self, ed, *, allow_fork: bool = False) -> bool:
+        """Whether the draft of ``ed`` can be saved by the account in use:
+        the one it is a draft of, switched to when the person says so, or
+        with ``allow_fork`` (Save As) any other, which gets a copy. Never
+        silently another: it would be a second draft."""
+        other = self._draft_binding_profile_mismatch(ed)
+        if other is None:
+            return True
+        outcome = self._resolve_mismatch(ed, other, allow_fork=allow_fork)
+        if outcome == "fork":
+            self._fork_draft_binding(ed)
+        elif outcome == "switch" and not self._switch_active_profile_to(other):
+            # It was signed out between the question and its answer.
+            inform(self, title=_("That account isn\u2019t signed in anymore"),
+                   message=_("Add it again in Publish > Account to save here."))
+            return False
+        return outcome in ("fork", "switch")
+
     def _save_in_the_account(self, ed) -> None:
         """Save the text as a draft of the account in use: as what it is
         already, or as what it reads as (_draft_choice). Asked only before
-        it replaces another draft."""
-        profile = self._profile_store.default()
-        if ed is None or profile is None:
+        it replaces another draft. It is saved once ``_draft_saves`` says
+        so; saved again before that, what was typed since follows."""
+        if ed is None or self._profile_store.default() is None \
+                or not self._in_the_drafts_account(ed):
             return
-        if self._is_stash_in_flight_for(ed):
-            self._stash_already_running_message()
+        if self._draft_saves.is_going(ed):
+            self._draft_saves.once_more(ed)
+            self.status.showMessage(_("Saving the draft…"), 4000, nostr=True)
             return
         if not ed.toPlainText().strip():
             self._say_nothing_to_save()
             return
+        profile = self._profile_store.default()
+        choice = self._choice_to_save(ed, profile)
+        if choice is not None:
+            self._draft_saves.begin(ed)
+            self._send_draft(ed, profile, choice)
+
+    def _choice_to_save(self, ed, profile: Profile, agreed: str = "") -> Optional[StashChoice]:
+        """What ``ed`` is saved as, or None when it can't be, said why, or
+        the person won't have it replace the draft it would. ``agreed``:
+        the address that was settled already."""
         choice = self._draft_choice(ed, profile)
         problem = slug_problem(choice.identifier)
         if problem:
             inform(self, title=_("This text contains a secret key"), message=problem,
                    caution=True, nostr=True)
-            return
-        if not self._may_replace_draft(getattr(ed, "_draft_binding", None), choice.identifier):
-            return
-        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True,
-                            cover=choice.kind is StashKind.ARTICLE)
+            return None
+        if choice.identifier != agreed and not self._may_replace_draft(
+                getattr(ed, "_draft_binding", None), choice.identifier):
+            return None
+        return choice
+
+    def _send_draft(self, ed, profile: Profile, first: StashChoice) -> None:
+        """Upload what the draft needs, then save the text as it is by then:
+        its title may have been changed meanwhile, or a short post have
+        become an article, which has a cover to send too."""
+        article = first.kind is StashKind.ARTICLE
+
+        def uploaded() -> None:
+            choice = self._choice_to_save(ed, profile, first.identifier)
+            if choice is None:
+                self._draft_saves.end(ed, False)
+            elif choice.kind is StashKind.ARTICLE and not article:
+                self._send_draft(ed, profile, choice)
+            else:
+                self._save_draft(ed, profile, choice)
+        self._after_uploads(ed, uploaded, draft=True, cover=article)
 
     def _say_nothing_to_save(self) -> None:
         inform(self, title=_("There is nothing to save yet"),
@@ -13118,6 +13164,7 @@ class MainWindow(QMainWindow):
         current = self._profile_store.default()
         if current is None or current.user_pubkey != profile.user_pubkey:
             self.status.showMessage(_("The draft was not saved: another account is in use."), nostr=True)
+            self._draft_saves.end(ed, False)
             return
         flavor = "markdown" if choice.kind is StashKind.ARTICLE else "note"
         content = self._publish_payload(ed, flavor, keep_local=True)[0]
@@ -13126,6 +13173,7 @@ class MainWindow(QMainWindow):
             details = details.with_changes(image=self._cover_sent(ed, details.image))
         inner = self._build_inner_for_choice(profile, choice, content, details=details)
         if inner is None:
+            self._draft_saves.end(ed, False)
             return
         # What opens its files on the person's other devices: written into
         # the text as it is encrypted, and nowhere else (nostr/draft_files.py).
@@ -13189,6 +13237,7 @@ class MainWindow(QMainWindow):
         # publish-note and publish-article flows already use.
         if not str(inner.get("content", "")).strip():
             self._say_nothing_to_save()
+            self._draft_saves.end(ed, False)
             return
         # Pre-flight the plaintext cap with a friendly message rather
         # than letting the publish job fail mid-pipeline. The job also
@@ -13199,12 +13248,14 @@ class MainWindow(QMainWindow):
         except (KeyError, TypeError, ValueError):
             inform(self, title=_("Couldn't prepare the draft"),
                    message=_("Its contents could not be prepared for encryption."), nostr=True)
+            self._draft_saves.end(ed, False)
             return
         if too_large:
             # Saving it again would meet the same limit: OK only, the
             # numbers in Details (lessons 26, 36).
             inform(self, title=_(DRAFT_NOT_SAVED), message=too_large,
                    details=size_detail(profile, draft=serialize_inner_event(inner)), nostr=True)
+            self._draft_saves.end(ed, False)
             return
 
         job = self._draft_job(ed, profile, choice, inner)
@@ -13236,6 +13287,7 @@ class MainWindow(QMainWindow):
         # again; and before starting, so a synchronous failure path can't
         # leave the tab thinking nothing is in flight.
         self._attach_active_stash(ed, job)
+        self._draft_saves.begin(ed, quiet=quiet)
         sent = {"signed": signed}
         was: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
         if not quiet:
@@ -13255,23 +13307,24 @@ class MainWindow(QMainWindow):
                     # text, so its first draft goes.
                     self._run_draft_deletion(profile, [(was.identifier, was.inner_kind)],
                                              quiet=True)
-                return
-            if quiet:
-                return
-            if ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=not_taken_words(results),
-                             details=answers_detail(results), nostr=True):
+                self._draft_saves.end(ed, True)
+            elif not quiet and ask_try_again(
+                    self, title=_(DRAFT_NOT_SAVED), message=not_taken_words(results),
+                    details=answers_detail(results), nostr=True):
                 again = self._draft_job(ed, profile, choice, inner, sent["signed"])
                 again.send_signed(sent["signed"])
+            else:
+                self._draft_saves.end(ed, False)
 
         def failed(reason: str) -> None:
-            if quiet:
-                return
-            if not job.can_retry:
+            if not quiet and not job.can_retry:
                 inform(self, title=_(DRAFT_NOT_SAVED), message=job.words, details=reason,
                        nostr=True)
-            elif ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=job.words,
-                               details=reason, nostr=True):
+            elif not quiet and ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=job.words,
+                                             details=reason, nostr=True):
                 self._fire_draft_publish_job(ed, profile, choice, inner)
+                return
+            self._draft_saves.end(ed, False)
 
         job.completed.connect(completed)
         job.failed.connect(failed)
@@ -13427,29 +13480,33 @@ class MainWindow(QMainWindow):
             return
         saving = getattr(ed, "_saving", None)
         typed_on = (saving is not None and saving[0] is inner
-                    and saving[1:] != (ed.document().revision(), self._article_details_of(ed)))
-        active = self._profile_store.default()
+                    and self._draft_saves.changed_since(ed))
+        now = self._article_details_of(ed)
+        author = str(inner["pubkey"]).lower()
         ed._draft_binding = DraftBinding(
             identifier=choice.identifier,
             inner_kind=choice.kind.value,
             event_id=event_id,
             created_at=created_at,
             title=choice.title,
-            profile_pubkey=active.user_pubkey.lower() if active else "",
+            profile_pubkey=author,
         )
         # Store update - by the time the relay echo arrives via
         # DraftSync, the panel already shows the row. First, so that
-        # nothing read after this point finds the draft as it was.
-        self._draft_store.upsert_from_inner(
-            identifier=choice.identifier,
-            inner=inner,
-            event_id=event_id,
-            created_at=created_at,
-            expiration=None,
-        )
-        # The tab's article is what was just saved: its model holds exactly
-        # that (title, summary, cover, hashtags, co-authors, zaps), so
-        # Article Details goes on showing it, never an older draft. The
+        # nothing read after this point finds the draft as it was. (The
+        # drafts listed may be another account's by now.)
+        if self._draft_store.profile_pubkey in (None, author):
+            self._draft_store.upsert_from_inner(
+                identifier=choice.identifier,
+                inner=inner,
+                event_id=event_id,
+                created_at=created_at,
+                expiration=None,
+            )
+        # The tab's article is what was just saved, or what it was changed to
+        # since: its model holds exactly that (title, summary, cover,
+        # hashtags, co-authors, zaps), so Article Details goes on showing
+        # it, never an older draft. The
         # tab's own details as typed (hashtags in their case, which the
         # draft's tags are not), else those the draft holds.
         if choice.kind is StashKind.ARTICLE:
@@ -13457,8 +13514,11 @@ class MainWindow(QMainWindow):
             if own is None:
                 own = ArticleDetails.from_tags(
                     inner.get("tags") or [], signer=str(inner.get("pubkey") or ""))
-            tab_details.hold(ed, _details_saved_as(own, choice, inner["pubkey"]).with_changes(
-                publication=ArticlePublication.from_draft(inner)))
+            saved = _details_saved_as(own, choice, inner["pubkey"]).with_changes(
+                publication=ArticlePublication.from_draft(inner))
+            if typed_on and now != saving[2]:
+                saved = saved.with_changes(title=now.title, summary=now.summary)
+            tab_details.hold(ed, saved)
         # The tab has nothing left to save, unless it was changed while the
         # draft was on its way.
         ed._recovered_title = ""

@@ -103,8 +103,11 @@ class DraftMedia(QObject):
                 # Not one of the servers takes a file it can't look into.
                 if self._agree_to_open(left):
                     window._wait_for_uploads(ed, left, going[1], draft=True)
+                    return
             elif window._ask_upload_again(sha, code, _("The draft was not saved.")):
                 self.send(ed, left, going[1])
+                return
+            window._draft_saves.end(ed, False)
         window._wait_on(ed, True, wait, ngettext(
             "Uploading {count} file to your media servers…",
             "Uploading {count} files to your media servers…", len(shas)).format(
