@@ -10705,8 +10705,10 @@ class MainWindow(QMainWindow):
         return binding is None or binding.inner_kind == INNER_KIND_LONG_FORM
 
     def _is_a_text(self, ed) -> bool:
-        """Whether ``ed`` holds words written to be read: never code."""
-        return self._editor_kind(ed) == "rich" or bool(getattr(ed, "_markdown_source", False))
+        """Whether ``ed`` holds words someone wrote to be read: never code,
+        nor the welcome page as MyEditor opened it."""
+        return ((self._editor_kind(ed) == "rich" or bool(getattr(ed, "_markdown_source", False)))
+                and not is_pristine_welcome(ed))
 
     def _update_article_headers(self) -> None:
         """Every tab's article head, shown or taken away as it is wanted."""

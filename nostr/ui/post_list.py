@@ -111,9 +111,10 @@ def _squeeze(text: str) -> str:
 def words_after_title(title: str, text: str) -> str:
     """``text`` without the ``title`` it starts with: a note's title is its
     first line, and the row showed that line twice, as the title and as
-    the start of its preview. Text that does not start with the title (an
-    article's summary, an imported post's body) is kept whole."""
-    title, text = _squeeze(title), _squeeze(text)
+    the start of its preview. Of a title cut short, what it left out.
+    Text that does not start with the title (an article's summary, an
+    imported post's body) is kept whole."""
+    title, text = _squeeze(title).rstrip("…").rstrip(), _squeeze(text)
     if title and text.casefold().startswith(title.casefold()):
         rest = text[len(title):]
         return re.sub(r"^[\s.:;,!?…\-]+", "", rest)

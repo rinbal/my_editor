@@ -493,6 +493,10 @@ def _draft_row(record: DraftRecord, *, now: int) -> PostRow:
 # Chrome widgets                                                              #
 # --------------------------------------------------------------------------- #
 
+# Room over and under the search field, where its band has its own height.
+SEARCH_ROOM = (6, 7)
+
+
 class _ElidingLabel(ElidingLabel):
     """Single-line label that elides at paint time, from its own width
     (eliding_label.py, shared with the Imports window).
@@ -1393,7 +1397,8 @@ class DraftsPanel(QFrame):
         frame = QFrame()
         frame.setObjectName("drafts_panel_search_band")
         layout = QHBoxLayout(frame)
-        layout.setContentsMargins(GUTTER, 6, GUTTER, 7)
+        self._search_room = SEARCH_ROOM
+        layout.setContentsMargins(GUTTER, SEARCH_ROOM[0], GUTTER, SEARCH_ROOM[1])
         layout.setSpacing(0)
         self._search_band = frame
 
@@ -1467,11 +1472,21 @@ class DraftsPanel(QFrame):
         toolbar and the tabs). A band whose own content is taller (very
         large text) keeps its height rather than cutting its controls."""
         self._top_band.setMinimumHeight(max(0, int(toolbar_height)))
+        margins = self._search_band.layout().contentsMargins()
         if search_height > 0:
-            self._search_band.setFixedHeight(int(search_height))
+            # The field is whole and in the middle, over the band's line.
+            field = self._search_edit.sizeHint().height()
+            height = max(int(search_height), field + 5)
+            self._search_band.setFixedHeight(height)
+            above = (height - 1 - field) // 2
+            self._search_room = (above, height - field - above)
         else:
             self._search_band.setMinimumHeight(0)
             self._search_band.setMaximumHeight(QWIDGETSIZE_MAX)
+            self._search_room = SEARCH_ROOM
+        margins.setTop(self._search_room[0])
+        margins.setBottom(self._search_room[1])
+        self._search_band.layout().setContentsMargins(margins)
 
     def _show_search_of(self, key: str) -> None:
         """The search field as the view ``key`` has it: its name, what was
@@ -1486,8 +1501,9 @@ class DraftsPanel(QFrame):
         for bar, _inset in self._view_bars.values():
             bar.setVisible(shown is not None and bar is shown[0])
         leading, trailing = shown[1] if shown is not None else (0, 0)
-        self._search_band.layout().setContentsMargins(GUTTER - leading, 6,
-                                                      GUTTER - trailing, 7)
+        above, below = self._search_room
+        self._search_band.layout().setContentsMargins(GUTTER - leading, above,
+                                                      GUTTER - trailing, below)
         if not searchable:
             return
         name = self._search_names.get(key, _("Search"))

@@ -50,6 +50,8 @@ def test_words_after_title_never_repeat_the_title():
     assert words_after_title("Lotus v0.4.5", "What changed since the last release") == \
         "What changed since the last release"
     assert words_after_title("Case", "case insensitive start") == "insensitive start"
+    # A title cut short is no other title: what it left out.
+    assert words_after_title("The air is…", "The air is clear") == "clear"
 
 
 def test_a_row_dates_itself_as_mail_and_notes_do_in_the_language_shown():
