@@ -4429,6 +4429,7 @@ class MainWindow(QMainWindow):
             # running now has finished: a long session that opens and
             # closes many tabs does not keep growing.
             w.deleteLater()
+            self._draft_media.tab_closed()
 
     def _close_current_tab(self):
         # Command-W closes the window in front (Settings, Keyboard
@@ -5348,7 +5349,7 @@ class MainWindow(QMainWindow):
             return
         if draft:
             private = [asset for asset in assets if asset.upload_state not in _UPLOADING
-                       and not self._draft_media.copies.has(asset.sha256)]
+                       and not self._draft_media.copies.is_there(asset.sha256)]
             under_way = [asset for asset in assets if asset.upload_state in _UPLOADING]
 
             def again() -> None:

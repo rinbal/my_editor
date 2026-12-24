@@ -33,7 +33,7 @@ import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Protocol, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tuple
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
@@ -530,17 +530,18 @@ class MediaStore(QObject):
 
         ask(urls)
 
-    def held_on_servers(self, sha256: str,
-                        on_answer: Callable[[Optional[bool]], None]) -> None:
-        """Whether a server this library writes to holds ``sha256`` right
-        now, asked of each server with an unsigned ``HEAD /<sha256>``
-        (BUD-01), never the library's word, which is empty until a fetch
-        ran (F5 H4). ``on_answer(True)`` once one holds it, ``False`` when
-        every one answered 404, ``None`` when that cannot be told (one did
-        not answer, or refused otherwise): a caller that takes down only
-        what it put up new treats None as held."""
+    def held_on_servers(self, sha256: str, on_answer: Callable[[Optional[bool]], None], *,
+                        also: Iterable[str] = ()) -> None:
+        """Whether a server this library writes to, or one of ``also``
+        (origins, asked first), holds ``sha256`` right now, asked of each
+        server with an unsigned ``HEAD /<sha256>`` (BUD-01), never the
+        library's word, which is empty until a fetch ran (F5 H4).
+        ``on_answer(True)`` once one holds it, ``False`` when every one
+        answered 404, ``None`` when that cannot be told (one did not
+        answer, or refused otherwise): a caller that takes down only what
+        it put up new treats None as held."""
         sha = (sha256 or "").lower()
-        servers = [url_safety.origin_of(s) for s in self._target_servers()]
+        servers = [url_safety.origin_of(s) for s in (*also, *self._target_servers())]
         servers = [s for s in dict.fromkeys(servers) if s]
         unknown = {"any": False}
 

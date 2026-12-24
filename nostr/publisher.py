@@ -1322,6 +1322,9 @@ class DraftBulkDeleteJob(QObject):
       tombstoned(str, str) (identifier, event_id) as each one is signed,
                            forwarded so the panel can drop the row before
                            the relay results land.
+      confirmed(str)       the identifier of each one a relay took the
+                           deletion of. A run stopped, or refused, leaves
+                           drafts that were tombstoned and are still there.
       finished(int, list)  how many were deleted, and the
                            (identifier, reason) pairs for those that
                            were not.
@@ -1329,6 +1332,7 @@ class DraftBulkDeleteJob(QObject):
 
     progress = Signal(int, int)
     tombstoned = Signal(str, str)
+    confirmed = Signal(str)
     finished = Signal(int, list)
 
     def __init__(
@@ -1484,6 +1488,7 @@ class DraftBulkDeleteJob(QObject):
             self.words = self.words or words
         else:
             self._deleted += 1
+            self.confirmed.emit(identifier)
         self._current = None
         self._index += 1
         self._inflight = False
