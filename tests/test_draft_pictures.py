@@ -259,3 +259,35 @@ def test_a_deleted_draft_takes_its_encrypted_files_along_but_none_another_draft_
     assert len(gone) == 2 and kept not in gone
     assert here._draft_media.copies.has(sea.sha256)
     assert not here._draft_media.copies.has(cover.sha256), "saved again, it is sent again"
+
+
+def test_a_draft_saved_without_a_connection_is_not_saved_by_half_and_goes_on_where_it_stopped(
+        computer, monkeypatch):
+    here, servers = computer("here"), computer.servers
+    ed, *_files = article(here)
+    box, shown = fake_alert(click="Cancel")
+    monkeypatch.setattr(alerts, "Alert", box)
+    saved = []
+    servers.online = False
+    here._after_uploads(ed, lambda: saved.append(True), draft=True)
+    until(lambda: shown)
+    assert shown[0].title.startswith("Couldn’t upload “") and saved == []
+    assert shown[0].message.endswith("The draft was not saved.")
+
+    servers.online = True
+    save_draft(here, ed)
+    first = len(servers.sent)
+    save_draft(here, ed)
+    assert first == 3 and len(servers.sent) == 3, "each file goes once"
+
+
+def test_a_tab_restored_before_its_draft_is_read_gets_its_pictures_with_it(computer):
+    here = computer("here")
+    ed, sea, _film, _cover = article(here)
+    wire = save_draft(here, ed)
+    there = computer("there")
+    tab = there.new_tab()
+    tab.setHtml(ed.toHtml())
+    assert not there._asset_manager.has_bytes(sea.sha256)
+    arrives(there, wire)
+    until(lambda: there._asset_manager.has_bytes(sea.sha256))

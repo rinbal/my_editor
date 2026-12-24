@@ -5344,9 +5344,9 @@ class MainWindow(QMainWindow):
     def _wait_on(self, ed, purpose, wait, said: str, then, failed) -> None:
         """Say ``said`` while ``wait`` (an UploadWait, or one of its kind)
         goes on for ``ed``, then ``then()``, or ``failed(sha256, code)``,
-        while ``ed`` (None: no document's) is still open. One wait per document and purpose:
-        publishing again replaces the earlier wait to publish, and leaves a
-        draft being saved alone."""
+        while ``ed`` (None: no document's) is still open. One wait per
+        document and purpose: publishing again replaces the earlier wait to
+        publish, and leaves a draft being saved alone."""
         key = (ed, purpose)
         earlier = self._upload_waits.pop(key, None)
         if earlier is not None:
@@ -5919,10 +5919,13 @@ class MainWindow(QMainWindow):
 
     def _save_when_here(self, ed, path: str, then, without_colors: bool) -> None:
         """A save goes on once the files of a draft it writes are here, in
-        the tab it was asked for."""
+        the tab it was asked for; the person may be in another by now."""
+        shown = self.tabs.currentWidget()
         self.tabs.setCurrentIndex(self._editor_widget_index(ed))
         if self._save_to(path, asked=True, then=then, without_colors=without_colors) and then:
             then()
+        if self.tabs.indexOf(shown) >= 0:
+            self.tabs.setCurrentWidget(shown)
 
     @staticmethod
     def _untouched(ed, path: str) -> bool:
