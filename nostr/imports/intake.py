@@ -7,6 +7,8 @@ The import's question ("Where are your posts?", imports_sheets.py) finds
 out by itself what it was given; the answers are plain functions, tested
 on their own:
 
+- :func:`whole_address` makes a typed address whole, once, where it is
+  taken.
 - :func:`kind_of` says what an address is (EINUNDZWANZIG STANDUP's
   sourceKind): a **feed** (checked while the
   app runs), an **author** (someone's Nostr articles), a **collection**
@@ -34,6 +36,7 @@ from urllib.parse import urlsplit
 
 from i18n import _
 
+from ..rss.discovery import normalize_user_url
 from ..rss.parser import FeedItem
 from .errors import ERROR_CODES, SourceError, failure_words
 from .registry import ResolveInput, detect_resolver
@@ -62,6 +65,21 @@ _OPML_ADDRESS = re.compile(r"\.opml(?:$|[?#])", re.IGNORECASE)
 # /feeds/... (Blogger, YouTube), Medium's /feed/@name, or a feed file.
 _FEED_PATH = re.compile(r"(?:^|/)(?:feed|feeds|rss|atom)(?:/|$)|\.(?:xml|rss|atom|rdf|json)$",
                         re.IGNORECASE)
+
+
+def whole_address(typed: str) -> str:
+    """A typed address made whole: "yourblog.com/post" is the web address
+    https://yourblog.com/post, as in a browser. A Nostr name or link and a
+    Bluesky link stay as they are: their readers take them in any form.
+
+    Made once, where the address is taken, so whatever is done with it
+    after that (the lookup, the page itself, the website kept) means the
+    same address."""
+    typed = (typed or "").strip()
+    resolver = detect_resolver(ResolveInput(url=typed)) if typed else None
+    if resolver is None or resolver.id in ("nostr", "nostrhub", "bluesky"):
+        return typed
+    return normalize_user_url(typed)
 
 
 def kind_of(url: str, feed_format: str = "") -> str:

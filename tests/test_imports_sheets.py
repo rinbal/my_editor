@@ -365,6 +365,39 @@ class TestOneArticle:
         type_address(sheet, self.ALONE)
         assert [post.title for post in opened_posts(sheet, links)] == ["An old one"]
 
+    def test_an_address_without_https_is_the_same_address(self, links):
+        """What a person types: every way on needs the whole address."""
+        sheet = sheet_for(links)
+        type_address(sheet, "example.com/")
+        assert sheet.state == FOUND and "page" not in sheet.buttons
+        type_address(sheet, self.ELSEWHERE.removeprefix("https://"))
+        sheet.buttons["page"].click()
+        settle()
+        assert [post.title for post in opened_posts(sheet, links)] == ["An old one"]
+        sheet = sheet_for(links)
+        type_address(sheet, self.ALONE.removeprefix("https://"))
+        assert [post.title for post in opened_posts(sheet, links)] == ["An old one"]
+
+    def test_a_website_that_only_answers_at_http(self, links):
+        links._fetcher.responses["http://plain.example/feed"] = ("ok", TWO_ITEM_FEED)
+        sheet = sheet_for(links)
+        type_address(sheet, "plain.example/feed")
+        assert sheet.state == FOUND
+        assert sheet._result.url == "http://plain.example/feed"
+        # Typed with https, it is asked there only.
+        type_address(sheet, "https://plain.example/feed")
+        assert sheet.state == IDLE and sheet.error.text()
+
+    def test_cancel_works_while_the_page_loads(self, links):
+        sheet = sheet_for(links)
+        type_address(sheet, self.ELSEWHERE)
+        links._fetcher.fetch = lambda url, **_calls: None       # it never answers
+        sheet.buttons["page"].click()
+        assert buttons(sheet)[0] == ["Only This Page", "Cancel", "See the Posts"]
+        assert enabled(sheet, "cancel") and not enabled(sheet, "page")
+        sheet.buttons["cancel"].click()
+        assert not sheet.isVisible() and sheet.heard == []
+
     def test_a_one_post_feed_is_no_shortcut_to_another_post(self, links):
         """CP3 review L1: with one post in the site's feed, that post opened
         whatever article the link named."""

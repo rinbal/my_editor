@@ -84,12 +84,13 @@ LOCAL_NETWORK_MESSAGE = _(
 # Whatever else kept a source or file from being read.
 GENERIC = _("This couldn't be imported: check the address or the file and try again.")
 
+# The website did not answer.
+UNREACHABLE = _("This address couldn't be reached: check it and your internet connection, then "
+                "try again.")
+
 _FRIENDLY = {
     ERROR_CODES.LOCAL_NETWORK: LOCAL_NETWORK_MESSAGE,
-    ERROR_CODES.FETCH_ERROR: _(
-        "This address couldn't be reached: check it and your internet connection, then try "
-        "again."
-    ),
+    ERROR_CODES.FETCH_ERROR: UNREACHABLE,
     ERROR_CODES.TOO_LARGE: _(
         "This is too large to import: import its posts from an export file instead."
     ),

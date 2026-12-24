@@ -76,7 +76,9 @@ from ..imports.intake import (
     opml_titles,
     post_at,
     same_page,
+    whole_address,
 )
+from ..imports.errors import UNREACHABLE
 from ..imports.registry import can_resolve_source
 from ..rss.discovery import normalize_user_url
 from ..imports.sources.opml import OpmlDocument, is_opml, parse_opml
@@ -390,6 +392,7 @@ class ImportSheet(_Sheet):
         self._result = None
         self._document: Optional[OpmlDocument] = None
         self._followed_key = ""
+        self._address = ""          # what was looked up: the typed address, whole
         self._paste_mode = False
         self._dialog = None
         self._site_path = ""        # the file whose blog's address is asked for
@@ -557,7 +560,7 @@ class ImportSheet(_Sheet):
     def _reset(self) -> None:
         """Back to the question; what was found no longer applies."""
         self._result = self._document = None
-        self._site_path = ""
+        self._address = self._site_path = ""
         self._show(IDLE)
 
     def _edited(self, *_args) -> None:
@@ -573,7 +576,8 @@ class ImportSheet(_Sheet):
     def _buttons(self) -> list:
         idle = not self._waiting()
         cancel = ("cancel", _("Cancel"), NORMAL, self.reject, True)
-        back = ("back", _("Back"), NORMAL, self.back, idle)
+        # While something loads there is a way out of it, in every state.
+        back = ("back", _("Back"), NORMAL, self.back, True) if idle else cancel
         state = self._state
         if state == FOUND:
             page_ = [("page", _("Only This Page"), LEADING, self._open_page, idle)]
@@ -600,24 +604,35 @@ class ImportSheet(_Sheet):
     def look_up(self) -> None:
         if not self._can_look_up():
             return
-        address = self.address.text().strip()
+        address = self._address = whole_address(self.address.text())
         if self._paste_mode:
             self._look_up_paste(self.paste.toPlainText(), address)
             return
         if is_list_address(address):
-            generation = self._look_at(address)
+            generation = self._look_at_it()
             self._controller.read_list(address, on_done=lambda document, error: (
                 self._list_read(generation, document, error)))
             return
         if not can_resolve_source(address):
             self._fail(INVALID_ADDRESS)
             return
-        generation = self._look_at(address)
+        self._look_up(address)
+
+    def _look_up(self, address: str) -> None:
+        generation = self._look_at_it()
         self._controller.look_up(address, on_done=lambda result, error: self._answered(
             generation, result, error))
 
-    def _look_at(self, address: str) -> int:
-        return self._wait(_("Looking at {address}…").format(address=address))
+    def _look_at_it(self) -> int:
+        return self._wait(_("Looking at {address}…").format(address=self.address.text().strip()))
+
+    def _without_https(self) -> str:
+        """The address to try once more when nothing answered at https, as a
+        browser does: the same one at http, when the person typed neither."""
+        typed, whole = self.address.text().strip(), self._address
+        if whole.startswith("https://") and not typed.lower().startswith("https:"):
+            return "http://" + whole[len("https://"):]
+        return ""
 
     def _look_up_paste(self, text: str, address: str) -> None:
         if is_opml(text):
@@ -641,9 +656,14 @@ class ImportSheet(_Sheet):
     def _answered(self, generation: int, result, error: str) -> None:
         if generation != self._generation:
             return
-        address = self.address.text().strip()
+        address = self._address
         if result is None:
             error = error or NOTHING_FOUND
+            plain = self._without_https()
+            if error == UNREACHABLE and plain and not self._paste_mode:
+                self._address = plain
+                self._look_up(plain)
+                return
             if not self._paste_mode and _may_be_a_page(address):
                 # No feed anywhere near it: the page itself may be the post.
                 # The wait goes on; when that fails too, the reason is the
@@ -668,7 +688,7 @@ class ImportSheet(_Sheet):
 
     def _found(self, result) -> None:
         self._result = result
-        address = self.address.text().strip()
+        address = self._address
         kind = FEED if self._paste_mode else (kind_of(address, result.feed.format) or FEED)
         if kind not in FOLLOWABLE:
             self._open_whole()
@@ -692,9 +712,9 @@ class ImportSheet(_Sheet):
 
     def _is_page(self) -> bool:
         """Whether one page of a website was typed and all of it was found."""
-        address = self.address.text().strip()
-        return (self._result is not None and not self._paste_mode and _may_be_a_page(address)
-                and not same_page(self._result.url or "", address))
+        return (self._result is not None and not self._paste_mode
+                and _may_be_a_page(self._address)
+                and not same_page(self._result.url or "", self._address))
 
     def _can_keep(self) -> bool:
         """Whether new posts can be shown too: not from an address on this
@@ -776,13 +796,13 @@ class ImportSheet(_Sheet):
         self.accept()
 
     def _open_whole(self) -> None:
-        self._opened(self._controller.open_whole(self.address.text().strip(), self._result))
+        self._opened(self._controller.open_whole(self._address, self._result))
 
     def _open_page(self) -> None:
         """Only the post whose page was typed."""
-        generation = self._look_at(self.address.text().strip())
+        generation = self._look_at_it()
         self._controller.open_page(
-            self.address.text().strip(), self._result,
+            self._address, self._result,
             on_done=lambda collection, error: self._page_read(generation, collection, error))
 
     def _page_read(self, generation: int, collection, error: str) -> None:
