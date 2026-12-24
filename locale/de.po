@@ -58,7 +58,7 @@ msgstr "Erneut versuchen"
 #: commands.py:47
 #: format_toolbar.py:273
 #: main_window.py:2339
-#: nostr/ui/imports_tab.py:966
+#: nostr/ui/imports_tab.py:977
 msgid "Undo"
 msgstr "Widerrufen"
 
@@ -1469,7 +1469,7 @@ msgid "{name}, {count}, expanded"
 msgstr "{name}, {count}, aufgeklappt"
 
 #: library_sidebar.py:694
-#: nostr/ui/imports_host.py:258
+#: nostr/ui/imports_host.py:253
 msgid "Websites"
 msgstr "Websites"
 
@@ -2140,7 +2140,7 @@ msgid "Stop Speaking"
 msgstr "Sprachausgabe stoppen"
 
 #: main_window.py:2379
-#: nostr/ui/imports_tab.py:783
+#: nostr/ui/imports_tab.py:786
 msgid "Select All"
 msgstr "Alles auswählen"
 
@@ -2689,7 +2689,7 @@ msgid "MyEditor closes to install the update. Changes you don’t save will be l
 msgstr "MyEditor wird geschlossen, um das Update zu installieren. Änderungen, die du nicht speicherst, gehen verloren."
 
 #: main_window.py:7791
-#: nostr/ui/imports_tab.py:756
+#: nostr/ui/imports_tab.py:759
 msgid "You're up to date"
 msgstr "Du bist auf dem neuesten Stand"
 
@@ -4348,7 +4348,7 @@ msgstr "Deine nicht gespeicherten Änderungen gehen verloren."
 #: main_window.py:1831
 #: nostr/ui/imports_activity.py:235
 #: nostr/ui/imports_activity.py:289
-#: nostr/ui/imports_host.py:167
+#: nostr/ui/imports_host.py:166
 #: nostr/ui/imports_tab.py:257
 msgid "Import"
 msgstr "Importieren"
@@ -4575,7 +4575,7 @@ msgstr "Um „{name}“ zu verlinken, speichere die Notiz in dem Ordner, in dem 
 #: main_window.py:6847
 #: main_window.py:7068
 #: sheet_window.py:170
-#: nostr/ui/imports_host.py:275
+#: nostr/ui/imports_host.py:270
 #, python-brace-format
 msgid "Couldn't save “{name}”"
 msgstr "„{name}“ konnte nicht gespeichert werden"
@@ -5451,8 +5451,8 @@ msgid "Description: {words}"
 msgstr "Bildbeschreibung: {words}"
 
 #: photo_group_pointer.py:121
-#: nostr/ui/imports_tab.py:458
-#: nostr/ui/imports_tab.py:459
+#: nostr/ui/imports_tab.py:460
+#: nostr/ui/imports_tab.py:461
 #: nostr/ui/preview_parts.py:487
 #: nostr/ui/preview_parts.py:488
 #: nostr/ui/submission_detail.py:177
@@ -10778,7 +10778,7 @@ msgid "That file couldn’t be opened. Choose the backup file again, or paste th
 msgstr "Diese Datei konnte nicht geöffnet werden. Wähle die Sicherungsdatei erneut oder füge stattdessen den Schlüssel ein."
 
 #: nostr/ui/account_windows.py:930
-#: nostr/ui/imports_tab.py:827
+#: nostr/ui/imports_tab.py:830
 msgid "Restore"
 msgstr "Wiederherstellen"
 
@@ -11745,7 +11745,7 @@ msgid "Refreshing drafts"
 msgstr "Entwürfe werden aktualisiert"
 
 #: nostr/ui/drafts_panel.py:1847
-#: nostr/ui/imports_tab.py:739
+#: nostr/ui/imports_tab.py:741
 msgid "Bring Your Blog…"
 msgstr "Deinen Blog mitbringen …"
 
@@ -11924,8 +11924,8 @@ msgstr[0] "Deine Schlüssel-App fragt eventuell einmal. Lass sie geöffnet, bis 
 msgstr[1] "Deine Schlüssel-App fragt eventuell bis zu {count}-mal, zweimal pro Entwurf und einmal pro Bild. Lass sie geöffnet, bis alles fertig ist."
 
 #: nostr/ui/imports_actions.py:102
-#: nostr/ui/imports_tab.py:1006
-#: nostr/ui/imports_tab.py:827
+#: nostr/ui/imports_tab.py:1017
+#: nostr/ui/imports_tab.py:830
 msgid "Skip"
 msgstr "Überspringen"
 
@@ -12095,7 +12095,7 @@ msgid "Import progress: {status}, {progress}"
 msgstr "Importfortschritt: {status}, {progress}"
 
 #: nostr/ui/imports_activity.py:320
-#: nostr/ui/imports_tab.py:1085
+#: nostr/ui/imports_tab.py:1096
 msgid "Resume"
 msgstr "Fortsetzen"
 
@@ -12124,40 +12124,40 @@ msgstr "Wähle einen Beitrag aus, um ihn hier zu lesen."
 msgid "Show the number of new posts on the app icon? You can change this in Settings."
 msgstr "Die Zahl neuer Beiträge am App-Symbol zeigen? Du kannst das in den Einstellungen ändern."
 
-#: nostr/ui/imports_host.py:257
+#: nostr/ui/imports_host.py:252
 msgid "Export List of Websites"
 msgstr "Website-Liste exportieren"
 
-#: nostr/ui/imports_host.py:258
+#: nostr/ui/imports_host.py:253
 msgid "Lists of websites (*.opml)"
 msgstr "Website-Listen (*.opml)"
 
-#: nostr/ui/imports_host.py:101
+#: nostr/ui/imports_host.py:100
 msgid "Import isn’t available right now"
 msgstr "Der Import geht gerade nicht"
 
-#: nostr/ui/imports_host.py:131
+#: nostr/ui/imports_host.py:130
 #, python-brace-format
 msgid "Following {count} new website."
 msgid_plural "Following {count} new websites."
 msgstr[0] "Du folgst {count} neuen Website."
 msgstr[1] "Du folgst {count} neuen Websites."
 
-#: nostr/ui/imports_host.py:134
+#: nostr/ui/imports_host.py:133
 #, python-brace-format
 msgid "{count} was followed already."
 msgid_plural "{count} were followed already."
 msgstr[0] "{count} Quelle war schon in deiner Liste."
 msgstr[1] "{count} Quellen waren schon in deiner Liste."
 
-#: nostr/ui/imports_host.py:137
+#: nostr/ui/imports_host.py:136
 #, python-brace-format
 msgid "{count} couldn't be followed."
 msgid_plural "{count} couldn't be followed."
 msgstr[0] "{count} Adresse ist keine Quelle, der du folgen kannst."
 msgstr[1] "{count} Adressen sind keine Quellen, denen du folgen kannst."
 
-#: nostr/ui/imports_host.py:278
+#: nostr/ui/imports_host.py:273
 msgid "Choose another place and export again."
 msgstr "Wähle einen anderen Ort und exportiere erneut."
 
@@ -12180,7 +12180,7 @@ msgstr[0] "{n} Bild"
 msgstr[1] "{n} Bilder"
 
 #: nostr/ui/imports_sheets.py:107
-#: nostr/ui/imports_tab.py:737
+#: nostr/ui/imports_tab.py:739
 msgid "Where are your posts?"
 msgstr "Woher kommen deine Beiträge?"
 
@@ -12409,7 +12409,7 @@ msgstr "Nur diese Seite"
 
 #: nostr/ui/imports_sheets.py:584
 #: nostr/ui/imports_sheets.py:586
-#: nostr/ui/imports_tab.py:732
+#: nostr/ui/imports_tab.py:734
 msgid "See the Posts"
 msgstr "Beiträge ansehen"
 
@@ -12470,7 +12470,7 @@ msgid "New drafts:"
 msgstr "Neue Entwürfe:"
 
 #: nostr/ui/imports_source_settings.py:228
-#: nostr/ui/imports_tab.py:684
+#: nostr/ui/imports_tab.py:686
 #: nostr/ui/imports_websites.py:103
 msgid "Checking for new posts…"
 msgstr "Neue Beiträge werden gesucht …"
@@ -12498,158 +12498,158 @@ msgstr "„{title}“ nicht mehr folgen?"
 msgid "Already There"
 msgstr "Schon da"
 
-#: nostr/ui/imports_tab.py:394
+#: nostr/ui/imports_tab.py:396
 #: nostr/ui/media_library_dialog.py:347
 #: nostr/ui/media_library_dialog.py:616
 msgid "Add…"
 msgstr "Hinzufügen …"
 
-#: nostr/ui/imports_tab.py:395
+#: nostr/ui/imports_tab.py:397
 msgid "Add a website, a file or a link"
 msgstr "Eine Website, eine Datei oder einen Link hinzufügen"
 
-#: nostr/ui/imports_tab.py:410
-#: nostr/ui/imports_tab.py:411
+#: nostr/ui/imports_tab.py:412
+#: nostr/ui/imports_tab.py:413
 msgid "Search posts"
 msgstr "Beiträge durchsuchen"
 
-#: nostr/ui/imports_tab.py:435
+#: nostr/ui/imports_tab.py:437
 msgid "Reads your list of websites again"
 msgstr "Liest deine Website-Liste noch einmal"
 
-#: nostr/ui/imports_tab.py:477
+#: nostr/ui/imports_tab.py:479
 msgid "Select All Posts"
 msgstr "Alle Beiträge auswählen"
 
-#: nostr/ui/imports_tab.py:606
+#: nostr/ui/imports_tab.py:608
 msgid "Export List of Websites…"
 msgstr "Website-Liste exportieren …"
 
-#: nostr/ui/imports_tab.py:1157
+#: nostr/ui/imports_tab.py:1168
 msgid "That link can't be opened from here."
 msgstr "Dieser Link kann hier nicht geöffnet werden."
 
-#: nostr/ui/imports_tab.py:1262
-#: nostr/ui/imports_tab.py:1263
+#: nostr/ui/imports_tab.py:1273
+#: nostr/ui/imports_tab.py:1274
 msgid "Close Message"
 msgstr "Hinweis schließen"
 
-#: nostr/ui/imports_tab.py:1308
-#: nostr/ui/imports_tab.py:1325
+#: nostr/ui/imports_tab.py:1322
+#: nostr/ui/imports_tab.py:1339
 msgid "Drop to Import"
 msgstr "Zum Importieren ablegen"
 
-#: nostr/ui/imports_tab.py:734
+#: nostr/ui/imports_tab.py:736
 msgid "No Results"
 msgstr "Keine Treffer"
 
-#: nostr/ui/imports_tab.py:1118
+#: nostr/ui/imports_tab.py:1129
 msgid "Stop this import?"
 msgstr "Diesen Import stoppen?"
 
-#: nostr/ui/imports_tab.py:1119
+#: nostr/ui/imports_tab.py:1130
 msgid "Drafts already created stay. The other posts are not imported."
 msgstr "Bereits erstellte Entwürfe bleiben. Die übrigen Beiträge werden nicht importiert."
 
-#: nostr/ui/imports_tab.py:1120
+#: nostr/ui/imports_tab.py:1131
 msgid "Stop Import"
 msgstr "Import stoppen"
 
-#: nostr/ui/imports_tab.py:684
+#: nostr/ui/imports_tab.py:686
 msgid "Reading…"
 msgstr "Wird gelesen …"
 
-#: nostr/ui/imports_tab.py:694
+#: nostr/ui/imports_tab.py:696
 msgid "Posts you skipped on this computer."
 msgstr "Beiträge, die du auf diesem Computer übersprungen hast."
 
-#: nostr/ui/imports_tab.py:737
+#: nostr/ui/imports_tab.py:739
 msgid "The address of your blog is enough."
 msgstr "Die Adresse deines Blogs genügt."
 
-#: nostr/ui/imports_tab.py:863
+#: nostr/ui/imports_tab.py:866
 msgid "None of these posts has an image that can be copied."
 msgstr "Keiner dieser Beiträge hat ein Bild, das kopiert werden kann."
 
-#: nostr/ui/imports_tab.py:964
+#: nostr/ui/imports_tab.py:975
 #, python-brace-format
 msgid "Skipped {count} post."
 msgid_plural "Skipped {count} posts."
 msgstr[0] "{count} Beitrag übersprungen."
 msgstr[1] "{count} Beiträge übersprungen."
 
-#: nostr/ui/imports_tab.py:1113
-#: nostr/ui/imports_tab.py:747
+#: nostr/ui/imports_tab.py:1124
+#: nostr/ui/imports_tab.py:749
 msgid "Show Drafts"
 msgstr "Entwürfe zeigen"
 
-#: nostr/ui/imports_tab.py:734
+#: nostr/ui/imports_tab.py:736
 #, python-brace-format
 msgid "No posts match “{query}”."
 msgstr "Keine Beiträge passen zu „{query}“."
 
-#: nostr/ui/imports_tab.py:743
+#: nostr/ui/imports_tab.py:745
 msgid "Couldn't read this website"
 msgstr "Diese Website ließ sich nicht lesen"
 
-#: nostr/ui/imports_tab.py:782
+#: nostr/ui/imports_tab.py:785
 #, python-brace-format
 msgid "Select {count}"
 msgid_plural "Select All {count}"
 msgstr[0] "{count} auswählen"
 msgstr[1] "Alle {count} auswählen"
 
-#: nostr/ui/imports_tab.py:956
+#: nostr/ui/imports_tab.py:967
 #, python-brace-format
 msgid "Restored {count} post."
 msgid_plural "Restored {count} posts."
 msgstr[0] "{count} Beitrag wiederhergestellt."
 msgstr[1] "{count} Beiträge wiederhergestellt."
 
-#: nostr/ui/imports_tab.py:603
+#: nostr/ui/imports_tab.py:605
 msgid "Remove from List"
 msgstr "Aus der Liste entfernen"
 
-#: nostr/ui/imports_tab.py:688
+#: nostr/ui/imports_tab.py:690
 #, python-brace-format
 msgid "Its newest {count} posts are here."
 msgstr "Hier sind die neuesten {count} Beiträge."
 
-#: nostr/ui/imports_tab.py:741
+#: nostr/ui/imports_tab.py:743
 #, python-brace-format
 msgid "Reading {source}…"
 msgstr "{source} wird gelesen …"
 
-#: nostr/ui/imports_tab.py:746
+#: nostr/ui/imports_tab.py:748
 msgid "All posts are in your drafts"
 msgstr "Alle Beiträge sind in deinen Entwürfen"
 
-#: nostr/ui/imports_tab.py:750
+#: nostr/ui/imports_tab.py:752
 msgid "Nothing new"
 msgstr "Nichts Neues"
 
-#: nostr/ui/imports_tab.py:750
-#: nostr/ui/imports_tab.py:756
+#: nostr/ui/imports_tab.py:752
+#: nostr/ui/imports_tab.py:759
 msgid "New posts appear here."
 msgstr "Neue Beiträge erscheinen hier."
 
-#: nostr/ui/imports_tab.py:752
+#: nostr/ui/imports_tab.py:755
 msgid "No posts here yet"
 msgstr "Noch keine Beiträge"
 
-#: nostr/ui/imports_tab.py:754
+#: nostr/ui/imports_tab.py:757
 msgid "Nothing skipped"
 msgstr "Nichts übersprungen"
 
-#: nostr/ui/imports_tab.py:754
+#: nostr/ui/imports_tab.py:757
 msgid "What you skip waits here."
 msgstr "Was du überspringst, wartet hier."
 
-#: nostr/ui/imports_tab.py:759
+#: nostr/ui/imports_tab.py:762
 msgid "Nothing here yet"
 msgstr "Noch nichts da"
 
-#: nostr/ui/imports_tab.py:760
+#: nostr/ui/imports_tab.py:763
 msgid "Posts you add as drafts appear here."
 msgstr "Beiträge, die du als Entwürfe übernimmst, stehen hier."
 

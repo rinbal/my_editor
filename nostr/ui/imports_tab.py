@@ -275,6 +275,8 @@ class ImportsTab(QWidget):
         self._skip_images: set = set()
         # Files and links get all their posts checked when first shown.
         self._checked_once: set = set()
+        # The posts chosen when an account was asked for.
+        self._asked_for: set = set()
         # Whether an import ran when it was last looked at.
         self._importing = False
         self._search_timer = QTimer(self)
@@ -745,9 +747,10 @@ class ImportsTab(QWidget):
         elif self._all_in_drafts():
             say(_("All posts are in your drafts"), symbol="tray",
                 button=("drafts", _("Show Drafts")))
-        elif kind == SOURCE and self._controller.source(key).kept:
+        elif kind == SOURCE and (source := self._controller.source(key)).kept:
             # Imported, published since, or skipped: nothing is left to do.
-            say(_("Nothing new"), _("New posts appear here."), symbol="tray")
+            say(_("Nothing new"), "" if source.paused else _("New posts appear here."),
+                symbol="tray")
         elif kind != LIST:
             say(_("No posts here yet"), symbol="tray")
         elif key == SKIPPED_POSTS:
@@ -885,6 +888,7 @@ class ImportsTab(QWidget):
         needs an account, which is asked for first."""
         chosen = self.targets()
         if chosen and self._controller.guest:
+            self._asked_for = {post.key for post in chosen}
             self.account_needed.emit()
             return
         if not chosen or not self._controller.can_create():
@@ -897,6 +901,13 @@ class ImportsTab(QWidget):
             self._choices.clear()
             self._update_selection_band()
             self.import_started.emit()
+
+    def account_came(self) -> None:
+        """The account asked for is here: drafts of the posts chosen before.
+        One that follows this website at another address shows its own list of
+        it, where nothing was chosen: then nothing is made unasked."""
+        if {post.key for post in self.targets()} <= self._asked_for:
+            self.create_drafts()
 
     # ------------------------------------------------------------------ #
     # Skipping, and Undo                                                   #
@@ -1070,10 +1081,10 @@ class ImportsTab(QWidget):
         self.posts.model_.set_progress(busy, failed)
         self._update_actions()
         ran, self._importing = self._importing, job is not None and job.status in RUNNING
-        if self._importing:
+        if controller.import_to_finish() is None:
             self.banner.take_back("resume")
-        elif ran:
-            self.say_unfinished(why=True)
+        elif ran or self.banner.offers("resume"):
+            self.say_unfinished(why=ran)
 
     def say_unfinished(self, *, why: bool = False) -> None:
         """What is left of an import that waits, and the button that goes on
@@ -1287,9 +1298,12 @@ class _Banner(QFrame):
         self.close_button.setIcon(glyph_icon("close", 14, color))
         self.show()
 
+    def offers(self, key: str) -> bool:
+        return self._key == key and not self.isHidden()
+
     def take_back(self, key: str) -> None:
         """Close the message that offers ``key``: it does not hold any more."""
-        if self._key == key:
+        if self.offers(key):
             self.hide()
 
     def _act(self) -> None:

@@ -232,6 +232,18 @@ class TestAnImportThatWaits:
         assert model.word_for(model.post(left)) == ""           # not Importing
         model.set_checked(left, True)
         assert len(model.checked()) == 1
+        other = ImportsTab(controller)
+        other.say_unfinished()
+        controller.stop_import(controller.import_to_finish().id)
+        assert other.banner.isHidden() and win.banner.isHidden()
+
+    def test_going_on_from_the_line(self, setup):
+        win, controller, jobs, _shown, _stops = setup
+        hold_all(win, jobs)
+        start_two(win)
+        controller.pause_import()
+        jobs.held.pop(0).play("ok")
+        settle()
         win.banner.action.click()
         assert controller.activity().status == "running" and win.banner.isHidden()
         jobs.held.pop(0).play("ok")
