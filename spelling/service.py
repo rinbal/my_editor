@@ -27,6 +27,8 @@ import shiboken6
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QTextBlock, QTextDocument, QTextFormat
 
+from formulas import source as formula_source
+
 from . import words
 from .backends import AUTOMATIC, SpellBackend, TextCheck, create_backend
 from .words import Scan, Span, State
@@ -822,9 +824,9 @@ def _advanced(block: QTextBlock, state: State) -> State:
 
 
 def _code_spans(block: QTextBlock, text: str) -> List[Span]:
-    """What the block's formatting marks as not prose: inline code (a
-    fixed-pitch font, as markdown_writer reads it) and mentions (links
-    to a nostr: address, whose text is a name)."""
+    """What of the block is not prose besides what its text says: inline
+    code (a fixed-pitch font, as markdown_writer reads it), mentions (links
+    to a nostr: address, whose text is a name) and formulas."""
     spans: List[Span] = []
     base = block.position()
     iterator = block.begin()
@@ -838,7 +840,7 @@ def _code_spans(block: QTextBlock, text: str) -> List[Span]:
                 spans.append((start, start + fragment.length()))
         iterator += 1
     offsets = words.utf16_offsets(text) if spans else None
-    if offsets is None:
-        return spans
-    return [(words.from_utf16(offsets, start), words.from_utf16(offsets, end))
-            for start, end in spans]
+    if offsets is not None:
+        spans = [(words.from_utf16(offsets, start), words.from_utf16(offsets, end))
+                 for start, end in spans]
+    return spans + [(formula.start, formula.end) for formula in formula_source.in_block(block)]

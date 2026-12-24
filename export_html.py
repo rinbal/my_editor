@@ -12,6 +12,8 @@ semantic, fully self-contained HTML:
 - headings become <h1> to <h6>,
 - bold/italic/underline/strikethrough become <strong>/<em>/<u>/<s>,
   inline code becomes <code>, a link an <a href>,
+- a formula is what KaTeX writes for a browser, its style and fonts in
+  the page (formulas.page), and is read back as its TeX,
 - colors stay inline styles (Qt ignores <style> blocks on setHtml, so
   inline is the only representation that survives reopening the file),
 - images are embedded as base64 data URIs so a shared file carries its
@@ -62,6 +64,7 @@ import photo_page
 import rich_text
 from constants import DARK_BG, DARK_FG, LIGHT_BG, LIGHT_FG, MONO_FONT
 from fonts import names_monospace
+from formulas import page as formula_page, source as formula_source
 from i18n import _
 from doc_walk import (
     bullet_depth,
@@ -258,6 +261,11 @@ def _render_text_run(text: str, fmt: QTextCharFormat, heading: bool = False) -> 
     out = html.escape(text).replace(_LINE_SEP, "<br>")
     if fmt.fontFixedPitch():
         out = f"<code>{out}</code>"
+    return _in_look(out, fmt, heading)
+
+
+def _in_look(out: str, fmt: QTextCharFormat, heading: bool) -> str:
+    """Words or a formula written as ``out``, in the look ``fmt`` has."""
     if fmt.fontStrikeOut():
         out = f"<s>{out}</s>"
     if fmt.fontUnderline() and not fmt.isAnchor():
@@ -293,10 +301,11 @@ def safe_href(href: str) -> str:
     return ""
 
 
-def _render_runs(runs, render_image, heading: bool = False) -> str:
+def _render_runs(runs, render_image, formulas: formula_page.Writer,
+                 heading: bool = False, code: bool = False) -> str:
     parts = []
     link = ""            # the address of the <a> open in parts, if any
-    for text, fmt in runs:
+    for text, fmt, formula in formula_source.split_runs(runs, code):
         href = safe_href(fmt.anchorHref()) if fmt.isAnchor() else ""
         if href != link:
             if link:
@@ -306,6 +315,12 @@ def _render_runs(runs, render_image, heading: bool = False) -> str:
             link = href
         if fmt.isImageFormat():
             parts.append(render_image(fmt.toImageFormat()))
+            continue
+        if formula is not None:
+            text = text.replace("\n", _LINE_SEP)
+            parts.append(_in_look(formulas.formula(formula.tex, formula.display)
+                                  or formula_page.unread(text.replace(_LINE_SEP, "\n")),
+                                  fmt, heading))
             continue
         # Defensive: strip stray object-replacement chars from plain runs.
         text = text.replace(_OBJ, "")
@@ -330,26 +345,29 @@ def _list_item_class(block) -> str:
     return ""
 
 
-def _needs_pre_wrap(text: str) -> bool:
-    """Leading or consecutive spaces would collapse in normal HTML flow."""
+def _needs_pre_wrap(runs, code: bool) -> bool:
+    """Leading or consecutive spaces would collapse in normal HTML flow
+    (a formula's have no say: it is no text there)."""
+    text = "".join("$" if formula else words
+                   for words, _fmt, formula in formula_source.split_runs(runs, code))
     return text.startswith(" ") or "  " in text
 
 
-def _caption_html(unit, render_image) -> str:
+def _caption_html(unit, render_image, formulas) -> str:
     """A unit's caption as the readers write it: the words of its
     emphasis, not in italic (the figure shows it as a caption)."""
     runs = []
     for text, fmt in unit.caption_runs():
         fmt.setFontItalic(False)
         runs.append((text, fmt))
-    return _render_runs(runs, render_image)
+    return _render_runs(runs, render_image, formulas)
 
 
-def _figure_of(unit, picture_of, render_image, place: int) -> photo_page.Figure:
+def _figure_of(unit, picture_of, render_image, formulas, place: int) -> photo_page.Figure:
     """A picture of the document (a unit of photo_group) as a page shows
     it, the ``place``-th of the page's."""
     src, size, source = picture_of(unit.name)
-    caption = _caption_html(unit, render_image) if unit.caption_text.strip() else ""
+    caption = _caption_html(unit, render_image, formulas) if unit.caption_text.strip() else ""
     href = safe_href(unit.image.anchorHref()) if unit.image.isAnchor() else ""
     return photo_page.Figure(src, size, source, unit.alt, caption, unit.caption_text, unit.wide,
                              href, place)
@@ -418,6 +436,8 @@ def document_to_html(doc, title: str = "", source_url_for=None, *,
     places = itertools.count(1)
     groups = sum(1 for _first, _end, _units, grouped in photos if grouped)
 
+    formulas = formula_page.Writer()
+    formulas_end = -1     # where the code block ends that was written as one
     body: list[str] = []
     # List markup is emitted compactly (no newlines): whitespace text nodes
     # inside <li> would be re-parsed by Qt as trailing spaces on the item.
@@ -464,7 +484,7 @@ def document_to_html(doc, title: str = "", source_url_for=None, *,
             real_buf.append("</li>")
         real_buf.append(f"<li{_list_item_class(block)}>")
         real_li[-1] = True
-        real_buf.append(_render_runs(list(iter_block_runs(block)), render_image))
+        real_buf.append(_render_runs(iter_block_runs(block), render_image, formulas))
 
     def close_to(target: int):
         nonlocal depth
@@ -499,11 +519,12 @@ def document_to_html(doc, title: str = "", source_url_for=None, *,
             quote_to(0)
             close_to(0)
             close_real(0)
-            figures = [_figure_of(unit, picture_of, render_image, next(places)) for unit in units]
+            figures = [_figure_of(unit, picture_of, render_image, formulas, next(places))
+                       for unit in units]
             body.append(photo_page.group_figures_html(figures, groups) if grouped
                         else photo_page.figure_alone_html(figures[0]))
             continue
-        if block.position() <= photos_end:
+        if block.position() <= max(photos_end, formulas_end):
             continue
         text = block.text()
         text_list = block.textList()
@@ -538,10 +559,17 @@ def document_to_html(doc, title: str = "", source_url_for=None, *,
             li_open[d] = True
 
             runs = skip_prefix(list(iter_block_runs(block)), spaces + len("• "))
-            list_buf.append(_render_runs(runs, render_image))
+            list_buf.append(_render_runs(runs, render_image, formulas))
             continue
 
         close_to(0)
+        if formula_source.is_math_code(block):
+            tex, last = formula_source.math_code(block)
+            written = formulas.formula(tex, True)
+            if written:
+                body.append(f"<p>{written}</p>")
+                formulas_end = last.position()
+                continue
         if not text and block.begin().atEnd():
             # &nbsp; is the only form Qt re-parses as exactly one (visually
             # blank) paragraph; normalize_after_set_html turns it back
@@ -549,10 +577,11 @@ def document_to_html(doc, title: str = "", source_url_for=None, *,
             body.append("<p>&nbsp;</p>")
             continue
         heading = min(6, block.blockFormat().headingLevel())
-        content = _render_runs(list(iter_block_runs(block)), render_image, heading > 0)
+        runs, code = list(iter_block_runs(block)), rich_text.is_code_block(block)
+        content = _render_runs(runs, render_image, formulas, heading > 0, code)
         if heading:
             body.append(f"<h{heading}>{content}</h{heading}>")
-        elif _needs_pre_wrap(text):
+        elif _needs_pre_wrap(runs, code):
             body.append(f'<p style="white-space:pre-wrap">{content}</p>')
         else:
             body.append(f"<p>{content}</p>")
@@ -563,7 +592,7 @@ def document_to_html(doc, title: str = "", source_url_for=None, *,
 
     page_title = html.escape(title or _("Untitled"))
     body_html = "\n".join(body)
-    head_css = _head_css() + (photo_page.group_head() if photos else "")
+    head_css = _head_css() + (photo_page.group_head() if photos else "") + formulas.style()
     scripts = photo_page.group_scripts() if photos else ""
     return f"""<!doctype html>
 <html>
@@ -665,8 +694,13 @@ def open_page(editor, page: str) -> None:
     it holds: the figures of a page this app wrote are the paragraphs they
     were written from (photo_page), its groups are groups again, and what
     Qt's reader leaves behind is tidied (normalize_after_set_html)."""
-    editor.setHtml(photo_page.page_as_paragraphs(page))
+    own = f'content="{GENERATOR}"' in page
+    page = photo_page.page_as_paragraphs(page)
+    dollar = formula_page.unused_mark(page)
+    editor.setHtml(formula_page.as_words(page, dollar))
     normalize_after_set_html(editor.document())
+    formula_source.a_page_was_read(editor.document(), dollar, own)
+    formula_source.soft_lines(editor.document())
     photo_group_find.fold(editor.document())
 
 

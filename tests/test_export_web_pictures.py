@@ -116,8 +116,9 @@ def test_a_print_job_gathers_its_web_pictures_once_and_prints_them(app, monkeypa
     editor = SimpleNamespace(document=lambda doc=_doc(ALONE): doc)
     window = SimpleNamespace(
         current_pdf_viewer=lambda: None, current_editor=lambda: editor,
+        _latex=SimpleNamespace(pages_shown=lambda: None),
         _blob_cache_root=lambda: "/nowhere", _held_picture_bytes=lambda url: PLAN,
-        _asset_manager=SimpleNamespace(export_view=None))
+        _asset_manager=SimpleNamespace(export_view=None), _editor_kind=lambda _ed: "rich")
     for name in ("_image_roots_for", "_print_job", "_with_web_pictures"):
         setattr(window, name, getattr(MainWindow, name).__get__(window))
     assert MainWindow._print_job(window) is not None      # Print is on, nothing fetched

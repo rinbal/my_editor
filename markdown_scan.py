@@ -1362,3 +1362,241 @@ def _inline(markdown: str, entities_too: bool) -> _Inline:
                 found.autolinks.append(index)
             index = index + 1 if skipped is None else skipped
 
+
+
+# --------------------------------------------------------------------------- #
+# Formulas                                                                     #
+# --------------------------------------------------------------------------- #
+
+class Formula(NamedTuple):
+    """A formula between dollars: where it starts and ends with them; the
+    same without the marks and the indent its lines have for the quote or
+    the list item it stands in; and whether it is shown on its own
+    ("$$"), not in its line."""
+
+    start: int
+    end: int
+    source: str
+    display: bool
+
+    @property
+    def tex(self) -> str:
+        """What stands between its dollars."""
+        dollars = 2 if self.display else 1
+        return self.source[dollars:-dollars]
+
+
+# Where a formula may start, or something a dollar in which is no formula's.
+_STARTS_FORMULA = re.compile(r"[\\`<$]|!\[|\]\(|\bhttps?://")
+_WEB_ADDRESS = re.compile(r"https?://[^\s<>]*")
+_BLANK_LINE = re.compile(r"\n(?=[ \t>]*\n)")
+# What the look for a formula's closing dollar stops at: a dollar; words in
+# a formula, which may hold a formula of their own ("\text{for $x > 0$}")
+# and are stepped over, as Pandoc does; an escape, stepped over too.
+_DOLLAR_OR_ESCAPE = re.compile(
+    r"\$|\\text\{(?:[^{}\\]|\\[\s\S]|\{[^{}]{0,1000}\}){0,1000}\}|\\[\s\S]")
+
+
+def formulas(markdown: str) -> List[Formula]:
+    """The formulas of ``markdown`` between dollars, outside code, in
+    order. The one home of what is one: as Pandoc reads them (its manual,
+    "Extension: tex_math_dollars"), and with it R Markdown; GitHub takes
+    the same.
+
+    - "$x$" in a line: the opening dollar has a character that is no space
+      right after it; the next dollar closes it, when a character that is
+      no space stands right before it and no digit right after it ("$20
+      and $30" is money). It ends in its paragraph, and in a table in
+      its cell. Money that Pandoc would set as mathematics is left alone
+      too, as people write it who never heard of TeX (_is_money).
+    - "$$x$$" shown on its own: spaces and line ends may stand inside the
+      dollars, but no blank line.
+    - "\\$" is a dollar, in a formula too."""
+    if "$" not in markdown:
+        return []
+    columns: Dict[int, int] = {}
+    return [Formula(start, end, _unprefixed(markdown, start, end, columns), display)
+            for start, end, display in _between_dollars(markdown, _code_ranges(markdown),
+                                                        _table_rows(markdown))]
+
+
+def formulas_in_words(words: str) -> List[Formula]:
+    """The formulas in the words of one paragraph (its line breaks new
+    lines), by the same rule."""
+    if "$" not in words:
+        return []
+    return [Formula(start, end, words[start:end], display)
+            for start, end, display in _between_dollars(words, [], [])]
+
+
+def _between_dollars(text: str, code: List[Tuple[int, int]],
+                     rows: List[Tuple[int, int]]) -> List[Tuple[int, int, bool]]:
+    """Each formula of ``text`` outside ``code``: its start, its end and
+    whether it is shown on its own; ``rows``: the rows of its tables."""
+    blocked, row_of = _Blocked(code), _Blocked(rows)
+    scanned = Found()
+    found: List[Tuple[int, int, bool]] = []
+    index = 0
+    while True:
+        nearest = _STARTS_FORMULA.search(text, index)
+        if nearest is None:
+            return found
+        index = nearest.start()
+        end = blocked.end(index)
+        if end is not None:
+            index = end + 1
+        elif text[index] == "$":
+            display = text.startswith("$$", index)
+            end = _formula_end(text, index, display, row_of.end(index), scanned)
+            if end is None:
+                index += 2 if display else 1
+            else:
+                found.append((index, end, display))
+                index = end
+        elif text[index] == "!":
+            close = label_end(text, index + 1, scanned)
+            index = index + 2 if close is None else close
+        elif text[index] == "]":
+            close = destination_end(text, index + 1, scanned)
+            index = index + 2 if close is None else close + 1
+        elif text[index] == "h":
+            index = _WEB_ADDRESS.match(text, index).end()
+        else:
+            skipped = skip_inline(text, index, scanned)
+            index = index + 1 if skipped is None else skipped
+
+
+def _formula_end(text: str, start: int, display: bool, row_end: Optional[int],
+                 scanned: Found) -> Optional[int]:
+    """Where the formula ends whose first dollar is at ``start``; None when
+    none starts there. ``row_end``: the end of the table's row it is in."""
+    first = start + (2 if display else 1)
+    if not display and (first >= len(text) or text[first].isspace()):
+        return None
+    if row_end is not None:
+        limit = _found_from(text, _CELL_PIPE, first, row_end, scanned)
+    elif display:
+        limit = _found_from(text, _BLANK_LINE, first, len(text), scanned)
+    else:
+        limit = _paragraph_end(text, start, scanned)
+    at = first
+    while True:
+        nearest = _DOLLAR_OR_ESCAPE.search(text, at, limit)
+        if nearest is None:
+            return None
+        at = nearest.end()
+        if nearest.group(0) != "$":
+            continue
+        if not display:
+            if text[at - 2].isspace() or text[at:at + 1].isdigit() \
+                    or _is_money(text[start - 1:start], text[first:at - 1]):
+                return None
+            return at
+        if at < limit and text[at] == "$":
+            return at + 1 if text[first:at - 1].strip() else None
+
+
+# "5$, " and "US$)": a dollar after an amount or a currency's letters, with
+# what follows such a word right after it.
+_AFTER_AN_AMOUNT = re.compile(r"[,;:.!?/)\u2013-][\s\S]")
+_AFTER_LETTERS = re.compile(r"[,;:.!?)][\s\S]")
+# "$5 for lunch, 10$", "$5 (US$)": an amount and then words, nothing of
+# TeX's.
+_AMOUNT_AND_WORDS = re.compile(r"\d[^\\^_=+<>{}]*$")
+_LETTERS = re.compile(r"[^\W\d_]{2,}")
+# TeX's own signs: a command, a power, and an index of one letter ("x_1",
+# not "HOME_DIR" nor "_so_").
+_TEX_SIGNS = re.compile(r"\\[A-Za-z,;]|\^|(?<![A-Za-z0-9])[A-Za-z]'*_[A-Za-z0-9{\\]")
+
+
+def holds_tex(inside: str) -> bool:
+    """Whether what stands between two dollars is TeX's beyond doubt."""
+    return _TEX_SIGNS.search(inside) is not None
+
+
+def _is_money(before: str, inside: str) -> bool:
+    """Whether the dollars around ``inside`` are money's, ``before`` being
+    the character in front of the first."""
+    if holds_tex(inside):                   # "a 5$-\\sigma$ signal"
+        return False
+    if before.isdigit():
+        if _AFTER_AN_AMOUNT.match(inside):
+            return True
+    elif before.isalpha() and _AFTER_LETTERS.match(inside):
+        return True
+    # (Words end with an amount again; "$10 km / h$" and "$2 sin x$" do not.)
+    return (_AMOUNT_AND_WORDS.match(inside) is not None and _LETTERS.search(inside) is not None
+            and (len(inside.split()) > 2 and inside[-1].isdigit()
+                 or inside.count("(") != inside.count(")")))
+
+
+def _found_from(text: str, pattern: re.Pattern, start: int, end: int, found: Found) -> int:
+    """Where ``pattern`` is found first from ``start`` (``end``: nowhere
+    before it), kept as _next_of keeps what it found."""
+    known = found.next_of.get(pattern.pattern)
+    if known is not None and known[0] <= start <= known[1] <= end:
+        return known[1]
+    nearest = pattern.search(text, start, end)
+    index = end if nearest is None else nearest.start()
+    found.next_of[pattern.pattern] = (start, index)
+    return index
+
+
+def _table_rows(markdown: str) -> List[Tuple[int, int]]:
+    """Where each row of a table starts and ends."""
+    if "|" not in markdown:
+        return []
+    rows: List[Tuple[int, int]] = []
+    lines = markdown.split("\n")
+    at, before, in_table = 0, None, False
+    for number, line in enumerate(lines):
+        row = (at, at + len(line))
+        if number and DELIMITER_ROW.match(line) and "|" in lines[number - 1]:
+            in_table = True
+            rows.append(before)
+        in_table = in_table and bool(line.strip())
+        if in_table:
+            rows.append(row)
+        at, before = row[1] + 1, row
+    return rows
+
+
+def _unprefixed(markdown: str, start: int, end: int, columns: Dict[int, int]) -> str:
+    """``markdown`` from ``start`` to ``end``, its lines after the first
+    without what they have in front for the quote and the list item.
+    ``columns``: what _item_column found before."""
+    first, *rest = markdown[start:end].split("\n")
+    if not rest:
+        return first
+    line_start = markdown.rfind("\n", 0, start) + 1
+    depth = _quote_depth(markdown[line_start:start] + "$")
+    column = _item_column(markdown, line_start, depth, columns)
+    lines = [first]
+    for line in rest:
+        words = _inside_quotes(line, depth)
+        words = line if words is None else words
+        lines.append(words[min(column, len(words) - len(words.lstrip(" "))):])
+    return "\n".join(lines)
+
+
+def _item_column(markdown: str, line_start: int, depth: int, known: Dict[int, int]) -> int:
+    """The column the words of the list item start at whose paragraph the
+    line at ``line_start`` is in; 0 when it is in none. ``known``: the
+    column by each line looked at, for the paragraph's next formula."""
+    lines, column = [], None
+    while column is None:
+        if line_start in known:
+            column = known[line_start]
+            break
+        lines.append(line_start)
+        line_end = markdown.find("\n", line_start)
+        words = _inside_quotes(markdown[line_start:line_end if line_end >= 0 else None], depth)
+        item = LIST_LINE.match(words) if words is not None else None
+        if words is None or not words.strip() or item is None and not line_start:
+            column = 0
+        elif item is not None:
+            column = item.end()
+        else:
+            line_start = markdown.rfind("\n", 0, line_start - 1) + 1
+    known.update(dict.fromkeys(lines, column))
+    return column

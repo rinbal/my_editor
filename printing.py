@@ -75,15 +75,16 @@ def _copy_passes(printer: QPrinter, pages: list) -> list:
 
 
 def print_document(doc, printer: QPrinter, *, image_roots=(), asset_resolver=None,
-                   remote_pictures=None) -> int:
+                   remote_pictures=None, formulas: bool = False) -> int:
     """Print a note (QTextDocument). Returns the number of pages printed.
 
-    ``image_roots``, ``asset_resolver`` and ``remote_pictures`` mean what
-    they mean for export_pdf(): only images from trusted places are read,
+    ``image_roots``, ``asset_resolver``, ``remote_pictures`` and
+    ``formulas`` mean what they mean for export_pdf(): only images from trusted places are read,
     and a web picture is printed from the bytes the caller gathered.
     """
     paged = paginate(doc, printer, printer.resolution(), image_roots=image_roots,
-                     asset_resolver=asset_resolver, remote_pictures=remote_pictures)
+                     asset_resolver=asset_resolver, remote_pictures=remote_pictures,
+                     formulas=formulas)
     pages = selected_pages(printer, paged.page_count)
     if not pages:
         return 0

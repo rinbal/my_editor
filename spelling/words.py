@@ -51,7 +51,8 @@ class State(NamedTuple):
     """What the text so far leaves open for the next line."""
 
     fence: str = ""
-    """The code fence that opened a code block ("```", "~~~~"), or ""."""
+    """The code fence that opened a code block ("```", "~~~~"), the dollars
+    that opened a formula on lines of its own ("$$"), or ""."""
     front_matter: bool = False
     """Inside the YAML details that open a document."""
     comment: bool = False
@@ -173,6 +174,7 @@ _NOT_PROSE = re.compile("|".join(f"(?:{pattern})" for pattern in (
 
 # Lines that are not prose as a whole.
 _FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+_DOLLARS = re.compile(r"[ \t>]*\$\$[ \t]*")
 _LIST_ITEM = re.compile(r"\s*(?:[-*+\u2022]|\d{1,9}[.)])(?:\s|$)")
 # A link reference definition, whole: [label]: address "title". Not a
 # footnote ([^1]: ...), whose text is prose, and not a line that only
@@ -257,6 +259,11 @@ def passed_code(state: State) -> State:
 def _line(line: str, state: State) -> Tuple[State, bool, List[Span]]:
     """The state after one line, whether the whole line is not prose,
     and the spans of it that are not (HTML comments)."""
+    if state.fence == "$$":
+        # (A blank line ends it, closed or not: markdown_scan.formulas.)
+        if _DOLLARS.fullmatch(line) or not line.strip():
+            return state._replace(fence="", blank=not line.strip(), first=False), True, []
+        return state._replace(first=False), True, []
     if state.fence:
         match = _FENCE.fullmatch(line)
         if (match and match.group(1)[0] == state.fence[0]
@@ -292,6 +299,8 @@ def _line(line: str, state: State) -> Tuple[State, bool, List[Span]]:
         if match and not (match.group(1)[0] == "`" and "`" in match.group(2)):
             return State(fence=match.group(1), blank=False, first=False,
                          in_list=in_list), True, []
+        if _DOLLARS.fullmatch(line):
+            return State(fence="$$", blank=False, first=False, in_list=in_list), True, []
         # Indented code: four columns in after a blank line. In a list,
         # where an item's further paragraphs are indented by four, code
         # needs four more.

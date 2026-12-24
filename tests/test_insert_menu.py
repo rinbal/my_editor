@@ -26,7 +26,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from tests.app_process import run_window_script  # noqa: E402
 
 COMMANDS = ("insert.image", "insert.table", "insert.divider", "insert.code_block",
-            "insert.footnote", "insert.link")
+            "insert.equation", "insert.footnote", "insert.link")
 
 SCRIPT = r"""
 import json, os, sys
@@ -150,8 +150,8 @@ def test_each_insert_command_does_what_it_says(r, kind):
 
 def test_the_toolbar_button_opens_the_same_menu(r):
     assert r["button_menu"]
-    assert r["without"] == ["insert.link", *COMMANDS[:5]]
-    assert r["with"] == ["insert.link", *COMMANDS[:5], "nostr.insert_mention",
+    assert r["without"] == ["insert.link", *COMMANDS[:-1]]
+    assert r["with"] == ["insert.link", *COMMANDS[:-1], "nostr.insert_mention",
                          "nostr.insert_reference", "nostr.insert_image",
                          "nostr.insert_audio_video"]
 
@@ -207,13 +207,13 @@ def test_the_insert_menu_says_what_it_inserts_without_insert(tmp_path):
     the menu's name says the verb. The Nostr menu keeps the verb, and both
     menus hold the same commands, with one key and one state."""
     r = run_window_script(WORDING_SCRIPT, tmp_path)
-    assert r["insert"] == ["Link…", "Image…", "Table…", "Divider", "Code Block", "Footnote",
-                           "Mention…", "Note or Article…", "From Media Library…",
+    assert r["insert"] == ["Link…", "Image…", "Table…", "Divider", "Code Block", "Equation",
+                           "Footnote", "Mention…", "Note or Article…", "From Media Library…",
                            "Audio or Video…"]
     assert r["link_key"] == "Ctrl+K" and r["same_actions"]
     assert r["after"] == ["Add Link…", "Insert Mention…", "Insert from Media Library…"]
     assert r["nostr"] == ["Insert from Media Library…", "Insert Mention…",
                           "Insert Note or Article…", "Insert Audio or Video…"]
-    assert r["slash"] == ["Link…", "Footnote", "Image…", "Photo Group…", "From Media Library…",
-                          "Mention…", "Note or Article…", "Audio or Video…"]
+    assert r["slash"] == ["Link…", "Equation", "Footnote", "Image…", "Photo Group…",
+                          "From Media Library…", "Mention…", "Note or Article…", "Audio or Video…"]
     assert not any(title.startswith("Insert") for title in r["context"])

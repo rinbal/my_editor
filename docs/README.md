@@ -9,6 +9,7 @@ Pick what you came for. New to MyEditor? Start with [Getting started](use/gettin
 - [Writing](use/writing.md): formatting, lists, tables, code, links, find and replace, spelling, dictation
 - [Pictures and photo groups](use/pictures.md)
 - [Save, export and print](use/save-export-print.md): formats, printing, R Markdown
+- [LaTeX documents](use/latex.md): make a PDF, and read it beside your text
 - [Reading PDFs](use/pdf.md)
 - [Folders and files](use/folders-and-files.md): the sidebar, the file list and every kind of file
 - [Spreadsheets](use/spreadsheets.md)

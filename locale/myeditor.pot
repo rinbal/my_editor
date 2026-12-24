@@ -8,12 +8,13 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: alerts.py:100
-#: main_window.py:7283
-#: main_window.py:7434
+#: main_window.py:7366
+#: main_window.py:7517
 msgid "OK"
 msgstr ""
 
 #: alerts.py:208
+#: latex/window.py:351
 #: nostr/ui/connect_dialog.py:388
 #: nostr/ui/connect_dialog.py:391
 #: nostr/ui/standup_handoff.py:795
@@ -34,36 +35,36 @@ msgstr ""
 
 #: alerts.py:374
 #: alerts.py:387
+#: download_alert.py:107
 #: link_popover.py:100
-#: main_window.py:5848
-#: main_window.py:5553
-#: main_window.py:7455
-#: main_window.py:13330
-#: main_window.py:404
+#: main_window.py:5920
+#: main_window.py:5597
+#: main_window.py:7538
+#: main_window.py:13435
 msgid "Cancel"
 msgstr ""
 
 #: alerts.py:375
-#: main_window.py:601
-#: main_window.py:5294
-#: update_dialog.py:287
-#: dictation/setup.py:125
+#: download_alert.py:138
+#: main_window.py:606
+#: main_window.py:5338
+#: update_dialog.py:283
+#: latex/window.py:376
 #: nostr/ui/account_windows.py:774
 #: nostr/ui/connect_dialog.py:524
-#: nostr/ui/connect_dialog.py:825
 msgid "Try Again"
 msgstr ""
 
 #: commands.py:47
 #: format_toolbar.py:273
-#: main_window.py:2267
+#: main_window.py:2292
 #: nostr/ui/imports_window.py:1066
 msgid "Undo"
 msgstr ""
 
 #: commands.py:54
 #: format_toolbar.py:273
-#: main_window.py:2269
+#: main_window.py:2294
 msgid "Redo"
 msgstr ""
 
@@ -102,7 +103,7 @@ msgid "Purple"
 msgstr ""
 
 #: default_apps.py:200
-#: main_window.py:10917
+#: main_window.py:11022
 #: settings_window.py:385
 msgid "On This Computer"
 msgstr ""
@@ -141,7 +142,7 @@ msgstr ""
 
 #: document_notice.py:115
 #: document_notice.py:116
-#: rmd_setup_dialog.py:222
+#: rmd_setup_dialog.py:225
 #: sheet_tab.py:1203
 #: sheet_tab.py:1204
 #: nostr/ui/account_windows.py:756
@@ -150,157 +151,210 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: editor.py:141
-#: editor.py:2812
-#: editor.py:2729
+#: download_alert.py:67
+#: main_window.py:7501
+#: main_window.py:7486
+#: nostr/account_controller.py:382
+#: nostr/ui/membership_window.py:346
+#: nostr/ui/membership_window.py:350
+#: nostr/ui/membership_window.py:353
+#: nostr/ui/membership_window.py:1190
+msgid "Not Now"
+msgstr ""
+
+#: download_alert.py:67
+#: update_flow.py:107
+#: update_flow.py:140
+#: update_flow.py:151
+#: update_flow.py:161
+#: update_flow.py:171
+#: update_flow.py:179
+#: latex/window.py:359
+msgid "Download"
+msgstr ""
+
+#: download_alert.py:77
+msgid "Download progress"
+msgstr ""
+
+#: download_alert.py:114
+msgid "Connecting…"
+msgstr ""
+
+#: download_alert.py:128
+msgid "Installing…"
+msgstr ""
+
+#: download_alert.py:56
+msgid "The download didn’t finish. Check the internet connection and try again."
+msgstr ""
+
+#: download_alert.py:126
+#, python-brace-format
+msgid "{done} of {total} MB"
+msgstr ""
+
+#: download_alert.py:53
+#, python-brace-format
+msgid "The download couldn’t be put in its place: {reason}"
+msgstr ""
+
+#: editor.py:142
+#: editor.py:2834
+#: editor.py:2751
 #: sheet_tab.py:2259
 msgid "Typing"
 msgstr ""
 
-#: editor.py:172
-#: editor.py:938
+#: editor.py:173
+#: editor.py:939
 msgid "Paragraph Style"
 msgstr ""
 
-#: editor.py:172
 #: editor.py:173
-#: editor.py:1845
+#: editor.py:174
+#: editor.py:1846
 msgid "List"
 msgstr ""
 
-#: editor.py:173
-#: editor.py:2416
-#: main_window.py:2427
+#: editor.py:174
+#: editor.py:2429
+#: main_window.py:2452
 msgid "Quote"
 msgstr ""
 
-#: editor.py:173
-#: editor.py:1630
-#: editor.py:1837
-#: editor.py:2322
-#: main_window.py:2401
+#: editor.py:174
+#: editor.py:1631
+#: editor.py:1838
+#: editor.py:2323
+#: main_window.py:2426
 msgid "Checklist"
 msgstr ""
 
-#: editor.py:176
-#: main_window.py:2319
+#: editor.py:177
+#: main_window.py:2344
 msgid "Bold"
 msgstr ""
 
-#: editor.py:176
-#: main_window.py:2322
+#: editor.py:177
+#: main_window.py:2347
 msgid "Italic"
 msgstr ""
 
-#: editor.py:176
-#: main_window.py:2325
+#: editor.py:177
+#: main_window.py:2350
 msgid "Underline"
 msgstr ""
 
-#: editor.py:177
-#: main_window.py:2336
+#: editor.py:178
+#: main_window.py:2361
 msgid "Strikethrough"
 msgstr ""
 
-#: editor.py:177
-#: main_window.py:8101
+#: editor.py:178
+#: main_window.py:8184
 msgid "Code"
 msgstr ""
 
-#: editor.py:181
-#: main_window.py:2419
+#: editor.py:182
+#: main_window.py:2444
 msgid "Increase Indent"
 msgstr ""
 
-#: editor.py:181
-#: main_window.py:2422
+#: editor.py:182
+#: main_window.py:2447
 msgid "Decrease Indent"
 msgstr ""
 
-#: editor.py:367
-#: editor.py:3322
-#: editor.py:2475
-#: editor.py:3249
-#: main_window.py:2275
-#: main_window.py:11854
+#: editor.py:368
+#: editor.py:3353
+#: editor.py:2497
+#: editor.py:3280
+#: main_window.py:2300
+#: main_window.py:11959
 #: sheet_tab.py:2746
 #: sheet_tab.py:2472
 msgid "Paste"
 msgstr ""
 
-#: editor.py:883
-#: main_window.py:3234
+#: editor.py:884
+#: main_window.py:3271
 msgid "Color"
 msgstr ""
 
-#: editor.py:955
-#: main_window.py:2348
+#: editor.py:956
+#: main_window.py:2373
 msgid "Clear Formatting"
 msgstr ""
 
-#: editor.py:1317
+#: editor.py:1318
 msgid "Correction"
 msgstr ""
 
-#: editor.py:1658
+#: editor.py:1659
 #: nostr/ui/mention_picker.py:188
 msgid "Mention"
 msgstr ""
 
-#: editor.py:2108
+#: editor.py:2109
 msgid "Note or Article"
 msgstr ""
 
-#: editor.py:2137
-#: main_window.py:5063
-#: main_window.py:11874
+#: editor.py:2138
+#: main_window.py:5107
+#: main_window.py:11979
 msgid "Link"
 msgstr ""
 
-#: editor.py:2151
+#: editor.py:2152
 #: link_popover.py:94
-#: main_window.py:8589
+#: main_window.py:8674
 msgid "Remove Link"
 msgstr ""
 
-#: editor.py:2353
-#: main_window.py:2473
+#: editor.py:2354
+#: main_window.py:2506
 msgid "Footnote"
 msgstr ""
 
-#: editor.py:2424
-#: editor.py:2704
-#: main_window.py:2441
+#: editor.py:2437
+#: main_window.py:2482
+msgid "Equation"
+msgstr ""
+
+#: editor.py:2446
+#: editor.py:2726
+#: main_window.py:2466
 msgid "Divider"
 msgstr ""
 
-#: editor.py:3000
-#: main_window.py:3244
+#: editor.py:3031
+#: main_window.py:3281
 msgid "Table"
 msgstr ""
 
-#: editor.py:3021
-#: main_window.py:2501
+#: editor.py:3052
+#: main_window.py:2534
 msgid "Add Row Above"
 msgstr ""
 
-#: editor.py:3021
-#: main_window.py:2501
+#: editor.py:3052
+#: main_window.py:2534
 msgid "Add Row Below"
 msgstr ""
 
-#: editor.py:3022
-#: main_window.py:2502
+#: editor.py:3053
+#: main_window.py:2535
 msgid "Add Column Before"
 msgstr ""
 
-#: editor.py:3023
-#: main_window.py:2503
+#: editor.py:3054
+#: main_window.py:2536
 msgid "Add Column After"
 msgstr ""
 
-#: editor.py:3024
-#: main_window.py:2504
+#: editor.py:3055
+#: main_window.py:2537
 #: sheet_tab.py:2523
 #: sheet_tab.py:2701
 msgid "Delete Row"
@@ -308,8 +362,8 @@ msgid_plural "Delete Rows"
 msgstr[0] ""
 msgstr[1] ""
 
-#: editor.py:3024
-#: main_window.py:2504
+#: editor.py:3055
+#: main_window.py:2537
 #: sheet_tab.py:2533
 #: sheet_tab.py:2718
 msgid "Delete Column"
@@ -317,128 +371,128 @@ msgid_plural "Delete Columns"
 msgstr[0] ""
 msgstr[1] ""
 
-#: editor.py:3025
-#: main_window.py:2505
+#: editor.py:3056
+#: main_window.py:2538
 msgid "Delete Table"
 msgstr ""
 
-#: editor.py:3150
-#: editor.py:2703
-#: main_window.py:2449
+#: editor.py:3181
+#: editor.py:2725
+#: main_window.py:2474
 msgid "Code Block"
 msgstr ""
 
-#: editor.py:3158
-#: main_window.py:3239
+#: editor.py:3189
+#: main_window.py:3276
 msgid "Code Language"
 msgstr ""
 
-#: editor.py:94
+#: editor.py:95
 msgid "A picture could not be pasted with the text. Copy it on its own and paste it."
 msgid_plural "{count} pictures could not be pasted with the text. Copy each on its own and paste it."
 msgstr[0] ""
 msgstr[1] ""
 
-#: editor.py:302
+#: editor.py:303
 #: viewer_tabs.py:952
 msgid "Document"
 msgstr ""
 
-#: editor.py:1639
-#: editor.py:1624
+#: editor.py:1640
+#: editor.py:1625
 msgid "checked"
 msgstr ""
 
-#: editor.py:1639
-#: editor.py:1626
+#: editor.py:1640
+#: editor.py:1627
 msgid "not checked"
 msgstr ""
 
-#: editor.py:1754
+#: editor.py:1755
 #, python-brace-format
 msgid "{title}, {position} of {count}"
 msgstr ""
 
-#: editor.py:2308
-#: editor.py:3250
-#: main_window.py:4574
-#: main_window.py:4559
-#: main_window.py:4673
+#: editor.py:2309
+#: editor.py:3281
+#: main_window.py:4618
+#: main_window.py:4603
+#: main_window.py:4717
 msgid "Drag"
 msgstr ""
 
-#: editor.py:2473
-#: editor.py:3286
-#: editor.py:3282
-#: main_window.py:2271
+#: editor.py:2495
+#: editor.py:3317
+#: editor.py:3313
+#: main_window.py:2296
 #: sheet_tab.py:2743
 msgid "Cut"
 msgstr ""
 
-#: editor.py:2474
-#: main_window.py:2273
+#: editor.py:2496
+#: main_window.py:2298
 #: sheet_tab.py:2745
-#: update_dialog.py:194
-#: update_dialog.py:202
+#: update_dialog.py:190
+#: update_dialog.py:198
 #: nostr/ui/account_windows.py:216
 #: nostr/ui/submission_thread.py:359
 #: nostr/ui/tag_field.py:101
 msgid "Copy"
 msgstr ""
 
-#: editor.py:1614
+#: editor.py:1615
 #, python-brace-format
 msgid "Row {row} of {rows}, column {column}"
 msgstr ""
 
-#: editor.py:1759
+#: editor.py:1760
 #, python-brace-format
 msgid "Insert menu. {choice}"
 msgstr ""
 
-#: editor.py:1773
+#: editor.py:1774
 #, python-brace-format
 msgid "{title} applied"
 msgstr ""
 
-#: editor.py:2392
+#: editor.py:2403
 msgid "Command-click to open"
 msgstr ""
 
-#: editor.py:2393
+#: editor.py:2404
 msgid "Ctrl+click to open"
 msgstr ""
 
-#: editor.py:1617
+#: editor.py:1618
 #, python-brace-format
 msgid "{place}, {header}"
 msgstr ""
 
-#: editor.py:2397
+#: editor.py:2410
 msgid "Command-click to go to the note"
 msgstr ""
 
-#: editor.py:2398
+#: editor.py:2411
 msgid "Ctrl+click to go to the note"
 msgstr ""
 
-#: export_html.py:564
+#: export_html.py:593
 #: folder_library.py:501
 #: folder_library.py:501
-#: main_window.py:1741
-#: main_window.py:3846
-#: main_window.py:6206
-#: main_window.py:6238
-#: main_window.py:6342
+#: main_window.py:1748
+#: main_window.py:3885
+#: main_window.py:6281
+#: main_window.py:6313
+#: main_window.py:6417
 msgid "Untitled"
 msgstr ""
 
-#: export_html.py:186
+#: export_html.py:189
 #: photo_page.py:217
 msgid "[image unavailable]"
 msgstr ""
 
-#: export_pdf.py:478
+#: export_pdf.py:483
 #, python-brace-format
 msgid "Page {number} of {count}"
 msgstr ""
@@ -449,7 +503,7 @@ msgid "No text yet"
 msgstr ""
 
 #: file_facts.py:180
-#: main_window.py:1933
+#: main_window.py:1949
 #, python-brace-format
 msgid "{count} word"
 msgid_plural "{count} words"
@@ -457,7 +511,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: file_facts.py:184
-#: main_window.py:11527
+#: main_window.py:11632
 #: nostr/ui/standup_handoff.py:654
 #, python-brace-format
 msgid "{count} picture"
@@ -480,7 +534,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: file_facts.py:215
-#: main_window.py:1935
+#: main_window.py:1951
 #, python-brace-format
 msgid "{minutes} min read"
 msgid_plural "{minutes} min read"
@@ -513,7 +567,7 @@ msgid "{label}: {value}"
 msgstr ""
 
 #: file_kinds.py:152
-#: media_files.py:113
+#: media_files.py:114
 #: nostr/ui/media_library_dialog.py:1416
 msgid "File"
 msgstr ""
@@ -526,17 +580,17 @@ msgid "Note"
 msgstr ""
 
 #: file_kinds.py:136
-#: media_files.py:112
+#: media_files.py:113
 msgid "Text File"
 msgstr ""
 
 #: file_kinds.py:138
-#: media_files.py:110
+#: media_files.py:111
 msgid "PDF Document"
 msgstr ""
 
 #: file_kinds.py:149
-#: media_files.py:112
+#: media_files.py:113
 msgid "EPUB Book"
 msgstr ""
 
@@ -546,73 +600,82 @@ msgstr ""
 
 #: file_kinds.py:160
 #: file_kinds.py:160
-#: main_window.py:2459
+msgid "LaTeX Document"
+msgstr ""
+
+#: file_kinds.py:161
+msgid "BibTeX Bibliography"
+msgstr ""
+
+#: file_kinds.py:162
+#: file_kinds.py:162
+#: main_window.py:2492
 msgid "Plain Text"
 msgstr ""
 
-#: file_kinds.py:161
-#: file_kinds.py:161
+#: file_kinds.py:163
+#: file_kinds.py:163
 msgid "HTML Document"
 msgstr ""
 
-#: file_kinds.py:162
-#: file_kinds.py:162
+#: file_kinds.py:164
+#: file_kinds.py:164
 msgid "Excel Spreadsheet"
 msgstr ""
 
-#: file_kinds.py:163
+#: file_kinds.py:165
 msgid "Excel Spreadsheet (Old Format)"
 msgstr ""
 
-#: file_kinds.py:164
+#: file_kinds.py:166
 msgid "OpenDocument Spreadsheet"
 msgstr ""
 
-#: file_kinds.py:164
+#: file_kinds.py:166
 msgid "Numbers Spreadsheet"
 msgstr ""
 
-#: file_kinds.py:165
+#: file_kinds.py:167
 msgid "CSV Spreadsheet"
 msgstr ""
 
-#: file_kinds.py:165
+#: file_kinds.py:167
 msgid "TSV Spreadsheet"
 msgstr ""
 
-#: file_kinds.py:166
+#: file_kinds.py:168
 msgid "Word Document"
 msgstr ""
 
-#: file_kinds.py:166
+#: file_kinds.py:168
 msgid "Word Document (Old Format)"
 msgstr ""
 
-#: file_kinds.py:167
+#: file_kinds.py:169
 msgid "OpenDocument Text"
 msgstr ""
 
-#: file_kinds.py:167
+#: file_kinds.py:169
 msgid "RTF Document"
 msgstr ""
 
-#: file_kinds.py:168
+#: file_kinds.py:170
 msgid "Pages Document"
 msgstr ""
 
-#: file_kinds.py:169
+#: file_kinds.py:171
 msgid "PowerPoint Presentation"
 msgstr ""
 
-#: file_kinds.py:170
+#: file_kinds.py:172
 msgid "PowerPoint Presentation (Old Format)"
 msgstr ""
 
-#: file_kinds.py:171
+#: file_kinds.py:173
 msgid "OpenDocument Presentation"
 msgstr ""
 
-#: file_kinds.py:171
+#: file_kinds.py:173
 msgid "Keynote Presentation"
 msgstr ""
 
@@ -740,7 +803,7 @@ msgid "Locked"
 msgstr ""
 
 #: file_list.py:1875
-#: main_window.py:4686
+#: main_window.py:4730
 #: password_alert.py:135
 #: update_flow.py:143
 #: update_flow.py:155
@@ -761,15 +824,15 @@ msgstr ""
 
 #: file_list.py:1908
 #: library_sidebar.py:784
-#: main_window.py:2832
+#: main_window.py:2865
 msgid "Rename…"
 msgstr ""
 
 #: file_list.py:1909
 #: library_actions.py:189
 #: library_sidebar.py:785
-#: main_window.py:3998
-#: main_window.py:2836
+#: main_window.py:4037
+#: main_window.py:2869
 msgid "Move to Trash"
 msgstr ""
 
@@ -783,7 +846,7 @@ msgid "Nothing of this kind is here."
 msgstr ""
 
 #: file_list.py:1877
-#: main_window.py:2842
+#: main_window.py:2875
 #: quick_look.py:87
 #: nostr/ui/media_library_dialog.py:774
 #: nostr/ui/media_preview.py:51
@@ -807,8 +870,8 @@ msgid "Insert into Note"
 msgstr ""
 
 #: file_list.py:1894
-#: main_window.py:2846
-#: main_window.py:3941
+#: main_window.py:2879
+#: main_window.py:3980
 msgid "Open as Text"
 msgstr ""
 
@@ -819,7 +882,7 @@ msgid "Import as Note"
 msgstr ""
 
 #: file_list.py:1901
-#: main_window.py:2834
+#: main_window.py:2867
 #: sheet_tab.py:2763
 msgid "Duplicate"
 msgstr ""
@@ -960,7 +1023,7 @@ msgstr ""
 #: folder_library.py:516
 #: folder_library.py:516
 #: library_sidebar.py:774
-#: main_window.py:2829
+#: main_window.py:2862
 msgid "New Folder"
 msgstr ""
 
@@ -1022,7 +1085,7 @@ msgid "Format"
 msgstr ""
 
 #: format_toolbar.py:287
-#: main_window.py:3213
+#: main_window.py:3250
 #: selection_bar.py:110
 msgid "Style"
 msgstr ""
@@ -1034,8 +1097,8 @@ msgstr ""
 
 #: format_toolbar.py:315
 #: format_toolbar.py:316
-#: slash_menu.py:167
-#: slash_menu.py:175
+#: slash_menu.py:168
+#: slash_menu.py:176
 #: nostr/ui/media_library_dialog.py:436
 #: nostr/ui/media_library_dialog.py:769
 #: nostr/ui/reference_popover.py:78
@@ -1043,7 +1106,7 @@ msgid "Insert"
 msgstr ""
 
 #: format_toolbar.py:337
-#: main_window.py:2360
+#: main_window.py:2385
 #: selection_bar.py:132
 msgid "Body"
 msgstr ""
@@ -1055,8 +1118,8 @@ msgid "{command} ({keys})"
 msgstr ""
 
 #: format_toolbar.py:289
-#: main_window.py:8095
-#: main_window.py:2171
+#: main_window.py:8178
+#: main_window.py:2190
 #: selection_bar.py:112
 msgctxt "paragraph style"
 msgid "Mixed"
@@ -1073,7 +1136,7 @@ msgid "{date} at {time}"
 msgstr ""
 
 #: i18n.py:382
-#: main_window.py:2312
+#: main_window.py:2337
 msgid "Settings…"
 msgstr ""
 
@@ -1098,7 +1161,7 @@ msgid "The item could not be changed."
 msgstr ""
 
 #: library_actions.py:135
-#: main_window.py:3934
+#: main_window.py:3973
 #: sheet_tab.py:2761
 msgid "Rename"
 msgstr ""
@@ -1115,7 +1178,7 @@ msgid "Remove"
 msgstr ""
 
 #: library_actions.py:179
-#: main_window.py:3993
+#: main_window.py:4032
 msgid "Move to Recycle Bin"
 msgstr ""
 
@@ -1145,8 +1208,8 @@ msgid "Some of the items could not be copied."
 msgstr ""
 
 #: library_actions.py:342
-#: main_window.py:4022
-#: main_window.py:4069
+#: main_window.py:4061
+#: main_window.py:4107
 msgid "Rename File"
 msgstr ""
 
@@ -1169,12 +1232,12 @@ msgid "Other…"
 msgstr ""
 
 #: library_actions.py:174
-#: main_window.py:3992
+#: main_window.py:4031
 msgid "You can restore it from the Recycle Bin until you empty it."
 msgstr ""
 
 #: library_actions.py:184
-#: main_window.py:3997
+#: main_window.py:4036
 msgid "You can restore it from the Trash until you empty it."
 msgstr ""
 
@@ -1244,7 +1307,7 @@ msgid "Couldn't make a note"
 msgstr ""
 
 #: library_actions.py:171
-#: main_window.py:3991
+#: main_window.py:4030
 #, python-brace-format
 msgid "Move “{name}” to the Recycle Bin?"
 msgstr ""
@@ -1264,7 +1327,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: library_actions.py:181
-#: main_window.py:3996
+#: main_window.py:4035
 #, python-brace-format
 msgid "Move “{name}” to the Trash?"
 msgstr ""
@@ -1412,7 +1475,7 @@ msgid "Hide File List"
 msgstr ""
 
 #: library_window.py:483
-#: main_window.py:2818
+#: main_window.py:2851
 msgid "Show File List"
 msgstr ""
 
@@ -1511,143 +1574,143 @@ msgstr ""
 msgid "Only web addresses, email addresses and Nostr links can be links."
 msgstr ""
 
-#: main_window.py:359
+#: main_window.py:364
 msgid "Your document is still open. Use Save As to choose another place."
 msgstr ""
 
-#: main_window.py:401
-#: main_window.py:10829
+#: main_window.py:406
+#: main_window.py:10934
 msgid "Your changes will be lost if you don’t save them."
 msgstr ""
 
-#: main_window.py:6835
+#: main_window.py:6910
 msgid "This picture couldn’t be shown: there is no room for a temporary copy of it. Free some space on your disk and try again."
 msgstr ""
 
-#: main_window.py:7397
+#: main_window.py:7480
 msgid "Move MyEditor to Applications"
 msgstr ""
 
-#: main_window.py:8521
+#: main_window.py:8606
 msgid "cropped"
 msgstr ""
 
-#: main_window.py:10803
+#: main_window.py:10908
 msgid "If you close the document now, the upload goes on to your media library, but the document doesn’t keep it."
 msgstr ""
 
-#: main_window.py:568
-#: main_window.py:569
+#: main_window.py:573
+#: main_window.py:574
 msgid "New Tab"
 msgstr ""
 
-#: main_window.py:602
+#: main_window.py:607
 msgid "Try Backing Up Again"
 msgstr ""
 
-#: main_window.py:617
+#: main_window.py:622
 #: nostr/ui/membership_window.py:975
 msgid "Open Media Library"
 msgstr ""
 
-#: main_window.py:1704
-#: main_window.py:1715
-#: main_window.py:3918
-#: main_window.py:3086
+#: main_window.py:1711
+#: main_window.py:1722
+#: main_window.py:3957
+#: main_window.py:3119
 msgid "Welcome"
 msgstr ""
 
-#: main_window.py:1740
+#: main_window.py:1747
 msgid "Untitled draft"
 msgstr ""
 
-#: main_window.py:2331
+#: main_window.py:2356
 msgid "Underlining is kept in HTML documents only."
 msgstr ""
 
-#: main_window.py:2521
+#: main_window.py:2554
 msgid "Move photo left"
 msgstr ""
 
-#: main_window.py:2522
+#: main_window.py:2555
 msgid "Move photo right"
 msgstr ""
 
-#: main_window.py:2523
+#: main_window.py:2556
 msgid "Move photo up"
 msgstr ""
 
-#: main_window.py:2524
+#: main_window.py:2557
 msgid "Move photo down"
 msgstr ""
 
-#: main_window.py:2664
+#: main_window.py:2697
 msgctxt "background"
 msgid "None"
 msgstr ""
 
-#: main_window.py:2665
+#: main_window.py:2698
 msgctxt "background"
 msgid "Lines"
 msgstr ""
 
-#: main_window.py:2666
+#: main_window.py:2699
 msgctxt "background"
 msgid "Dashed"
 msgstr ""
 
-#: main_window.py:2667
+#: main_window.py:2700
 msgctxt "background"
 msgid "Dots"
 msgstr ""
 
-#: main_window.py:2668
+#: main_window.py:2701
 msgctxt "background"
 msgid "Grid"
 msgstr ""
 
-#: main_window.py:3114
+#: main_window.py:3147
 msgid "&File"
 msgstr ""
 
-#: main_window.py:3128
+#: main_window.py:3161
 msgid "Recent Files"
 msgstr ""
 
-#: main_window.py:3144
+#: main_window.py:3180
 msgid "R Markdown"
 msgstr ""
 
-#: main_window.py:3153
+#: main_window.py:3189
 msgid "&Edit"
 msgstr ""
 
-#: main_window.py:3164
+#: main_window.py:3200
 msgctxt "menu"
 msgid "Find"
 msgstr ""
 
-#: main_window.py:3172
+#: main_window.py:3208
 msgid "Spelling"
 msgstr ""
 
-#: main_window.py:3179
+#: main_window.py:3215
 msgid "Substitutions"
 msgstr ""
 
-#: main_window.py:3181
+#: main_window.py:3217
 msgid "Speech"
 msgstr ""
 
-#: main_window.py:3195
+#: main_window.py:3231
 msgid "&Insert"
 msgstr ""
 
-#: main_window.py:3212
+#: main_window.py:3249
 msgid "F&ormat"
 msgstr ""
 
-#: main_window.py:3251
+#: main_window.py:3288
 #: photo_group_menu.py:101
 #: photo_group_pointer.py:134
 #: photo_group_pointer.py:624
@@ -1656,334 +1719,334 @@ msgstr ""
 msgid "Photo"
 msgstr ""
 
-#: main_window.py:3260
+#: main_window.py:3297
 msgid "Sheet"
 msgstr ""
 
-#: main_window.py:3269
+#: main_window.py:3306
 msgid "&View"
 msgstr ""
 
-#: main_window.py:3290
+#: main_window.py:3327
 msgid "Appearance"
 msgstr ""
 
-#: main_window.py:3300
+#: main_window.py:3337
 msgid "Background"
 msgstr ""
 
-#: main_window.py:3308
-#: main_window.py:3177
+#: main_window.py:3345
+#: main_window.py:3213
 #: nostr/ui/article_details_panel.py:246
 msgid "Language"
 msgstr ""
 
-#: main_window.py:3365
+#: main_window.py:3402
 msgid "&Help"
 msgstr ""
 
-#: main_window.py:3393
+#: main_window.py:3430
 msgid "Clear Recent Files"
 msgstr ""
 
-#: main_window.py:3697
-#: main_window.py:2655
+#: main_window.py:3736
+#: main_window.py:2688
 msgid "Paper Mode"
 msgstr ""
 
-#: main_window.py:3730
-#: main_window.py:2909
+#: main_window.py:3769
+#: main_window.py:2942
 #: nostr/ui/article_details_panel.py:140
 #: nostr/ui/article_details_panel.py:185
 msgid "Article Details"
 msgstr ""
 
-#: main_window.py:3733
-#: main_window.py:2941
-#: main_window.py:3766
-#: main_window.py:3766
+#: main_window.py:3772
+#: main_window.py:2974
+#: main_window.py:3805
+#: main_window.py:3805
 #: nostr/ui/drafts_panel.py:1510
 #: nostr/ui/drafts_panel.py:1148
 msgid "Drafts"
 msgstr ""
 
-#: main_window.py:3947
+#: main_window.py:3986
 msgid "Delete File..."
 msgstr ""
 
-#: main_window.py:3994
+#: main_window.py:4033
 #, python-brace-format
 msgid "Couldn't move “{name}” to the Recycle Bin"
 msgstr ""
 
-#: main_window.py:3999
+#: main_window.py:4038
 #, python-brace-format
 msgid "Couldn't move “{name}” to the Trash"
 msgstr ""
 
-#: main_window.py:4022
-#: main_window.py:4069
+#: main_window.py:4061
+#: main_window.py:4107
 msgid "New filename:"
 msgstr ""
 
-#: main_window.py:4655
+#: main_window.py:4699
 msgid "Insert Image"
 msgstr ""
 
-#: main_window.py:5233
+#: main_window.py:5277
 #, python-brace-format
 msgid "Upload {count} file to save the draft?"
 msgid_plural "Upload {count} files to save the draft?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5235
+#: main_window.py:5279
 #, python-brace-format
 msgid "“{name}” is on this computer only. Your draft is encrypted, the file on your media servers is not: anyone with its link can view it."
 msgid_plural "{count} files are on this computer only. Your draft is encrypted, the files on your media servers are not: anyone with a link can view them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5241
+#: main_window.py:5285
 msgid "Upload and Save"
 msgstr ""
 
-#: main_window.py:5243
+#: main_window.py:5287
 #, python-brace-format
 msgid "Upload {count} file to publish?"
 msgid_plural "Upload {count} files to publish?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5245
+#: main_window.py:5289
 #, python-brace-format
 msgid "“{name}” is on this computer only. Readers see it once it is on your media servers, where anyone with its link can view it."
 msgid_plural "{count} files are on this computer only. Readers see them once they are on your media servers, where anyone with a link can view them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5250
+#: main_window.py:5294
 msgid "Upload and Publish"
 msgstr ""
 
-#: main_window.py:5475
+#: main_window.py:5519
 msgid "This document becomes R Markdown text, which R and RStudio read. Bold, links, lists and pictures are written as Markdown. The tab then shows that text, and Undo can’t bring the formatted view back. The original file stays as it is."
 msgstr ""
 
-#: main_window.py:5480
+#: main_window.py:5524
 msgid "This document becomes R Markdown text, which R and RStudio read. Bold, links, lists and pictures are written as Markdown. The tab then shows that text, and Undo can’t bring the formatted view back."
 msgstr ""
 
-#: main_window.py:5515
+#: main_window.py:5559
 msgid "Markdown can’t keep colors, highlights and underlines. Bold, italic, links and pictures stay."
 msgstr ""
 
-#: main_window.py:5621
+#: main_window.py:5674
 #: sheet_window.py:188
 #: nostr/ui/media_library_dialog.py:947
 msgid "Save As"
 msgstr ""
 
-#: main_window.py:5847
+#: main_window.py:5919
 msgid "Loading the document’s pictures…"
 msgstr ""
 
-#: main_window.py:5939
+#: main_window.py:6012
 msgid "Save Without It"
 msgstr ""
 
-#: main_window.py:5941
+#: main_window.py:6014
 msgid "Some article details can’t be saved in the file"
 msgstr ""
 
-#: main_window.py:5942
+#: main_window.py:6015
 msgid "Save Without Them"
 msgstr ""
 
-#: main_window.py:6979
+#: main_window.py:7060
 msgid "Print Preview"
 msgstr ""
 
-#: main_window.py:7047
+#: main_window.py:7130
 msgid "Knitting…"
 msgstr ""
 
-#: main_window.py:7072
+#: main_window.py:7155
 msgid "Knit failed."
 msgstr ""
 
-#: main_window.py:7441
+#: main_window.py:7524
 msgid "Your documents stay where they are."
 msgstr ""
 
-#: main_window.py:7565
+#: main_window.py:7648
 msgid "Save your changes before updating?"
 msgstr ""
 
-#: main_window.py:7992
+#: main_window.py:8075
 msgid "Stop Dictation"
 msgstr ""
 
-#: main_window.py:8025
-#: main_window.py:2302
+#: main_window.py:8108
+#: main_window.py:2327
 msgid "Start Dictation…"
 msgstr ""
 
-#: main_window.py:9218
+#: main_window.py:9321
 msgid "This document is too large to keep a backup of."
 msgstr ""
 
-#: main_window.py:9561
-#: main_window.py:2986
+#: main_window.py:9666
+#: main_window.py:3019
 msgid "EINUNDZWANZIG Membership…"
 msgstr ""
 
-#: main_window.py:9573
+#: main_window.py:9678
 msgid "Add Account…"
 msgstr ""
 
-#: main_window.py:9576
-#: main_window.py:3014
+#: main_window.py:9681
+#: main_window.py:3047
 #: nostr/account_controller.py:490
 #: nostr/account_controller.py:496
 msgid "Sign Out"
 msgstr ""
 
-#: main_window.py:9852
+#: main_window.py:9957
 msgid "Your media server list is shared."
 msgstr ""
 
-#: main_window.py:9853
+#: main_window.py:9958
 msgid "Other apps already have this list."
 msgstr ""
 
-#: main_window.py:9854
+#: main_window.py:9959
 msgid "Your current list couldn’t be read, so nothing was changed. Try again later."
 msgstr ""
 
-#: main_window.py:10170
-#: main_window.py:10163
+#: main_window.py:10275
+#: main_window.py:10268
 msgid "Signing Out…"
 msgstr ""
 
-#: main_window.py:10620
+#: main_window.py:10725
 msgid "Insert Audio or Video"
 msgstr ""
 
-#: main_window.py:10786
+#: main_window.py:10891
 msgid "Quitting now stops copying it to your other media servers. It’s already in your Media Library."
 msgid_plural "Quitting now stops copying them to your other media servers. They’re already in your Media Library."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10794
+#: main_window.py:10899
 msgid "Quitting now stops the upload, and the file isn’t added to your Media Library."
 msgid_plural "Quitting now stops the uploads, and the files aren’t added to your Media Library."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10799
+#: main_window.py:10904
 msgid "Quitting now stops every upload: the documents won’t hold their files, and your Media Library won’t get its new ones."
 msgstr ""
 
-#: main_window.py:10802
+#: main_window.py:10907
 msgid "Quitting now stops the upload, and the document won’t hold the file."
 msgstr ""
 
-#: main_window.py:10918
+#: main_window.py:11023
 msgid "On this computer only. Publishing uploads it to your media servers."
 msgstr ""
 
-#: main_window.py:11747
+#: main_window.py:11852
 msgid "Your article is published."
 msgstr ""
 
-#: main_window.py:11747
+#: main_window.py:11852
 msgid "Your note is published."
 msgstr ""
 
-#: main_window.py:12327
+#: main_window.py:12432
 msgid "Drafts are saved on your usual relays again."
 msgstr ""
 
-#: main_window.py:12415
+#: main_window.py:12520
 msgid "Trying again. Approve the request in your signer app…"
 msgstr ""
 
-#: main_window.py:12475
-#: main_window.py:2305
-#: main_window.py:8291
+#: main_window.py:12580
+#: main_window.py:2330
+#: main_window.py:8374
 #: nostr/ui/media_library_dialog.py:787
 #: nostr/ui/media_library_dialog.py:1035
 #: nostr/ui/published_view.py:758
 msgid "Delete"
 msgstr ""
 
-#: main_window.py:12598
+#: main_window.py:12703
 msgid "Your draft wasn’t deleted"
 msgstr ""
 
-#: main_window.py:12599
+#: main_window.py:12704
 msgid "Some drafts weren’t deleted"
 msgstr ""
 
-#: main_window.py:12599
+#: main_window.py:12704
 msgid "Your drafts weren’t deleted"
 msgstr ""
 
-#: main_window.py:13255
+#: main_window.py:13360
 msgid "Already saving this draft - wait for it to finish."
 msgstr ""
 
-#: main_window.py:13318
+#: main_window.py:13423
 msgid "(unknown account)"
 msgstr ""
 
-#: main_window.py:1422
+#: main_window.py:1429
 msgid "Ignore Spelling"
 msgstr ""
 
-#: main_window.py:1422
+#: main_window.py:1429
 msgid "Ignore All"
 msgstr ""
 
-#: main_window.py:1424
+#: main_window.py:1431
 msgid "Learn Spelling"
 msgstr ""
 
-#: main_window.py:1424
+#: main_window.py:1431
 msgid "Add to Dictionary"
 msgstr ""
 
-#: main_window.py:2183
+#: main_window.py:2202
 msgid "Mark as Unchecked"
 msgstr ""
 
-#: main_window.py:2185
-#: main_window.py:2411
+#: main_window.py:2204
+#: main_window.py:2436
 msgid "Mark as Checked"
 msgstr ""
 
-#: main_window.py:2189
+#: main_window.py:2208
 msgid "Go to Mark"
 msgstr ""
 
-#: main_window.py:2190
-#: main_window.py:2416
+#: main_window.py:2209
+#: main_window.py:2441
 msgid "Go to Note"
 msgstr ""
 
-#: main_window.py:2194
+#: main_window.py:2213
 msgid "Edit Link…"
 msgstr ""
 
-#: main_window.py:2194
-#: main_window.py:2434
+#: main_window.py:2213
+#: main_window.py:2459
 msgid "Add Link…"
 msgstr ""
 
-#: main_window.py:2205
-#: main_window.py:3766
+#: main_window.py:2224
+#: main_window.py:3805
 #: nostr/imports/workspace.py:46
 #: nostr/ui/drafts_panel.py:667
 #: nostr/ui/imports_window.py:509
@@ -1993,12 +2056,12 @@ msgstr ""
 msgid "New"
 msgstr ""
 
-#: main_window.py:2208
+#: main_window.py:2227
 msgid "Open…"
 msgstr ""
 
-#: main_window.py:2211
-#: main_window.py:405
+#: main_window.py:2230
+#: main_window.py:410
 #: nostr/ui/draft_relays_sheet.py:590
 #: nostr/ui/profile_window.py:411
 #: nostr/ui/save_destination_dialog.py:230
@@ -2006,8 +2069,8 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: main_window.py:2217
-#: main_window.py:6056
+#: main_window.py:2236
+#: main_window.py:6129
 #: sheet_tab.py:1199
 #: sheet_tab.py:1200
 #: sheet_window.py:140
@@ -2016,193 +2079,199 @@ msgstr ""
 msgid "Save As…"
 msgstr ""
 
-#: main_window.py:2221
+#: main_window.py:2240
 msgid "Revert to Saved…"
 msgstr ""
 
-#: main_window.py:2225
-#: main_window.py:6278
+#: main_window.py:2244
+#: main_window.py:6353
 msgid "Set Password…"
 msgstr ""
 
-#: main_window.py:2230
+#: main_window.py:2249
 msgid "Page Setup…"
 msgstr ""
 
-#: main_window.py:2235
+#: main_window.py:2254
 msgid "Print…"
 msgstr ""
 
-#: main_window.py:2240
+#: main_window.py:2259
 msgid "Print Preview…"
 msgstr ""
 
-#: main_window.py:2245
+#: main_window.py:2264
+#: latex/pages.py:61
+#: latex/window.py:133
+msgid "Make PDF"
+msgstr ""
+
+#: main_window.py:2270
 msgid "Knit to HTML"
 msgstr ""
 
-#: main_window.py:2248
+#: main_window.py:2273
 msgid "Knit to PDF"
 msgstr ""
 
-#: main_window.py:2250
+#: main_window.py:2275
 msgid "R Markdown Toolchain…"
 msgstr ""
 
-#: main_window.py:2257
-#: main_window.py:7831
+#: main_window.py:2282
+#: main_window.py:7914
 #: tab_row.py:156
 #: tab_row.py:157
 msgid "Close Tab"
 msgstr ""
 
-#: main_window.py:2260
+#: main_window.py:2285
 msgid "Quit"
 msgstr ""
 
-#: main_window.py:2280
+#: main_window.py:2305
 msgid "Paste and Match Style"
 msgstr ""
 
-#: main_window.py:2288
+#: main_window.py:2313
 msgid "Start Speaking"
 msgstr ""
 
-#: main_window.py:2291
+#: main_window.py:2316
 msgid "Stop Speaking"
 msgstr ""
 
-#: main_window.py:2307
+#: main_window.py:2332
 #: nostr/ui/imports_window.py:887
 msgid "Select All"
 msgstr ""
 
-#: main_window.py:2342
+#: main_window.py:2367
 msgid "Inline Code"
 msgstr ""
 
-#: main_window.py:2361
+#: main_window.py:2386
 msgid "Heading 1"
 msgstr ""
 
-#: main_window.py:2362
+#: main_window.py:2387
 msgid "Heading 2"
 msgstr ""
 
-#: main_window.py:2363
+#: main_window.py:2388
 msgid "Heading 3"
 msgstr ""
 
-#: main_window.py:2381
+#: main_window.py:2406
 msgid "Bigger"
 msgstr ""
 
-#: main_window.py:2384
+#: main_window.py:2409
 msgid "Smaller"
 msgstr ""
 
-#: main_window.py:2390
+#: main_window.py:2415
 msgid "Bulleted List"
 msgstr ""
 
-#: main_window.py:2395
+#: main_window.py:2420
 msgid "Numbered List"
 msgstr ""
 
-#: main_window.py:2482
+#: main_window.py:2515
 msgid "Image…"
 msgstr ""
 
-#: main_window.py:2489
+#: main_window.py:2522
 msgid "Table…"
 msgstr ""
 
-#: main_window.py:2556
+#: main_window.py:2589
 msgid "Remove Color"
 msgstr ""
 
-#: main_window.py:2562
+#: main_window.py:2595
 msgid "Find…"
 msgstr ""
 
-#: main_window.py:2568
+#: main_window.py:2601
 msgid "Find and Replace…"
 msgstr ""
 
-#: main_window.py:2572
+#: main_window.py:2605
 msgid "Find Next"
 msgstr ""
 
-#: main_window.py:2576
+#: main_window.py:2609
 msgid "Find Previous"
 msgstr ""
 
-#: main_window.py:2583
+#: main_window.py:2616
 msgid "Use Selection for Find"
 msgstr ""
 
-#: main_window.py:2627
+#: main_window.py:2660
 msgctxt "appearance"
 msgid "Automatic"
 msgstr ""
 
-#: main_window.py:2628
+#: main_window.py:2661
 msgctxt "appearance"
 msgid "Light"
 msgstr ""
 
-#: main_window.py:2629
+#: main_window.py:2662
 msgctxt "appearance"
 msgid "Dark"
 msgstr ""
 
-#: main_window.py:2638
-#: main_window.py:8688
+#: main_window.py:2671
+#: main_window.py:8773
 msgid "Switch to Dark Appearance"
 msgstr ""
 
-#: main_window.py:2643
-#: main_window.py:8688
+#: main_window.py:2676
+#: main_window.py:8773
 msgid "Switch to Light Appearance"
 msgstr ""
 
-#: main_window.py:2645
+#: main_window.py:2678
 msgid "Show Line Numbers"
 msgstr ""
 
-#: main_window.py:2649
+#: main_window.py:2682
 msgid "Syntax Highlighting"
 msgstr ""
 
-#: main_window.py:2691
-#: main_window.py:1368
+#: main_window.py:2724
+#: main_window.py:1375
 msgid "System Language"
 msgstr ""
 
-#: main_window.py:2713
+#: main_window.py:2746
 msgid "Check Spelling While Typing"
 msgstr ""
 
-#: main_window.py:2721
+#: main_window.py:2754
 msgid "Markdown Shortcuts"
 msgstr ""
 
-#: main_window.py:2732
+#: main_window.py:2765
 msgid "Write"
 msgstr ""
 
-#: main_window.py:2738
+#: main_window.py:2771
 #: quick_look.py:39
-#: nostr/preview.py:807
+#: nostr/preview.py:818
 #: nostr/ui/publish_article_dialog.py:140
 msgid "Preview"
 msgstr ""
 
-#: main_window.py:2744
+#: main_window.py:2777
 msgid "Split"
 msgstr ""
 
-#: main_window.py:2771
+#: main_window.py:2804
 #: media_tabs.py:119
 #: media_tabs.py:170
 #: media_tabs.py:171
@@ -2210,7 +2279,7 @@ msgstr ""
 msgid "Zoom In"
 msgstr ""
 
-#: main_window.py:2776
+#: main_window.py:2809
 #: media_tabs.py:121
 #: media_tabs.py:160
 #: media_tabs.py:161
@@ -2218,82 +2287,82 @@ msgstr ""
 msgid "Zoom Out"
 msgstr ""
 
-#: main_window.py:2782
+#: main_window.py:2815
 #: media_tabs.py:123
 msgid "Actual Size"
 msgstr ""
 
-#: main_window.py:2788
+#: main_window.py:2821
 msgid "Use Monospace Font for Writing"
 msgstr ""
 
-#: main_window.py:2791
+#: main_window.py:2824
 msgid "Show Toolbar"
 msgstr ""
 
-#: main_window.py:2796
+#: main_window.py:2829
 msgid "Highlight Current Line"
 msgstr ""
 
-#: main_window.py:2805
-#: main_window.py:8770
+#: main_window.py:2838
+#: main_window.py:8855
 msgid "Enter Full Screen"
 msgstr ""
 
-#: main_window.py:2812
-#: main_window.py:7840
+#: main_window.py:2845
+#: main_window.py:7923
 #: nostr/ui/imports_window.py:1475
 msgid "Show Sidebar"
 msgstr ""
 
-#: main_window.py:2849
+#: main_window.py:2882
 msgid "Add Folder to Sidebar…"
 msgstr ""
 
-#: main_window.py:2860
+#: main_window.py:2893
 msgid "Publish as Note…"
 msgstr ""
 
-#: main_window.py:2865
+#: main_window.py:2898
 msgid "Publish as Article…"
 msgstr ""
 
-#: main_window.py:2871
+#: main_window.py:2904
 #: nostr/ui/submissions_view.py:387
 msgid "Submit to a Publication…"
 msgstr ""
 
-#: main_window.py:2878
+#: main_window.py:2911
 #: nostr/ui/cover_field.py:457
 msgid "Media Library…"
 msgstr ""
 
-#: main_window.py:2885
+#: main_window.py:2918
 msgid "Insert from Media Library…"
 msgstr ""
 
-#: main_window.py:2894
+#: main_window.py:2927
 msgid "Insert Mention…"
 msgstr ""
 
-#: main_window.py:2900
+#: main_window.py:2933
 msgid "Insert Note or Article…"
 msgstr ""
 
-#: main_window.py:2918
+#: main_window.py:2951
 msgid "Write in Another Language…"
 msgstr ""
 
-#: main_window.py:2925
+#: main_window.py:2958
 #: multilingual_authoring.py:1140
 msgid "Show Reference"
 msgstr ""
 
-#: main_window.py:2933
+#: main_window.py:2966
 msgid "Insert Audio or Video…"
 msgstr ""
 
-#: main_window.py:2946
+#: main_window.py:2979
 #: nostr/standup/following.py:107
 #: nostr/standup/following.py:109
 #: nostr/standup/following.py:111
@@ -2304,168 +2373,168 @@ msgstr ""
 msgid "Published"
 msgstr ""
 
-#: main_window.py:2955
+#: main_window.py:2988
 #: nostr/ui/submission_detail.py:165
 #: nostr/ui/submissions_view.py:72
 #: nostr/ui/submissions_view.py:140
 msgid "Submissions"
 msgstr ""
 
-#: main_window.py:2963
+#: main_window.py:2996
 #: nostr/ui/drafts_panel.py:1153
 msgid "Refresh Drafts"
 msgstr ""
 
-#: main_window.py:2971
+#: main_window.py:3004
 #: nostr/ui/drafts_panel.py:1301
 msgid "Draft Relays…"
 msgstr ""
 
-#: main_window.py:2977
+#: main_window.py:3010
 msgid "Imports…"
 msgstr ""
 
-#: main_window.py:2990
-#: main_window.py:9542
-#: main_window.py:9681
+#: main_window.py:3023
+#: main_window.py:9647
+#: main_window.py:9786
 msgid "Create Account…"
 msgstr ""
 
-#: main_window.py:2994
-#: main_window.py:9544
-#: main_window.py:9682
+#: main_window.py:3027
+#: main_window.py:9649
+#: main_window.py:9787
 #: nostr/ui/membership_window.py:347
 msgid "Connect Signer App…"
 msgstr ""
 
-#: main_window.py:2998
-#: main_window.py:9546
+#: main_window.py:3031
+#: main_window.py:9651
 msgid "Restore Account…"
 msgstr ""
 
-#: main_window.py:3002
-#: main_window.py:9568
-#: main_window.py:7454
+#: main_window.py:3035
+#: main_window.py:9673
+#: main_window.py:7537
 msgid "Back Up Account…"
 msgstr ""
 
-#: main_window.py:3006
-#: main_window.py:9570
+#: main_window.py:3039
+#: main_window.py:9675
 msgid "Move Key to Signer App…"
 msgstr ""
 
-#: main_window.py:3010
-#: main_window.py:9565
+#: main_window.py:3043
+#: main_window.py:9670
 #: nostr/ui/standup_submit_sheet.py:258
 msgid "Edit Profile…"
 msgstr ""
 
-#: main_window.py:3038
+#: main_window.py:3071
 msgid "Show Next Tab"
 msgstr ""
 
-#: main_window.py:3042
+#: main_window.py:3075
 msgid "Show Previous Tab"
 msgstr ""
 
-#: main_window.py:3049
+#: main_window.py:3082
 msgid "Go to Last Tab"
 msgstr ""
 
-#: main_window.py:3057
+#: main_window.py:3090
 msgid "Show All Tabs"
 msgstr ""
 
-#: main_window.py:3062
+#: main_window.py:3095
 msgid "Next Pane"
 msgstr ""
 
-#: main_window.py:3065
+#: main_window.py:3098
 msgid "Previous Pane"
 msgstr ""
 
-#: main_window.py:3089
+#: main_window.py:3122
 #: shortcuts_dialog.py:449
 #: shortcuts_dialog.py:467
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: main_window.py:3092
+#: main_window.py:3125
 msgid "Installation Help"
 msgstr ""
 
-#: main_window.py:3094
+#: main_window.py:3127
 msgid "Check for Updates…"
 msgstr ""
 
-#: main_window.py:3097
+#: main_window.py:3130
 msgid "Uninstall MyEditor…"
 msgstr ""
 
-#: main_window.py:3100
+#: main_window.py:3133
 msgid "Show Log Files"
 msgstr ""
 
-#: main_window.py:3113
+#: main_window.py:3146
 msgid "More Menus"
 msgstr ""
 
-#: main_window.py:3355
+#: main_window.py:3392
 msgid "Window"
 msgstr ""
 
-#: main_window.py:3937
+#: main_window.py:3976
 msgid "Save the file first before renaming"
 msgstr ""
 
-#: main_window.py:3950
+#: main_window.py:3989
 msgid "No file on disk to delete"
 msgstr ""
 
-#: main_window.py:4658
-#: main_window.py:5063
-#: main_window.py:11879
-#: main_window.py:5044
-#: media_files.py:109
+#: main_window.py:4702
+#: main_window.py:5107
+#: main_window.py:11984
+#: main_window.py:5088
+#: media_files.py:110
 #: nostr/ui/media_library_dialog.py:1416
 msgid "Image"
 msgstr ""
 
-#: main_window.py:5488
+#: main_window.py:5532
 msgid "Save as R Markdown?"
 msgstr ""
 
-#: main_window.py:5517
+#: main_window.py:5561
 msgid "Save Without Colors"
 msgstr ""
 
-#: main_window.py:5518
+#: main_window.py:5562
 msgid "Removes them from this document too. You can undo this."
 msgstr ""
 
-#: main_window.py:5522
+#: main_window.py:5566
 msgid "RTF can’t keep pictures. Text, formatting and colors stay."
 msgstr ""
 
-#: main_window.py:5544
+#: main_window.py:5588
 msgid ""
 "Saves all colors, bold, italic and formatting.\n"
 "Best choice for editing in this editor."
 msgstr ""
 
-#: main_window.py:5558
+#: main_window.py:5602
 msgid "PDFs open read-only; there is nothing to save."
 msgstr ""
 
-#: main_window.py:5562
+#: main_window.py:5606
 msgid "This file is shown read-only; there is nothing to save."
 msgstr ""
 
-#: main_window.py:5845
+#: main_window.py:5917
 msgid "Another export is still loading its pictures."
 msgstr ""
 
-#: main_window.py:5960
+#: main_window.py:6033
 #: nostr/ui/article_details_panel.py:235
 #: nostr/ui/article_header.py:266
 #: nostr/ui/article_header.py:349
@@ -2474,28 +2543,28 @@ msgstr ""
 msgid "Title"
 msgstr ""
 
-#: main_window.py:5960
+#: main_window.py:6033
 #: nostr/ui/article_details_panel.py:240
 #: nostr/ui/article_header.py:274
 #: nostr/ui/publish_article_dialog.py:550
 msgid "Summary"
 msgstr ""
 
-#: main_window.py:5960
+#: main_window.py:6033
 #: nostr/ui/cover_field.py:310
 #: nostr/ui/cover_field.py:318
 #: nostr/ui/cover_field.py:467
 msgid "Cover image"
 msgstr ""
 
-#: main_window.py:5961
+#: main_window.py:6034
 #: nostr/ui/article_details_panel.py:260
 #: nostr/ui/article_details_panel.py:262
 #: nostr/ui/publish_article_dialog.py:557
 msgid "Hashtags"
 msgstr ""
 
-#: main_window.py:5961
+#: main_window.py:6034
 #: nostr/readiness.py:55
 #: nostr/ui/article_details_panel.py:290
 #: nostr/ui/publish_article_dialog.py:605
@@ -2503,159 +2572,159 @@ msgstr ""
 msgid "Link name"
 msgstr ""
 
-#: main_window.py:5962
+#: main_window.py:6035
 msgid "Date"
 msgstr ""
 
-#: main_window.py:5962
+#: main_window.py:6035
 msgid "Co-Authors"
 msgstr ""
 
-#: main_window.py:5963
+#: main_window.py:6036
 msgid "Share zaps equally with co-authors"
 msgstr ""
 
-#: main_window.py:6096
+#: main_window.py:6169
 msgid "Revert to the version on disk?"
 msgstr ""
 
-#: main_window.py:6098
+#: main_window.py:6171
 #: sheet_window.py:149
 msgid "Revert"
 msgstr ""
 
-#: main_window.py:6133
+#: main_window.py:6206
 msgid "Saving replaces the changes made there."
 msgstr ""
 
-#: main_window.py:6159
+#: main_window.py:6232
 msgid "It opens Markdown, HTML, plain text, R Markdown and PDF documents, and puts pictures into them."
 msgstr ""
 
-#: main_window.py:6215
+#: main_window.py:6290
 msgid "Enter its password to recover the changes that were not saved."
 msgstr ""
 
-#: main_window.py:6270
+#: main_window.py:6345
 msgid "Locked with a password."
 msgstr ""
 
-#: main_window.py:6271
+#: main_window.py:6346
 msgid "Password removed."
 msgstr ""
 
-#: main_window.py:6278
+#: main_window.py:6353
 msgid "Change Password…"
 msgstr ""
 
-#: main_window.py:6338
-#: main_window.py:7924
+#: main_window.py:6413
+#: main_window.py:8007
 #: nostr/ui/published_view.py:706
 msgid "That link cannot be opened."
 msgstr ""
 
-#: main_window.py:6820
+#: main_window.py:6895
 msgid "This picture can’t be shown yet: it hasn’t arrived."
 msgstr ""
 
-#: main_window.py:6824
+#: main_window.py:6899
 msgid "This picture is an SVG drawing, which can’t be shown large here. Open it in your browser instead."
 msgstr ""
 
-#: main_window.py:6829
+#: main_window.py:6904
 msgid "This picture can’t be shown large: it is too large, or not a kind of picture MyEditor shows."
 msgstr ""
 
-#: main_window.py:6958
+#: main_window.py:7039
 msgid "Nothing printed: those pages aren't in the document."
 msgstr ""
 
-#: main_window.py:7068
+#: main_window.py:7151
 msgid "Couldn't knit the document"
 msgstr ""
 
-#: main_window.py:7069
+#: main_window.py:7152
 msgid "R Markdown stopped with an error. The details show what it reported."
 msgstr ""
 
-#: main_window.py:7170
+#: main_window.py:7253
 #: widgets.py:240
 msgid "Replace All"
 msgstr ""
 
-#: main_window.py:7182
-#: main_window.py:7697
-#: main_window.py:7739
+#: main_window.py:7265
+#: main_window.py:7780
+#: main_window.py:7822
 #: pdf_viewer.py:1076
 msgid "No matches"
 msgstr ""
 
-#: main_window.py:7195
+#: main_window.py:7278
 msgid "Restart MyEditor to Change the Language"
 msgstr ""
 
-#: main_window.py:7408
+#: main_window.py:7491
 msgid "MyEditor is running from the folder it was downloaded to, so it can’t update itself. Quit MyEditor, move it into your Applications folder, and open it from there."
 msgstr ""
 
-#: main_window.py:7415
+#: main_window.py:7498
 msgid "Add MyEditor to your applications menu?"
 msgstr ""
 
-#: main_window.py:7415
+#: main_window.py:7498
 msgid "Then you can open it like any other app. If you move the file later, the menu follows it."
 msgstr ""
 
-#: main_window.py:7443
+#: main_window.py:7526
 msgid "Your settings stay on this computer too."
 msgstr ""
 
-#: main_window.py:7451
+#: main_window.py:7534
 msgid "Uninstall"
 msgstr ""
 
-#: main_window.py:7488
+#: main_window.py:7571
 msgid "MyEditor wasn’t removed"
 msgstr ""
 
-#: main_window.py:7545
+#: main_window.py:7628
 msgid "MyEditor couldn’t keep a copy of this document for the restart. Your changes will be lost if you don’t save them."
 msgstr ""
 
-#: main_window.py:7566
+#: main_window.py:7649
 msgid "MyEditor closes to install the update. Changes you don’t save will be lost."
 msgstr ""
 
-#: main_window.py:7588
+#: main_window.py:7671
 #: nostr/ui/imports_window.py:1225
 msgid "You're up to date"
 msgstr ""
 
-#: main_window.py:7595
+#: main_window.py:7678
 msgid "Can't check for updates"
 msgstr ""
 
-#: main_window.py:7831
+#: main_window.py:7914
 msgid "Close Window"
 msgstr ""
 
-#: main_window.py:7840
+#: main_window.py:7923
 #: nostr/ui/imports_window.py:1475
 msgid "Hide Sidebar"
 msgstr ""
 
-#: main_window.py:8006
+#: main_window.py:8089
 #: dictation/indicator.py:70
 msgid "Dictation"
 msgstr ""
 
-#: main_window.py:8468
-#: main_window.py:4660
-#: main_window.py:8472
+#: main_window.py:8553
+#: main_window.py:4704
+#: main_window.py:8557
 msgid "Add Photos"
 msgstr ""
 
-#: main_window.py:8588
+#: main_window.py:8673
 #: nostr/ui/connect_dialog.py:400
 #: nostr/ui/media_library_dialog.py:777
 #: nostr/ui/published_view.py:926
@@ -2663,230 +2732,235 @@ msgstr ""
 msgid "Copy Link"
 msgstr ""
 
-#: main_window.py:8628
+#: main_window.py:8713
 msgid "Copy Media Link"
 msgstr ""
 
-#: main_window.py:8639
+#: main_window.py:8724
 msgid "That file is not on this computer any more."
 msgstr ""
 
-#: main_window.py:9007
+#: main_window.py:9097
 msgid "Make the window wider to show both"
 msgstr ""
 
-#: main_window.py:9107
+#: main_window.py:9208
 msgid "Colors, highlights and underlines don’t reach readers."
 msgstr ""
 
-#: main_window.py:9113
+#: main_window.py:9214
 msgid "Some apps (Amethyst, Coracle, Damus) show footnotes as typed: the marks in brackets and the notes at the end."
 msgstr ""
 
-#: main_window.py:9116
+#: main_window.py:9217
+msgid "Some apps show equations as typed, with their dollar signs."
+msgstr ""
+
+#: main_window.py:9219
 msgid "A note no mark refers to: most apps leave it out."
 msgstr ""
 
-#: main_window.py:9123
+#: main_window.py:9226
 msgid "The first heading repeats the title, so readers see it twice."
 msgstr ""
 
-#: main_window.py:9220
+#: main_window.py:9323
 msgid "Couldn't keep a backup of this document."
 msgstr ""
 
-#: main_window.py:9261
+#: main_window.py:9364
 msgid "Line numbers enabled"
 msgstr ""
 
-#: main_window.py:9262
+#: main_window.py:9365
 msgid "Line numbers disabled"
 msgstr ""
 
-#: main_window.py:9279
+#: main_window.py:9382
 msgid "Syntax highlighting enabled"
 msgstr ""
 
-#: main_window.py:9280
+#: main_window.py:9383
 msgid "Syntax highlighting disabled"
 msgstr ""
 
-#: main_window.py:9308
+#: main_window.py:9411
 msgid "Paper mode on"
 msgstr ""
 
-#: main_window.py:9308
+#: main_window.py:9411
 msgid "Paper mode off"
 msgstr ""
 
-#: main_window.py:9318
+#: main_window.py:9421
 msgid "Highlight current line on"
 msgstr ""
 
-#: main_window.py:9319
+#: main_window.py:9422
 msgid "Highlight current line off"
 msgstr ""
 
-#: main_window.py:9414
+#: main_window.py:9517
 msgid "The update wasn’t installed"
 msgstr ""
 
-#: main_window.py:9667
+#: main_window.py:9772
 msgid "Publishing needs a Nostr account"
 msgstr ""
 
-#: main_window.py:9668
+#: main_window.py:9773
 msgid "Notes and articles are published from your Nostr account."
 msgstr ""
 
-#: main_window.py:9672
+#: main_window.py:9777
 msgid "The media library needs a Nostr account"
 msgstr ""
 
-#: main_window.py:9673
+#: main_window.py:9778
 msgid "Images you upload are kept for your Nostr account."
 msgstr ""
 
-#: main_window.py:9725
+#: main_window.py:9830
 msgid "Profile saved."
 msgstr ""
 
-#: main_window.py:9835
+#: main_window.py:9940
 msgid "Tell Other Apps Where Your Media Is?"
 msgstr ""
 
-#: main_window.py:10352
+#: main_window.py:10457
 msgid "Article details belong to a document written here."
 msgstr ""
 
-#: main_window.py:10728
+#: main_window.py:10833
 msgid "Audio or Video"
 msgstr ""
 
-#: main_window.py:10761
+#: main_window.py:10866
 #, python-brace-format
 msgid "{count} file is still uploading or being saved."
 msgid_plural "{count} files are still uploading or being saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10775
+#: main_window.py:10880
 msgid "Quitting now stops the download, and the file isn’t saved."
 msgid_plural "Quitting now stops the downloads, and the files aren’t saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10904
+#: main_window.py:11009
 msgid "Uploaded"
 msgstr ""
 
-#: main_window.py:10905
+#: main_window.py:11010
 msgid "On your media servers: anyone with its link can view it."
 msgstr ""
 
-#: main_window.py:10909
+#: main_window.py:11014
 #: nostr/ui/cover_field.py:594
 #: nostr/ui/cover_field.py:406
 msgid "Uploading…"
 msgstr ""
 
-#: main_window.py:10910
+#: main_window.py:11015
 msgid "On its way to your media servers."
 msgstr ""
 
-#: main_window.py:10914
+#: main_window.py:11019
 msgid "Couldn’t Upload"
 msgstr ""
 
-#: main_window.py:10950
+#: main_window.py:11055
 msgid "Couldn’t upload. Publishing or saving as a draft tries again."
 msgstr ""
 
-#: main_window.py:11219
+#: main_window.py:11324
 msgid "Some files weren’t added to your Media Library."
 msgstr ""
 
-#: main_window.py:11288
+#: main_window.py:11393
 msgid "Don't Paste"
 msgstr ""
 
-#: main_window.py:11291
+#: main_window.py:11396
 msgid "This is a secret key"
 msgstr ""
 
-#: main_window.py:11292
+#: main_window.py:11397
 msgid "Anyone who has it can publish as its owner and read their private messages, and once published it can never be taken back. MyEditor did not paste it. Keep it in a password manager or a signer app."
 msgstr ""
 
-#: main_window.py:11908
-#: main_window.py:11922
+#: main_window.py:12013
+#: main_window.py:12027
 msgid "That link cannot be inserted."
 msgstr ""
 
-#: main_window.py:11988
+#: main_window.py:12093
 msgid "Your file wasn’t uploaded"
 msgstr ""
 
-#: main_window.py:11989
+#: main_window.py:12094
 msgid "Some files weren’t uploaded"
 msgstr ""
 
-#: main_window.py:12013
+#: main_window.py:12118
 msgid "That image could not be added."
 msgstr ""
 
-#: main_window.py:12345
+#: main_window.py:12450
 msgid "Draft isn't ready to open yet - still decrypting."
 msgstr ""
 
-#: main_window.py:12458
+#: main_window.py:12563
 msgid ""
 "They use a draft format this editor doesn't recognise, so removing them from here might leave them visible in the other client.\n"
 "\n"
 "To remove them cleanly, open them in the app that created them and delete them there."
 msgstr ""
 
-#: main_window.py:12474
+#: main_window.py:12579
 msgid "Delete “this draft” from your Nostr drafts?"
 msgstr ""
 
-#: main_window.py:12489
+#: main_window.py:12594
 msgid "A blank-content replacement will be published to your relays. Other clients (and your other devices) will treat the draft as removed. This action can't be undone."
 msgid_plural "A blank-content replacement will be published to your relays. Other clients (and your other devices) will treat them as removed. This action can't be undone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12497
+#: main_window.py:12602
 msgid "A draft whose link name holds a secret key is deleted by a request instead, which doesn't send the key again. Your other devices, and apps that follow such requests, will treat it as removed. This action can't be undone."
 msgid_plural "Drafts whose link names hold a secret key are deleted by a request each instead, which doesn't send the keys again. Your other devices, and apps that follow such requests, will treat them as removed. This action can't be undone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12570
+#: main_window.py:12675
 msgid "Deleting drafts…"
 msgstr ""
 
-#: main_window.py:12570
+#: main_window.py:12675
+#: latex/window.py:133
 #: nostr/ui/media_library_dialog.py:316
 #: nostr/ui/media_preview.py:165
 msgid "Stop"
 msgstr ""
 
-#: main_window.py:12571
+#: main_window.py:12676
 msgid "Deleting drafts"
 msgstr ""
 
-#: main_window.py:12830
+#: main_window.py:12935
 msgid "The draft was not saved: another account is in use."
 msgstr ""
 
-#: main_window.py:12866
+#: main_window.py:12971
 msgid "Replacing it overwrites its text on all your devices."
 msgstr ""
 
-#: main_window.py:12867
-#: main_window.py:7144
-#: main_window.py:13492
+#: main_window.py:12972
+#: main_window.py:7227
+#: main_window.py:13597
 #: sheet_window.py:151
 #: update_flow.py:141
 #: update_flow.py:172
@@ -2894,221 +2968,225 @@ msgstr ""
 msgid "Replace"
 msgstr ""
 
-#: main_window.py:13336
+#: main_window.py:13441
 msgid "Saving under the current account would create a separate draft. How would you like to handle it?"
 msgstr ""
 
-#: main_window.py:403
+#: main_window.py:408
 msgid "Don’t Save"
 msgstr ""
 
-#: main_window.py:2206
+#: main_window.py:2225
 msgid "New tab"
 msgstr ""
 
-#: main_window.py:2209
+#: main_window.py:2228
 msgid "Open file"
 msgstr ""
 
-#: main_window.py:2246
+#: main_window.py:2266
+msgid "Make a PDF of a LaTeX document"
+msgstr ""
+
+#: main_window.py:2271
 msgid "Knit R Markdown to HTML"
 msgstr ""
 
-#: main_window.py:2258
+#: main_window.py:2283
 msgid "Close tab"
 msgstr ""
 
-#: main_window.py:2313
+#: main_window.py:2338
 #: settings_window.py:123
 msgid "Settings"
 msgstr ""
 
-#: main_window.py:2360
+#: main_window.py:2385
 msgid "paragraph"
 msgstr ""
 
-#: main_window.py:2360
-#: main_window.py:2735
+#: main_window.py:2385
+#: main_window.py:2768
 msgid "text"
 msgstr ""
 
-#: main_window.py:2361
-#: main_window.py:2912
+#: main_window.py:2386
+#: main_window.py:2945
 msgid "title"
 msgstr ""
 
-#: main_window.py:2362
+#: main_window.py:2387
 msgid "subtitle"
 msgstr ""
 
-#: main_window.py:2437
+#: main_window.py:2462
 msgid "Link…"
 msgstr ""
 
-#: main_window.py:2563
+#: main_window.py:2596
 msgid "Find"
 msgstr ""
 
-#: main_window.py:2570
+#: main_window.py:2603
 msgid "Find and replace"
 msgstr ""
 
-#: main_window.py:2574
+#: main_window.py:2607
 msgid "Find next"
 msgstr ""
 
-#: main_window.py:2579
+#: main_window.py:2612
 msgid "Find previous"
 msgstr ""
 
-#: main_window.py:2639
+#: main_window.py:2672
 msgid "Switch between light and dark"
 msgstr ""
 
-#: main_window.py:2646
+#: main_window.py:2679
 msgid "Toggle line numbers"
 msgstr ""
 
-#: main_window.py:2650
+#: main_window.py:2683
 msgid "Toggle syntax highlighting"
 msgstr ""
 
-#: main_window.py:2807
+#: main_window.py:2840
 msgid "Full screen"
 msgstr ""
 
-#: main_window.py:2814
+#: main_window.py:2847
 msgid "Show or hide the sidebar"
 msgstr ""
 
-#: main_window.py:2820
+#: main_window.py:2853
 msgid "Show or hide the file list"
 msgstr ""
 
-#: main_window.py:2862
+#: main_window.py:2895
 msgid "Publish as note"
 msgstr ""
 
-#: main_window.py:2866
+#: main_window.py:2899
 msgid "Publish as article"
 msgstr ""
 
-#: main_window.py:2872
+#: main_window.py:2905
 msgid "Submit to a publication"
 msgstr ""
 
-#: main_window.py:2879
+#: main_window.py:2912
 msgid "Media library"
 msgstr ""
 
-#: main_window.py:2886
+#: main_window.py:2919
 msgid "Insert from media library"
 msgstr ""
 
-#: main_window.py:2890
+#: main_window.py:2923
 msgid "From Media Library…"
 msgstr ""
 
-#: main_window.py:2896
+#: main_window.py:2929
 msgid "Mention…"
 msgstr ""
 
-#: main_window.py:2903
+#: main_window.py:2936
 msgid "Note or Article…"
 msgstr ""
 
-#: main_window.py:2911
+#: main_window.py:2944
 msgid "Show or hide Article Details"
 msgstr ""
 
-#: main_window.py:2927
+#: main_window.py:2960
 msgid "Show or hide the reference"
 msgstr ""
 
-#: main_window.py:2936
+#: main_window.py:2969
 msgid "Audio or Video…"
 msgstr ""
 
-#: main_window.py:2942
+#: main_window.py:2975
 msgid "Toggle Drafts panel"
 msgstr ""
 
-#: main_window.py:2947
+#: main_window.py:2980
 msgid "Show what you published"
 msgstr ""
 
-#: main_window.py:2956
+#: main_window.py:2989
 msgid "Show what you submitted"
 msgstr ""
 
-#: main_window.py:2965
+#: main_window.py:2998
 msgid "Refresh the Drafts panel"
 msgstr ""
 
-#: main_window.py:3022
+#: main_window.py:3055
 msgid "Minimize"
 msgstr ""
 
-#: main_window.py:3025
+#: main_window.py:3058
 msgid "Zoom"
 msgstr ""
 
-#: main_window.py:3027
+#: main_window.py:3060
 msgid "Bring All to Front"
 msgstr ""
 
-#: main_window.py:3059
+#: main_window.py:3092
 msgid "Show all open documents"
 msgstr ""
 
-#: main_window.py:3063
+#: main_window.py:3096
 msgid "Move to the next pane"
 msgstr ""
 
-#: main_window.py:3066
+#: main_window.py:3099
 msgid "Move to the previous pane"
 msgstr ""
 
-#: main_window.py:3848
+#: main_window.py:3887
 #, python-brace-format
 msgid "{name} (recovered copy)"
 msgstr ""
 
-#: main_window.py:3850
+#: main_window.py:3889
 #, python-brace-format
 msgid "{name} (recovered)"
 msgstr ""
 
-#: main_window.py:4030
-#: main_window.py:4076
-#: main_window.py:4049
-#: main_window.py:4089
+#: main_window.py:4069
+#: main_window.py:4114
+#: main_window.py:4088
+#: main_window.py:4127
 msgid "Couldn't rename the file"
 msgstr ""
 
-#: main_window.py:4040
-#: main_window.py:4081
+#: main_window.py:4079
+#: main_window.py:4119
 msgid "Choose a different name."
 msgstr ""
 
-#: main_window.py:4389
+#: main_window.py:4428
 msgid "Save All"
 msgstr ""
 
-#: main_window.py:4459
-#: main_window.py:4231
-#: main_window.py:4381
+#: main_window.py:4503
+#: main_window.py:4268
+#: main_window.py:4420
 #, python-brace-format
 msgid "Do you want to save the changes you made to “{name}”?"
 msgstr ""
 
-#: main_window.py:4655
-#: main_window.py:8468
+#: main_window.py:4699
+#: main_window.py:8553
 #, python-brace-format
 msgid "Images ({patterns})"
 msgstr ""
 
-#: main_window.py:4823
+#: main_window.py:4867
 #: pdf_viewer.py:784
 #: sheet_io.py:1383
 #: viewer_tabs.py:551
@@ -3116,278 +3194,278 @@ msgstr ""
 msgid "The file could not be found."
 msgstr ""
 
-#: main_window.py:5097
+#: main_window.py:5141
 #, python-brace-format
 msgid "Importing “{name}”…"
 msgstr ""
 
-#: main_window.py:5307
+#: main_window.py:5351
 #, python-brace-format
 msgid "Uploading {count} file to your media servers…"
 msgid_plural "Uploading {count} files to your media servers…"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5514
+#: main_window.py:5558
 #, python-brace-format
 msgid "Save as {ext} without colors?"
 msgstr ""
 
-#: main_window.py:5524
+#: main_window.py:5568
 msgid "Pictures will be left out of the saved file."
 msgstr ""
 
-#: main_window.py:5529
+#: main_window.py:5573
 msgid "R Markdown is saved as its source text, so bold, italic, colors and other formatting made here are left out. Pictures stay."
 msgstr ""
 
-#: main_window.py:5551
+#: main_window.py:5595
 msgid ""
 "Saves all colors, bold, italic and formatting.\n"
 "Compatible with Word, LibreOffice and other apps."
 msgstr ""
 
-#: main_window.py:5937
+#: main_window.py:6010
 #, python-brace-format
 msgid "“{detail}” can’t be saved in the file"
 msgstr ""
 
-#: main_window.py:6060
+#: main_window.py:6133
 #, python-brace-format
 msgid "“{name}” was updated from disk."
 msgstr ""
 
-#: main_window.py:6062
+#: main_window.py:6135
 msgid "It is no longer locked with a password."
 msgstr ""
 
-#: main_window.py:6069
-#: main_window.py:6103
+#: main_window.py:6142
+#: main_window.py:6176
 #, python-brace-format
 msgid "“{name}” was changed in another app."
 msgstr ""
 
-#: main_window.py:6792
+#: main_window.py:6867
 #: media_tabs.py:153
 msgid "Picture"
 msgstr ""
 
-#: main_window.py:6814
+#: main_window.py:6889
 msgid "Save this document first: its pictures are looked for beside it."
 msgstr ""
 
-#: main_window.py:6962
+#: main_window.py:7043
 #, python-brace-format
 msgid "Sent {count} page to {where}."
 msgid_plural "Sent {count} pages to {where}."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:6965
+#: main_window.py:7046
 #, python-brace-format
 msgid "Sent {count} page to the printer."
 msgid_plural "Sent {count} pages to the printer."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:7015
+#: main_window.py:7098
 msgid "A locked document can’t be knit"
 msgstr ""
 
-#: main_window.py:7016
+#: main_window.py:7099
 msgid "R reads the file itself and can’t open it while it is locked. Remove its password first (File > Change Password…)."
 msgstr ""
 
-#: main_window.py:7051
+#: main_window.py:7134
 #, python-brace-format
 msgid "Knit complete: {path}"
 msgstr ""
 
-#: main_window.py:7399
+#: main_window.py:7482
 msgid "MyEditor is running from the disk image. Drag it onto Applications and open it from there, so it stays after you eject the disk and can update itself."
 msgstr ""
 
-#: main_window.py:7421
+#: main_window.py:7504
 msgid "MyEditor couldn’t add itself to the menu"
 msgstr ""
 
-#: main_window.py:7422
+#: main_window.py:7505
 msgid "Your home folder may be full or read-only."
 msgstr ""
 
-#: main_window.py:7432
+#: main_window.py:7515
 msgid "Uninstall MyEditor"
 msgstr ""
 
-#: main_window.py:7458
-#: main_window.py:7462
+#: main_window.py:7541
+#: main_window.py:7545
 msgid "Uninstall MyEditor?"
 msgstr ""
 
-#: main_window.py:7459
+#: main_window.py:7542
 msgid "Also delete my settings"
 msgstr ""
 
-#: main_window.py:7543
+#: main_window.py:7626
 #, python-brace-format
 msgid "Do you want to save the changes you made to “{name}” before updating?"
 msgstr ""
 
-#: main_window.py:7747
+#: main_window.py:7830
 #, python-brace-format
 msgid "{current} of {total}"
 msgstr ""
 
-#: main_window.py:7967
+#: main_window.py:8050
 msgid "Dictation couldn’t be started. It can be turned on in the system’s keyboard settings."
 msgstr ""
 
-#: main_window.py:8098
-#: main_window.py:8100
+#: main_window.py:8181
+#: main_window.py:8183
 #, python-brace-format
 msgid "Code: {language}"
 msgstr ""
 
-#: main_window.py:8199
+#: main_window.py:8282
 #, python-brace-format
 msgid "Text Size: {size} pt"
 msgstr ""
 
-#: main_window.py:8471
+#: main_window.py:8556
 msgid "Add Photo"
 msgstr ""
 
-#: main_window.py:8490
+#: main_window.py:8575
 msgid "This picture couldn’t be read. Check that its file is still there, and try again."
 msgstr ""
 
-#: main_window.py:8496
+#: main_window.py:8581
 msgid "This picture is an SVG drawing, which can’t be cropped here. Crop it in a drawing app instead."
 msgstr ""
 
-#: main_window.py:8499
+#: main_window.py:8584
 msgid "This picture can’t be cropped: it is too large, or not a kind of picture MyEditor shows."
 msgstr ""
 
-#: main_window.py:8538
+#: main_window.py:8623
 msgid "The cropped picture couldn’t be kept. Free some space on your disk and try again."
 msgstr ""
 
-#: main_window.py:8586
+#: main_window.py:8671
 msgid "Open Link"
 msgstr ""
 
-#: main_window.py:8630
+#: main_window.py:8715
 msgid "Upload to Media Servers"
 msgstr ""
 
-#: main_window.py:8770
+#: main_window.py:8855
 msgid "Exit Full Screen"
 msgstr ""
 
-#: main_window.py:9093
+#: main_window.py:9194
 msgid "Colors, highlights and underlines aren’t part of Markdown, so the preview leaves them out."
 msgstr ""
 
-#: main_window.py:9294
+#: main_window.py:9397
 #, python-brace-format
 msgid "Background: {pattern}"
 msgstr ""
 
-#: main_window.py:9476
+#: main_window.py:9581
 msgid "Saving your list of sources…"
 msgstr ""
 
-#: main_window.py:9704
+#: main_window.py:9809
 msgid "Your profile needs a Nostr account"
 msgstr ""
 
-#: main_window.py:9705
+#: main_window.py:9810
 msgid "The name and picture people see belong to your Nostr account."
 msgstr ""
 
-#: main_window.py:9849
+#: main_window.py:9954
 msgid "There is no media server to share."
 msgstr ""
 
-#: main_window.py:9859
+#: main_window.py:9964
 msgid "The list wasn’t shared. Try again in a moment."
 msgstr ""
 
-#: main_window.py:9929
+#: main_window.py:10034
 #: nostr/ui/media_library_dialog.py:970
 #, python-brace-format
 msgid "Saving “{name}”…"
 msgstr ""
 
-#: main_window.py:10055
+#: main_window.py:10160
 #, python-brace-format
 msgid "Connected as {name}"
 msgstr ""
 
-#: main_window.py:10260
-#: main_window.py:11322
+#: main_window.py:10365
+#: main_window.py:11427
 msgid "Nothing to publish"
 msgstr ""
 
-#: main_window.py:10261
-#: main_window.py:11323
-#: main_window.py:11524
+#: main_window.py:10366
+#: main_window.py:11428
+#: main_window.py:11629
 msgid "The current document is empty."
 msgstr ""
 
-#: main_window.py:10354
+#: main_window.py:10459
 msgid "This is a note. Notes have no title, summary or cover; save it as an article to give it some."
 msgstr ""
 
-#: main_window.py:10621
+#: main_window.py:10726
 #, python-brace-format
 msgid "Audio and video ({patterns})"
 msgstr ""
 
-#: main_window.py:10755
+#: main_window.py:10860
 #, python-brace-format
 msgid "“{name}” is still uploading."
 msgid_plural "{count} files are still uploading."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10758
+#: main_window.py:10863
 msgid "A file is still being saved."
 msgid_plural "{count} files are still being saved."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:10817
+#: main_window.py:10922
 msgid "Quit Anyway"
 msgstr ""
 
-#: main_window.py:10817
+#: main_window.py:10922
 msgid "Close Anyway"
 msgstr ""
 
-#: main_window.py:10916
+#: main_window.py:11021
 msgid "Publishing tries again."
 msgstr ""
 
-#: main_window.py:10956
+#: main_window.py:11061
 msgid "Not uploaded yet. Publishing or saving as a draft uploads it."
 msgstr ""
 
-#: main_window.py:11290
+#: main_window.py:11395
 msgid "Paste Public Key"
 msgstr ""
 
-#: main_window.py:11462
-#: main_window.py:11523
+#: main_window.py:11567
+#: main_window.py:11628
 msgid "Nothing to submit"
 msgstr ""
 
-#: main_window.py:11463
+#: main_window.py:11568
 msgid "Open the text you want to submit, then choose Submit to a Publication again."
 msgstr ""
 
-#: main_window.py:11527
+#: main_window.py:11632
 #: preview_pane.py:102
 #: nostr/refs.py:160
 #: nostr/ui/article_details_panel.py:232
@@ -3398,668 +3476,676 @@ msgstr ""
 msgid "Article"
 msgstr ""
 
-#: main_window.py:12323
+#: main_window.py:12428
 msgid "Drafts are now saved only on the relay you chose."
 msgid_plural "Drafts are now saved only on the {count} relays you chose."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12477
+#: main_window.py:12582
 #, python-brace-format
 msgid "Delete {count} draft from your Nostr drafts?"
 msgid_plural "Delete {count} drafts from your Nostr drafts?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12480
+#: main_window.py:12585
 #, python-brace-format
 msgid "Delete {count} Draft"
 msgid_plural "Delete {count} Drafts"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12524
+#: main_window.py:12629
 msgid "An imported draft takes a second request, which tells other apps it is gone."
 msgid_plural "Imported drafts take a second request each, which tells other apps they are gone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12926
+#: main_window.py:13031
 msgid "Nothing to save as a draft"
 msgstr ""
 
-#: main_window.py:12927
+#: main_window.py:13032
 msgid "The current document is empty. Add some content first."
 msgstr ""
 
-#: main_window.py:12982
+#: main_window.py:13087
 msgid "Draft saved."
 msgstr ""
 
-#: main_window.py:1405
+#: main_window.py:1412
 msgid "Unlearn Spelling"
 msgstr ""
 
-#: main_window.py:1405
+#: main_window.py:1412
 msgid "Remove from Dictionary"
 msgstr ""
 
-#: main_window.py:1420
+#: main_window.py:1427
 msgid "No Guesses Found"
 msgstr ""
 
-#: main_window.py:1763
+#: main_window.py:1770
 #, python-brace-format
 msgid "Ln {line} / {total}"
 msgstr ""
 
-#: main_window.py:1791
+#: main_window.py:1798
 #, python-brace-format
 msgid "{document}[*] - {app}"
 msgstr ""
 
-#: main_window.py:1928
+#: main_window.py:1944
 #, python-brace-format
 msgid "{selected} of {count} word"
 msgid_plural "{selected} of {count} words"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:2226
+#: main_window.py:2245
 msgid "lock"
 msgstr ""
 
-#: main_window.py:2226
+#: main_window.py:2245
 msgid "encrypt"
 msgstr ""
 
-#: main_window.py:2226
+#: main_window.py:2245
 msgid "protect"
 msgstr ""
 
-#: main_window.py:2282
-#: main_window.py:2847
+#: main_window.py:2307
+#: main_window.py:2880
 msgid "plain text"
 msgstr ""
 
-#: main_window.py:2289
+#: main_window.py:2314
 msgid "read aloud"
 msgstr ""
 
-#: main_window.py:2289
-#: main_window.py:2303
+#: main_window.py:2314
+#: main_window.py:2328
 msgid "voice"
 msgstr ""
 
-#: main_window.py:2338
+#: main_window.py:2363
 msgid "cross out"
 msgstr ""
 
-#: main_window.py:2344
+#: main_window.py:2369
 msgid "monospace"
 msgstr ""
 
-#: main_window.py:2349
+#: main_window.py:2374
 msgid "plain"
 msgstr ""
 
-#: main_window.py:2382
-#: main_window.py:2385
-#: main_window.py:2773
-#: main_window.py:2778
-#: main_window.py:2783
+#: main_window.py:2407
+#: main_window.py:2410
+#: main_window.py:2806
+#: main_window.py:2811
+#: main_window.py:2816
 msgid "font size"
 msgstr ""
 
-#: main_window.py:2382
+#: main_window.py:2407
 msgid "larger"
 msgstr ""
 
-#: main_window.py:2392
+#: main_window.py:2417
 msgid "bullets"
 msgstr ""
 
-#: main_window.py:2392
-#: main_window.py:2398
+#: main_window.py:2417
+#: main_window.py:2423
 msgid "list"
 msgstr ""
 
-#: main_window.py:2398
+#: main_window.py:2423
 msgid "numbers"
 msgstr ""
 
-#: main_window.py:2398
+#: main_window.py:2423
 msgid "ordered"
 msgstr ""
 
-#: main_window.py:2404
+#: main_window.py:2429
 msgid "todo"
 msgstr ""
 
-#: main_window.py:2404
+#: main_window.py:2429
 msgid "checkbox"
 msgstr ""
 
-#: main_window.py:2404
-#: main_window.py:2413
+#: main_window.py:2429
+#: main_window.py:2438
 msgid "task"
 msgstr ""
 
-#: main_window.py:2413
+#: main_window.py:2438
 msgid "tick"
 msgstr ""
 
-#: main_window.py:2413
+#: main_window.py:2438
 msgid "done"
 msgstr ""
 
-#: main_window.py:2417
+#: main_window.py:2442
 msgid "footnote"
 msgstr ""
 
-#: main_window.py:2420
+#: main_window.py:2445
 msgid "nest"
 msgstr ""
 
-#: main_window.py:2428
-#: main_window.py:2475
+#: main_window.py:2453
+#: main_window.py:2508
 msgid "citation"
 msgstr ""
 
-#: main_window.py:2428
+#: main_window.py:2453
 msgid "blockquote"
 msgstr ""
 
-#: main_window.py:2435
+#: main_window.py:2460
 msgid "web address"
 msgstr ""
 
-#: main_window.py:2435
+#: main_window.py:2460
 msgid "hyperlink"
 msgstr ""
 
-#: main_window.py:2442
+#: main_window.py:2467
 msgid "horizontal rule"
 msgstr ""
 
-#: main_window.py:2442
+#: main_window.py:2467
 msgid "line"
 msgstr ""
 
-#: main_window.py:2443
+#: main_window.py:2468
 msgid "separator"
 msgstr ""
 
-#: main_window.py:2451
-#: main_window.py:2463
+#: main_window.py:2476
+#: main_window.py:2496
 msgid "code"
 msgstr ""
 
-#: main_window.py:2451
+#: main_window.py:2476
 msgid "snippet"
 msgstr ""
 
-#: main_window.py:2451
+#: main_window.py:2476
 msgid "program"
 msgstr ""
 
-#: main_window.py:2474
-#: main_window.py:2902
+#: main_window.py:2484
+msgid "formula"
+msgstr ""
+
+#: main_window.py:2484
+msgid "math"
+msgstr ""
+
+#: main_window.py:2507
+#: main_window.py:2935
 msgid "note"
 msgstr ""
 
-#: main_window.py:2474
-#: main_window.py:2847
+#: main_window.py:2507
+#: main_window.py:2880
 msgid "source"
 msgstr ""
 
-#: main_window.py:2474
-#: main_window.py:2928
+#: main_window.py:2507
+#: main_window.py:2961
 msgid "reference"
 msgstr ""
 
-#: main_window.py:2484
-#: main_window.py:2887
-#: main_window.py:2532
+#: main_window.py:2517
+#: main_window.py:2920
+#: main_window.py:2565
 msgid "picture"
 msgstr ""
 
-#: main_window.py:2484
-#: main_window.py:2887
-#: main_window.py:2532
+#: main_window.py:2517
+#: main_window.py:2920
+#: main_window.py:2565
 msgid "photo"
 msgstr ""
 
-#: main_window.py:2490
+#: main_window.py:2523
 msgid "grid"
 msgstr ""
 
-#: main_window.py:2490
+#: main_window.py:2523
 msgid "rows"
 msgstr ""
 
-#: main_window.py:2490
+#: main_window.py:2523
 msgid "columns"
 msgstr ""
 
-#: main_window.py:2546
+#: main_window.py:2579
 #: sheet_tab.py:1307
 #: sheet_tab.py:2586
 msgid "Add Sheet"
 msgstr ""
 
-#: main_window.py:2546
+#: main_window.py:2579
 #: sheet_tab.py:2594
 msgid "Duplicate Sheet"
 msgstr ""
 
-#: main_window.py:2547
+#: main_window.py:2580
 #: sheet_tab.py:2613
 msgid "Rename Sheet"
 msgstr ""
 
-#: main_window.py:2547
+#: main_window.py:2580
 msgid "Delete Sheet…"
 msgstr ""
 
-#: main_window.py:2640
-#: main_window.py:2631
+#: main_window.py:2673
+#: main_window.py:2664
 msgid "appearance"
 msgstr ""
 
-#: main_window.py:2640
-#: main_window.py:2631
+#: main_window.py:2673
+#: main_window.py:2664
 msgid "theme"
 msgstr ""
 
-#: main_window.py:2714
+#: main_window.py:2747
 msgid "spelling"
 msgstr ""
 
-#: main_window.py:2714
+#: main_window.py:2747
 msgid "spellcheck"
 msgstr ""
 
-#: main_window.py:2722
+#: main_window.py:2755
 msgid "autoformat"
 msgstr ""
 
-#: main_window.py:2722
+#: main_window.py:2755
 msgid "substitutions"
 msgstr ""
 
-#: main_window.py:2735
+#: main_window.py:2768
 msgid "editor"
 msgstr ""
 
-#: main_window.py:2741
+#: main_window.py:2774
 msgid "reading"
 msgstr ""
 
-#: main_window.py:2741
+#: main_window.py:2774
 msgid "read"
 msgstr ""
 
-#: main_window.py:2747
+#: main_window.py:2780
 msgid "side by side"
 msgstr ""
 
-#: main_window.py:2773
+#: main_window.py:2806
 msgid "bigger"
 msgstr ""
 
-#: main_window.py:2773
-#: main_window.py:2778
-#: main_window.py:2783
+#: main_window.py:2806
+#: main_window.py:2811
+#: main_window.py:2816
 msgid "text size"
 msgstr ""
 
-#: main_window.py:2778
+#: main_window.py:2811
 msgid "smaller"
 msgstr ""
 
-#: main_window.py:2783
+#: main_window.py:2816
 msgid "reset"
 msgstr ""
 
-#: main_window.py:2789
+#: main_window.py:2822
 msgid "font"
 msgstr ""
 
-#: main_window.py:2789
+#: main_window.py:2822
 msgid "typewriter"
 msgstr ""
 
-#: main_window.py:2830
-#: main_window.py:2851
+#: main_window.py:2863
+#: main_window.py:2884
 msgid "library"
 msgstr ""
 
-#: main_window.py:2851
+#: main_window.py:2884
 msgid "location"
 msgstr ""
 
-#: main_window.py:2887
-#: main_window.py:2532
+#: main_window.py:2920
+#: main_window.py:2565
 #: nostr/ui/media_grid.py:94
 msgid "image"
 msgstr ""
 
-#: main_window.py:2887
-#: main_window.py:2934
+#: main_window.py:2920
+#: main_window.py:2967
 #: nostr/ui/media_grid.py:94
 msgid "video"
 msgstr ""
 
-#: main_window.py:2887
-#: main_window.py:2934
+#: main_window.py:2920
+#: main_window.py:2967
 #: nostr/ui/media_grid.py:94
 msgid "audio"
 msgstr ""
 
-#: main_window.py:2888
+#: main_window.py:2921
 #: nostr/ui/media_grid.py:94
 msgid "file"
 msgstr ""
 
-#: main_window.py:2895
+#: main_window.py:2928
 msgid "person"
 msgstr ""
 
-#: main_window.py:2895
+#: main_window.py:2928
 msgid "people"
 msgstr ""
 
-#: main_window.py:2895
+#: main_window.py:2928
 msgid "tag"
 msgstr ""
 
-#: main_window.py:2902
+#: main_window.py:2935
 msgid "quote"
 msgstr ""
 
-#: main_window.py:2902
+#: main_window.py:2935
 msgid "embed"
 msgstr ""
 
-#: main_window.py:2902
+#: main_window.py:2935
 msgid "article"
 msgstr ""
 
-#: main_window.py:2912
+#: main_window.py:2945
 msgid "inspector"
 msgstr ""
 
-#: main_window.py:2912
+#: main_window.py:2945
 msgid "summary"
 msgstr ""
 
-#: main_window.py:2912
+#: main_window.py:2945
 msgid "cover"
 msgstr ""
 
-#: main_window.py:2913
+#: main_window.py:2946
 msgid "hashtags"
 msgstr ""
 
-#: main_window.py:2920
-#: main_window.py:2463
+#: main_window.py:2953
+#: main_window.py:2496
 msgid "language"
 msgstr ""
 
-#: main_window.py:2920
-#: main_window.py:2928
+#: main_window.py:2953
+#: main_window.py:2961
 msgid "translation"
 msgstr ""
 
-#: main_window.py:2934
+#: main_window.py:2967
 msgid "podcast"
 msgstr ""
 
-#: main_window.py:2934
+#: main_window.py:2967
 msgid "music"
 msgstr ""
 
-#: main_window.py:2935
+#: main_window.py:2968
 msgid "film"
 msgstr ""
 
-#: main_window.py:2948
+#: main_window.py:2981
 msgid "notes"
 msgstr ""
 
-#: main_window.py:2948
+#: main_window.py:2981
 msgid "articles"
 msgstr ""
 
-#: main_window.py:2948
+#: main_window.py:2981
 msgid "published"
 msgstr ""
 
-#: main_window.py:3060
+#: main_window.py:3093
 msgid "tabs"
 msgstr ""
 
-#: main_window.py:3060
+#: main_window.py:3093
 msgid "documents"
 msgstr ""
 
-#: main_window.py:3060
+#: main_window.py:3093
 msgid "search"
 msgstr ""
 
-#: main_window.py:3063
-#: main_window.py:3067
+#: main_window.py:3096
+#: main_window.py:3100
 msgid "focus"
 msgstr ""
 
-#: main_window.py:3063
-#: main_window.py:3067
+#: main_window.py:3096
+#: main_window.py:3100
 msgid "panel"
 msgstr ""
 
-#: main_window.py:3104
+#: main_window.py:3137
 #, python-brace-format
 msgid "About {app}"
 msgstr ""
 
-#: main_window.py:3859
+#: main_window.py:3898
 #, python-brace-format
 msgid "Recovered a copy. The file on disk is newer: {path}"
 msgstr ""
 
-#: main_window.py:4386
+#: main_window.py:4425
 #, python-brace-format
 msgid "Do you want to save the changes to {count} document?"
 msgid_plural "Do you want to save the changes to {count} documents?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:4629
+#: main_window.py:4673
 #, python-brace-format
 msgid "Could not add: {names}"
 msgstr ""
 
-#: main_window.py:4681
+#: main_window.py:4725
 #, python-brace-format
 msgid "Supported files ({patterns})"
 msgstr ""
 
-#: main_window.py:4682
+#: main_window.py:4726
 #, python-brace-format
 msgid "Note files ({patterns})"
 msgstr ""
 
-#: main_window.py:4683
+#: main_window.py:4727
 #, python-brace-format
 msgid "PDF documents ({patterns})"
 msgstr ""
 
-#: main_window.py:4684
+#: main_window.py:4728
 #, python-brace-format
 msgid "All files ({patterns})"
 msgstr ""
 
-#: main_window.py:4784
+#: main_window.py:4828
 msgid "This item is not a file MyEditor can read."
 msgstr ""
 
-#: main_window.py:4821
+#: main_window.py:4865
 #, python-brace-format
 msgid "Couldn't open “{name}”"
 msgstr ""
 
-#: main_window.py:4980
+#: main_window.py:5024
 #, python-brace-format
 msgid "“{name}” could not be opened."
 msgstr ""
 
-#: main_window.py:5003
+#: main_window.py:5047
 #, python-brace-format
 msgid "“{name}” could not be shown."
 msgstr ""
 
-#: main_window.py:5101
+#: main_window.py:5145
 #, python-brace-format
 msgid "Made the note “{name}”."
 msgstr ""
 
-#: main_window.py:5224
+#: main_window.py:5268
 msgid "A picture can’t be found"
 msgid_plural "{count} pictures can’t be found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5227
+#: main_window.py:5271
 #, python-brace-format
 msgid "“{name}” is not on this computer any more. Insert it again, or delete it, to go on."
 msgstr ""
 
-#: main_window.py:5484
+#: main_window.py:5528
 #, python-brace-format
 msgid "This picture isn’t taken along: {names}"
 msgid_plural "These pictures aren’t taken along: {names}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5490
+#: main_window.py:5534
 msgid "Save as R Markdown"
 msgstr ""
 
-#: main_window.py:5501
+#: main_window.py:5545
 msgid "a pasted picture"
 msgstr ""
 
-#: main_window.py:5521
+#: main_window.py:5565
 #, python-brace-format
 msgid "Save as {ext} without pictures?"
 msgstr ""
 
-#: main_window.py:5532
+#: main_window.py:5576
 msgid "Formatting and colors will be left out of the saved file."
 msgstr ""
 
-#: main_window.py:5539
+#: main_window.py:5583
 msgid "Formatting, colors and images will be permanently removed from the saved file."
 msgstr ""
 
-#: main_window.py:5543
-#: main_window.py:5550
+#: main_window.py:5587
+#: main_window.py:5594
 #, python-brace-format
 msgid "Save as {ext}"
 msgstr ""
 
-#: main_window.py:5700
+#: main_window.py:5764
 msgid "A locked document can’t be saved as PDF or RTF"
 msgstr ""
 
-#: main_window.py:5701
+#: main_window.py:5765
 msgid "Those files can’t be locked. Save it as Markdown, HTML or plain text to keep it locked, or remove its password first (File > Change Password…)."
 msgstr ""
 
-#: main_window.py:5895
+#: main_window.py:5967
 #, python-brace-format
 msgid "Saved without what you typed for {details}: MyEditor can’t write it into the file."
 msgstr ""
 
-#: main_window.py:5898
+#: main_window.py:5970
 #, python-brace-format
 msgid "“{name}” goes into the file once it is uploaded."
 msgid_plural "{count} files go into the file once they are uploaded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5905
-#: main_window.py:6650
-#: main_window.py:9945
+#: main_window.py:5977
+#: main_window.py:6725
+#: main_window.py:10050
 #, python-brace-format
 msgid "Saved: {path}"
 msgstr ""
 
-#: main_window.py:5944
+#: main_window.py:6017
 #, python-brace-format
 msgid "MyEditor can’t write what you typed for {details} into “{name}” so that other apps read it the same way. The file keeps what it had, and the article still publishes what you typed."
 msgstr ""
 
-#: main_window.py:5950
+#: main_window.py:6023
 msgid "Keep Editing"
 msgstr ""
 
-#: main_window.py:5969
+#: main_window.py:6042
 #, python-brace-format
 msgid "“{detail}”"
 msgstr ""
 
-#: main_window.py:6055
+#: main_window.py:6128
 #, python-brace-format
 msgid "“{name}” was moved or deleted."
 msgstr ""
 
-#: main_window.py:6070
-#: main_window.py:6134
-#: main_window.py:6104
+#: main_window.py:6143
+#: main_window.py:6207
+#: main_window.py:6177
 msgid "Revert…"
 msgstr ""
 
-#: main_window.py:6097
+#: main_window.py:6170
 #, python-brace-format
 msgid "Your unsaved changes to “{name}” will be lost."
 msgstr ""
 
-#: main_window.py:6131
+#: main_window.py:6204
 #, python-brace-format
 msgid "“{name}” was changed in another app since you opened it."
 msgstr ""
 
-#: main_window.py:6136
+#: main_window.py:6209
 #: nostr/ui/draft_relays_sheet.py:584
 msgid "Save Anyway"
 msgstr ""
 
-#: main_window.py:6156
+#: main_window.py:6229
 #, python-brace-format
 msgid "MyEditor can’t open “{name}”"
 msgid_plural "MyEditor can’t open {count} of these files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:6951
+#: main_window.py:7032
 msgid "Couldn't print"
 msgstr ""
 
-#: main_window.py:7179
+#: main_window.py:7262
 #, python-brace-format
 msgid "{count} replaced"
 msgid_plural "{count} replaced"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:7196
+#: main_window.py:7279
 #, python-brace-format
 msgid "MyEditor will be in {name} the next time you open it."
 msgstr ""
 
-#: main_window.py:7280
+#: main_window.py:7363
 #, python-brace-format
 msgid ""
 "Version {version}\n"
@@ -4067,53 +4153,42 @@ msgid ""
 "Built by rinbal."
 msgstr ""
 
-#: main_window.py:7282
+#: main_window.py:7365
 msgid "Source Code"
 msgstr ""
 
-#: main_window.py:7366
+#: main_window.py:7449
 #, python-brace-format
 msgid "The log files are in {folder}"
 msgstr ""
 
-#: main_window.py:7418
-#: main_window.py:7403
-#: dictation/setup.py:64
-#: nostr/account_controller.py:382
-#: nostr/ui/membership_window.py:346
-#: nostr/ui/membership_window.py:350
-#: nostr/ui/membership_window.py:353
-#: nostr/ui/membership_window.py:1190
-msgid "Not Now"
-msgstr ""
-
-#: main_window.py:7419
+#: main_window.py:7502
 msgid "Add to Menu"
 msgstr ""
 
-#: main_window.py:7445
+#: main_window.py:7528
 #, python-brace-format
 msgid "If you delete the settings, the private key of {names} goes too. Back it up first if you still need this account."
 msgid_plural "If you delete the settings, the private keys of {names} go too. Back them up first if you still need these accounts."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:7589
+#: main_window.py:7672
 #, python-brace-format
 msgid "{app} {version} is the newest version."
 msgstr ""
 
-#: main_window.py:7596
+#: main_window.py:7679
 #, python-brace-format
 msgid "{app} couldn't reach GitHub. Check your internet connection, then try again."
 msgstr ""
 
-#: main_window.py:7734
+#: main_window.py:7817
 #, python-brace-format
 msgid "Wrapped · {matches}"
 msgstr ""
 
-#: main_window.py:7744
+#: main_window.py:7827
 #: pdf_viewer.py:1079
 #, python-brace-format
 msgid "{count} match"
@@ -4121,61 +4196,61 @@ msgid_plural "{count} matches"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:7986
+#: main_window.py:8069
 #: dictation/indicator.py:109
 msgid "Dictation stopped"
 msgstr ""
 
-#: main_window.py:9101
+#: main_window.py:9202
 msgid "A file is not on your media servers yet: it shows here once publishing has uploaded it."
 msgid_plural "{count} files are not on your media servers yet: they show here once publishing has uploaded them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:9366
+#: main_window.py:9469
 #, python-brace-format
 msgid "{count} file(s) from last session could not be found."
 msgid_plural "{count} file(s) from last session could not be found."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:9415
+#: main_window.py:9518
 #, python-brace-format
 msgid "{app} {version} couldn’t replace this version, so you’re still using {current}. Your documents are open as you left them. To try again, choose Help > Check for Updates."
 msgstr ""
 
-#: main_window.py:9836
+#: main_window.py:9941
 #, python-brace-format
 msgid "Other Nostr apps then look on {hosts} for your pictures, in this order. This replaces the list they use now, if you shared one before."
 msgstr ""
 
-#: main_window.py:9840
+#: main_window.py:9945
 msgid "Share List"
 msgstr ""
 
-#: main_window.py:9977
+#: main_window.py:10082
 msgid "Imports aren't available"
 msgstr ""
 
-#: main_window.py:9981
+#: main_window.py:10086
 msgid "Imports need a Nostr account"
 msgstr ""
 
-#: main_window.py:9982
+#: main_window.py:10087
 msgid "Imported posts become drafts in your Nostr account."
 msgstr ""
 
-#: main_window.py:10686
+#: main_window.py:10791
 #, python-brace-format
 msgid "Couldn’t add “{name}”"
 msgstr ""
 
-#: main_window.py:10687
+#: main_window.py:10792
 #, python-brace-format
 msgid "MyEditor can read audio and video files of these kinds: {kinds}."
 msgstr ""
 
-#: main_window.py:10953
+#: main_window.py:11058
 #: nostr/blossom/upload_progress.py:148
 #: nostr/ui/media_library_dialog.py:1203
 #: nostr/ui/media_library_dialog.py:1242
@@ -4185,348 +4260,348 @@ msgstr ""
 msgid "Preparing…"
 msgstr ""
 
-#: main_window.py:11218
+#: main_window.py:11323
 #, python-brace-format
 msgid "“{name}” wasn’t added to your Media Library."
 msgstr ""
 
-#: main_window.py:12242
+#: main_window.py:12347
 msgid "This article has a draft that can’t be shown yet."
 msgstr ""
 
-#: main_window.py:12332
+#: main_window.py:12437
 #, python-brace-format
 msgid "Copied event id {id}…"
 msgstr ""
 
-#: main_window.py:12455
+#: main_window.py:12560
 msgid "This draft was created by another Nostr client"
 msgid_plural "These {count} drafts were created by other Nostr clients"
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12471
+#: main_window.py:12576
 #, python-brace-format
 msgid "Delete “{name}” from your Nostr drafts?"
 msgstr ""
 
-#: main_window.py:12517
+#: main_window.py:12622
 #, python-brace-format
 msgid "Your signer app will ask you to approve each one, so expect {count} request. You can stop partway through."
 msgid_plural "Your signer app will ask you to approve each one, so expect {count} requests. You can stop partway through."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12531
+#: main_window.py:12636
 #, python-brace-format
 msgid "{count} draft from another Nostr client is not included, and will be left alone."
 msgid_plural "{count} drafts from another Nostr client are not included, and will be left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12559
+#: main_window.py:12664
 msgid "These drafts can’t be deleted from here: delete them in the app that made them."
 msgstr ""
 
-#: main_window.py:12646
+#: main_window.py:12751
 msgid "Draft deleted."
 msgid_plural "{count} drafts deleted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:12864
+#: main_window.py:12969
 #, python-brace-format
 msgid "A draft named “{name}” already exists. Do you want to replace it?"
 msgstr ""
 
-#: main_window.py:12936
-#: main_window.py:13172
+#: main_window.py:13041
+#: main_window.py:13277
 msgid "Couldn't prepare the draft"
 msgstr ""
 
-#: main_window.py:12937
+#: main_window.py:13042
 msgid "Its contents could not be prepared for encryption."
 msgstr ""
 
-#: main_window.py:13333
+#: main_window.py:13438
 #, python-brace-format
 msgid "This draft was last saved as {original}, but you're signed in as {active}"
 msgstr ""
 
-#: main_window.py:13491
+#: main_window.py:13596
 msgid "Replace this draft with the newer version?"
 msgstr ""
 
-#: main_window.py:13492
+#: main_window.py:13597
 msgid "Your unsaved changes will be lost."
 msgstr ""
 
-#: main_window.py:2303
+#: main_window.py:2328
 msgid "dictate"
 msgstr ""
 
-#: main_window.py:2303
+#: main_window.py:2328
 msgid "microphone"
 msgstr ""
 
-#: main_window.py:2498
+#: main_window.py:2531
 msgid "table"
 msgstr ""
 
-#: main_window.py:2536
+#: main_window.py:2569
 msgid "Photo Group…"
 msgstr ""
 
-#: main_window.py:2543
+#: main_window.py:2576
 msgid "spreadsheet"
 msgstr ""
 
-#: main_window.py:2543
+#: main_window.py:2576
 msgid "workbook"
 msgstr ""
 
-#: main_window.py:3046
+#: main_window.py:3079
 #, python-brace-format
 msgid "Go to Tab {number}"
 msgstr ""
 
-#: main_window.py:3861
+#: main_window.py:3900
 msgid "Open File"
 msgstr ""
 
-#: main_window.py:4039
-#: main_window.py:4080
+#: main_window.py:4078
+#: main_window.py:4118
 #, python-brace-format
 msgid "“{name}” already exists"
 msgstr ""
 
-#: main_window.py:4993
+#: main_window.py:5037
 #, python-brace-format
 msgid "{app} (as Text)"
 msgstr ""
 
-#: main_window.py:5108
+#: main_window.py:5152
 #, python-brace-format
 msgid "Couldn't import “{name}”"
 msgstr ""
 
-#: main_window.py:5290
+#: main_window.py:5334
 #, python-brace-format
 msgid "Couldn’t upload “{name}”"
 msgstr ""
 
-#: main_window.py:5292
+#: main_window.py:5336
 msgid "The draft was not saved."
 msgstr ""
 
-#: main_window.py:5292
+#: main_window.py:5336
 msgid "Nothing was published."
 msgstr ""
 
-#: main_window.py:5523
-#: main_window.py:5531
-#: main_window.py:5538
+#: main_window.py:5567
+#: main_window.py:5575
+#: main_window.py:5582
 #, python-brace-format
 msgid "Save as {ext} Anyway"
 msgstr ""
 
-#: main_window.py:5528
-#: main_window.py:5535
+#: main_window.py:5572
+#: main_window.py:5579
 #, python-brace-format
 msgid "Save as {ext} without formatting?"
 msgstr ""
 
-#: main_window.py:5536
+#: main_window.py:5580
 #, python-brace-format
 msgid "This document has colors, text formatting or images that {ext} can't store."
 msgstr ""
 
-#: main_window.py:5765
+#: main_window.py:5837
 msgid "Remove Colors"
 msgstr ""
 
-#: main_window.py:5902
+#: main_window.py:5974
 #, python-brace-format
 msgid "Saved. “{name}” goes into the file once it is uploaded."
 msgid_plural "Saved. {count} files go into the file once they are uploaded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:5920
+#: main_window.py:5993
 #, python-brace-format
 msgid "“{name}” is uploaded. Save the document to put it in."
 msgstr ""
 
-#: main_window.py:6817
+#: main_window.py:6892
 #, python-brace-format
 msgid "The picture “{name}” is no longer beside this document. Put it back there, or insert it again."
 msgstr ""
 
-#: main_window.py:7404
+#: main_window.py:7487
 msgid "Show Disk Image"
 msgstr ""
 
-#: main_window.py:7433
+#: main_window.py:7516
 msgid "Show Steps"
 msgstr ""
 
-#: main_window.py:10648
+#: main_window.py:10753
 #, python-brace-format
 msgid "“{name}” is too large"
 msgstr ""
 
-#: main_window.py:10649
+#: main_window.py:10754
 #, python-brace-format
 msgid "Your media servers take files up to {size}."
 msgstr ""
 
-#: main_window.py:10780
+#: main_window.py:10885
 #, python-brace-format
 msgid "Quitting also stops saving “{name}”."
 msgid_plural "Quitting also stops saving {count} files."
 msgstr[0] ""
 msgstr[1] ""
 
-#: main_window.py:11222
+#: main_window.py:11327
 #, python-brace-format
 msgid "“{name}” wasn’t added to your Media Library. {reason}"
 msgstr ""
 
-#: main_window.py:12243
+#: main_window.py:12348
 msgid "Its draft couldn’t be decrypted: double-click it in the Drafts panel to try again, or open the version that is published now."
 msgstr ""
 
-#: main_window.py:12246
+#: main_window.py:12351
 msgid "Its draft is still being decrypted: choose Edit again once its title shows in the Drafts panel, or open the version that is published now."
 msgstr ""
 
-#: main_window.py:12254
+#: main_window.py:12359
 msgid "This article has a draft with changes you haven’t published."
 msgstr ""
 
-#: main_window.py:12256
+#: main_window.py:12361
 msgid "Open the draft to go on with it, or open the version that is published."
 msgstr ""
 
-#: main_window.py:12540
+#: main_window.py:12645
 msgid "Not included:"
 msgstr ""
 
-#: main_window.py:12581
+#: main_window.py:12686
 #, python-brace-format
 msgid "Deleting draft {current} of {total}…"
 msgstr ""
 
-#: main_window.py:12739
-#: main_window.py:5593
+#: main_window.py:12844
+#: main_window.py:5637
 msgid "That account isn’t signed in anymore"
 msgstr ""
 
-#: main_window.py:12740
-#: main_window.py:5594
+#: main_window.py:12845
+#: main_window.py:5638
 msgid "Connect it again with Nostr > Connect Signer App… to save here."
 msgstr ""
 
-#: main_window.py:13325
+#: main_window.py:13430
 #, python-brace-format
 msgid "Switch to {name} and Save"
 msgstr ""
 
-#: main_window.py:13328
+#: main_window.py:13433
 #, python-brace-format
 msgid "Save a Copy as {name}"
 msgstr ""
 
-#: main_window.py:2169
+#: main_window.py:2188
 #, python-brace-format
 msgid "Heading {level}"
 msgstr ""
 
-#: main_window.py:2498
+#: main_window.py:2531
 msgid "row"
 msgstr ""
 
-#: main_window.py:2498
+#: main_window.py:2531
 msgid "column"
 msgstr ""
 
-#: main_window.py:2532
+#: main_window.py:2565
 msgid "group"
 msgstr ""
 
-#: main_window.py:2554
+#: main_window.py:2587
 msgid "color"
 msgstr ""
 
-#: main_window.py:5049
+#: main_window.py:5093
 #, python-brace-format
 msgid "To link “{name}”, save the note in the folder that holds it."
 msgstr ""
 
-#: main_window.py:5777
-#: main_window.py:5817
-#: main_window.py:6653
-#: main_window.py:6873
+#: main_window.py:5849
+#: main_window.py:5889
+#: main_window.py:6728
+#: main_window.py:6949
 #: sheet_window.py:170
 #: nostr/ui/imports_window.py:1324
 #, python-brace-format
 msgid "Couldn't save “{name}”"
 msgstr ""
 
-#: main_window.py:6952
+#: main_window.py:7033
 #, python-brace-format
 msgid "{error} Check that it's turned on and connected, then try again."
 msgstr ""
 
-#: main_window.py:12248
-#: main_window.py:12259
+#: main_window.py:12353
+#: main_window.py:12364
 msgid "Open Published Version"
 msgstr ""
 
-#: main_window.py:6294
+#: main_window.py:6369
 #, python-brace-format
 msgid "Couldn't reload “{name}”"
 msgstr ""
 
-#: main_window.py:12260
+#: main_window.py:12365
 msgid "Open Draft"
 msgstr ""
 
-#: media_files.py:109
+#: media_files.py:110
 #: nostr/ui/media_library_dialog.py:1416
 msgid "Video"
 msgstr ""
 
-#: media_files.py:109
+#: media_files.py:110
 #: nostr/ui/media_library_dialog.py:354
 #: nostr/ui/media_library_dialog.py:1416
 msgid "Audio"
 msgstr ""
 
-#: media_files.py:110
+#: media_files.py:111
 #: sheet_tab.py:1236
 #: sheet_tab.py:1294
 msgid "Spreadsheet"
 msgstr ""
 
-#: media_files.py:111
+#: media_files.py:112
 msgid "Presentation"
 msgstr ""
 
-#: media_files.py:111
+#: media_files.py:112
 msgid "Text Document"
 msgstr ""
 
-#: media_files.py:112
+#: media_files.py:113
 msgid "Archive"
 msgstr ""
 
-#: media_files.py:177
+#: media_files.py:178
 #, python-brace-format
 msgid "▶ Audio: {name}"
 msgstr ""
 
-#: media_files.py:176
+#: media_files.py:177
 #, python-brace-format
 msgid "▶ Video: {name}"
 msgstr ""
@@ -5488,11 +5563,11 @@ msgctxt "view modes"
 msgid "View"
 msgstr ""
 
-#: printing.py:147
+#: printing.py:148
 msgid "Couldn't start printing to the printer."
 msgstr ""
 
-#: printing.py:146
+#: printing.py:147
 #, python-brace-format
 msgid "Couldn't start printing to {name}."
 msgstr ""
@@ -5550,68 +5625,64 @@ msgstr ""
 msgid "This copy runs from where it was downloaded. Quit MyEditor, then move it from that folder to the Trash."
 msgstr ""
 
-#: rmarkdown.py:672
+#: rmarkdown.py:726
 msgid "No R installation was found."
 msgstr ""
 
-#: rmarkdown.py:716
+#: rmarkdown.py:770
 msgid "Rscript could not be started. It may have been removed or is not executable."
 msgstr ""
 
-#: rmarkdown.py:734
+#: rmarkdown.py:788
 msgid "Render reported success but no output file was found."
 msgstr ""
 
-#: rmd_setup_dialog.py:98
+#: rmd_setup_dialog.py:99
 msgid "R interpreter"
 msgstr ""
 
-#: rmd_setup_dialog.py:98
+#: rmd_setup_dialog.py:99
 msgid "from CRAN (cran.r-project.org)"
 msgstr ""
 
-#: rmd_setup_dialog.py:99
+#: rmd_setup_dialog.py:100
 msgid "from the official pandoc releases (github.com/jgm/pandoc)"
 msgstr ""
 
-#: rmd_setup_dialog.py:100
+#: rmd_setup_dialog.py:101
 msgid "rmarkdown package"
 msgstr ""
 
-#: rmd_setup_dialog.py:100
+#: rmd_setup_dialog.py:101
 msgid "from CRAN into the app's private library"
 msgstr ""
 
-#: rmd_setup_dialog.py:101
+#: rmd_setup_dialog.py:102
 msgid "LaTeX (optional, for PDF)"
 msgstr ""
 
-#: rmd_setup_dialog.py:101
-msgid "TinyTeX via the official tinytex package"
+#: rmd_setup_dialog.py:102
+msgid "TinyTeX, from its official releases (github.com/rstudio)"
 msgstr ""
 
-#: rmd_setup_dialog.py:152
-#: rmd_setup_dialog.py:164
+#: rmd_setup_dialog.py:154
+#: rmd_setup_dialog.py:166
 msgid "R Markdown Toolchain"
 msgstr ""
 
-#: rmd_setup_dialog.py:168
+#: rmd_setup_dialog.py:170
 msgid "Knitting R Markdown needs the components below. Anything missing can be installed for you, each from its official source. Nothing is downloaded until you click Install."
 msgstr ""
 
-#: rmd_setup_dialog.py:192
-msgid "Also install TinyTeX to enable Knit to PDF (about 100 MB)"
-msgstr ""
-
-#: rmd_setup_dialog.py:195
+#: rmd_setup_dialog.py:198
 msgid "System installations are always preferred; the editor never replaces an R you already have. R packages go into the app's own library, not your system library."
 msgstr ""
 
-#: rmd_setup_dialog.py:214
+#: rmd_setup_dialog.py:217
 msgid "Open download page"
 msgstr ""
 
-#: rmd_setup_dialog.py:218
+#: rmd_setup_dialog.py:221
 #: update_flow.py:109
 #: update_flow.py:112
 #: update_flow.py:152
@@ -5620,175 +5691,184 @@ msgstr ""
 msgid "Install"
 msgstr ""
 
-#: rmd_setup_dialog.py:183
+#: rmd_setup_dialog.py:185
 msgid "checking..."
 msgstr ""
 
-#: rmd_setup_dialog.py:291
+#: rmd_setup_dialog.py:294
 msgid "All components are ready."
 msgstr ""
 
-#: rmd_setup_dialog.py:315
+#: rmd_setup_dialog.py:318
 msgid "Install cancelled."
 msgstr ""
 
-#: rmd_setup_dialog.py:247
-msgid "installed"
+#: rmd_setup_dialog.py:194
+#, python-brace-format
+msgid "Also install TinyTeX to enable Knit to PDF (about {size} MB)"
 msgstr ""
 
 #: rmd_setup_dialog.py:250
+msgid "installed"
+msgstr ""
+
+#: rmd_setup_dialog.py:253
 msgid "missing"
 msgstr ""
 
-#: rmd_setup_dialog.py:299
+#: rmd_setup_dialog.py:302
 #, python-brace-format
 msgid "FAILED: {message}"
 msgstr ""
 
-#: rmd_toolchain.py:373
+#: rmd_toolchain.py:363
 msgid "Linux installs use the distro package manager"
 msgstr ""
 
-#: rmd_toolchain.py:514
+#: rmd_toolchain.py:504
 msgid "Extracting..."
 msgstr ""
 
-#: rmd_toolchain.py:569
+#: rmd_toolchain.py:559
 msgid "rmarkdown ready."
 msgstr ""
 
-#: rmd_toolchain.py:580
-msgid "Installing TinyTeX (this downloads roughly 100 MB)..."
-msgstr ""
-
-#: rmd_toolchain.py:591
+#: rmd_toolchain.py:574
 msgid "TinyTeX ready."
 msgstr ""
 
-#: rmd_toolchain.py:408
+#: rmd_toolchain.py:398
 msgid "Installing R (macOS will ask for your password)..."
 msgstr ""
 
-#: rmd_toolchain.py:420
+#: rmd_toolchain.py:410
 msgid "Running the R installer (silent, per-user)..."
 msgstr ""
 
-#: rmd_toolchain.py:434
+#: rmd_toolchain.py:424
 msgid "R was installed but Rscript was not found afterwards."
 msgstr ""
 
-#: rmd_toolchain.py:464
+#: rmd_toolchain.py:454
 msgid "No supported package manager was found."
 msgstr ""
 
-#: rmd_toolchain.py:471
+#: rmd_toolchain.py:461
 msgid "Administrator rights are needed to install R."
 msgstr ""
 
-#: rmd_toolchain.py:475
+#: rmd_toolchain.py:465
 msgid "Installing R via the system package manager:"
 msgstr ""
 
-#: rmd_toolchain.py:487
+#: rmd_toolchain.py:477
 msgid "The package manager could not install R."
 msgstr ""
 
-#: rmd_toolchain.py:493
+#: rmd_toolchain.py:483
 msgid "R was installed but Rscript was not found."
 msgstr ""
 
-#: rmd_toolchain.py:517
+#: rmd_toolchain.py:507
 msgid "pandoc archive had an unexpected layout."
 msgstr ""
 
-#: rmd_toolchain.py:556
-#: rmd_toolchain.py:577
+#: rmd_toolchain.py:546
 msgid "R must be installed first."
 msgstr ""
 
-#: rmd_toolchain.py:566
+#: rmd_toolchain.py:556
 msgid "rmarkdown did not install cleanly."
 msgstr ""
 
-#: rmd_toolchain.py:588
-msgid "TinyTeX did not install cleanly."
-msgstr ""
-
-#: rmd_toolchain.py:609
+#: rmd_toolchain.py:592
 msgid "R exited with an error; see the log above."
 msgstr ""
 
-#: rmd_toolchain.py:416
-#: rmd_toolchain.py:427
+#: rmd_toolchain.py:406
+#: rmd_toolchain.py:417
 msgid "The R installer did not finish."
 msgstr ""
 
-#: rmd_toolchain.py:423
+#: rmd_toolchain.py:413
 msgid "Silent install refused; launching the interactive installer."
 msgstr ""
 
-#: rmd_toolchain.py:438
-#: rmd_toolchain.py:495
+#: rmd_toolchain.py:428
+#: rmd_toolchain.py:485
 #, python-brace-format
 msgid "R ready: {path}"
 msgstr ""
 
-#: rmd_toolchain.py:465
+#: rmd_toolchain.py:455
 msgid "Install R with your distribution's package manager (package name: r-base or R)."
 msgstr ""
 
-#: rmd_toolchain.py:523
+#: rmd_toolchain.py:513
 #, python-brace-format
 msgid "pandoc ready: {path}"
 msgstr ""
 
-#: rmd_toolchain.py:561
+#: rmd_toolchain.py:551
 #, python-brace-format
 msgid "Installing rmarkdown from {repository} into the app library..."
 msgstr ""
 
-#: rmd_toolchain.py:307
-#: rmd_toolchain.py:329
+#: rmd_toolchain.py:565
+#, python-brace-format
+msgid "Installing TinyTeX (this downloads about {size} MB)..."
+msgstr ""
+
+#: rmd_toolchain.py:297
+#: rmd_toolchain.py:319
 #, python-brace-format
 msgid "refusing non-official download URL: {url}"
 msgstr ""
 
-#: rmd_toolchain.py:402
+#: rmd_toolchain.py:392
 #, python-brace-format
 msgid "Downloading R {version} from CRAN"
 msgstr ""
 
-#: rmd_toolchain.py:472
-#: rmd_toolchain.py:488
+#: rmd_toolchain.py:462
+#: rmd_toolchain.py:478
 msgid "Run this in a terminal:"
 msgstr ""
 
-#: rmd_toolchain.py:505
+#: rmd_toolchain.py:495
 #, python-brace-format
 msgid "Downloading pandoc {version}"
 msgstr ""
 
-#: rmd_toolchain.py:567
-#: rmd_toolchain.py:589
+#: rmd_toolchain.py:557
 msgid "In an R console, run:"
 msgstr ""
 
-#: rmd_toolchain.py:333
+#: rmd_toolchain.py:571
+msgid "TinyTeX did not install cleanly."
+msgstr ""
+
+#: rmd_toolchain.py:323
 #, python-brace-format
 msgid "checksum mismatch for {name}; download discarded. Try again, or install manually."
 msgstr ""
 
-#: rmd_toolchain.py:417
+#: rmd_toolchain.py:407
 msgid "Open the downloaded package manually:"
 msgstr ""
 
-#: rmd_toolchain.py:435
+#: rmd_toolchain.py:425
 #, python-brace-format
 msgid "Restart the editor; if that does not help, install R manually from {page}"
 msgstr ""
 
-#: rmd_toolchain.py:428
+#: rmd_toolchain.py:418
 msgid "Run the downloaded installer manually:"
+msgstr ""
+
+#: rmd_toolchain.py:572
+#, python-brace-format
+msgid "You can also install TeX Live from {page}"
 msgstr ""
 
 #: settings_window.py:75
@@ -6847,26 +6927,26 @@ msgstr ""
 msgid "Use the update guide to install this update."
 msgstr ""
 
-#: update_dialog.py:261
+#: update_dialog.py:257
 msgid "Software Update"
 msgstr ""
 
-#: update_dialog.py:316
+#: update_dialog.py:312
 #: update_flow.py:197
 msgid "Release Notes"
 msgstr ""
 
-#: update_dialog.py:356
+#: update_dialog.py:352
 #: widgets.py:417
 msgid "What’s New"
 msgstr ""
 
-#: update_dialog.py:364
-#: update_dialog.py:603
+#: update_dialog.py:360
+#: update_dialog.py:599
 msgid "Release notes"
 msgstr ""
 
-#: update_dialog.py:624
+#: update_dialog.py:620
 #: widgets.py:194
 #: dictation/indicator.py:82
 #: nostr/ui/account_windows.py:383
@@ -6877,49 +6957,49 @@ msgstr ""
 msgid "Done"
 msgstr ""
 
-#: update_dialog.py:199
+#: update_dialog.py:195
 #: nostr/ui/membership_window.py:851
 msgid "Copied"
 msgstr ""
 
-#: update_dialog.py:282
+#: update_dialog.py:278
 msgid "Skip This Version"
 msgstr ""
 
-#: update_dialog.py:283
+#: update_dialog.py:279
 #: nostr/ui/standup_correction_sheet.py:135
 #: nostr/ui/standup_correction_sheet.py:185
 msgid "Later"
 msgstr ""
 
-#: update_dialog.py:286
+#: update_dialog.py:282
 #: update_flow.py:183
 msgid "Open Update Guide"
 msgstr ""
 
-#: update_dialog.py:472
+#: update_dialog.py:468
 msgid "Update canceled. Nothing was changed."
 msgstr ""
 
-#: update_dialog.py:615
+#: update_dialog.py:611
 msgid "Full Release Notes"
 msgstr ""
 
-#: update_dialog.py:304
+#: update_dialog.py:300
 #, python-brace-format
 msgid "MyEditor {version} is available"
 msgstr ""
 
-#: update_dialog.py:306
+#: update_dialog.py:302
 #, python-brace-format
 msgid "You have version {version}."
 msgstr ""
 
-#: update_dialog.py:511
+#: update_dialog.py:507
 msgid "MyEditor couldn't start the update."
 msgstr ""
 
-#: update_dialog.py:595
+#: update_dialog.py:591
 #, python-brace-format
 msgid "What’s New in MyEditor {version}"
 msgstr ""
@@ -6934,16 +7014,6 @@ msgstr ""
 
 #: update_flow.py:137
 msgid "On a Mac, updating takes the same steps as installing. The update guide shows each one with pictures."
-msgstr ""
-
-#: update_flow.py:107
-#: update_flow.py:140
-#: update_flow.py:151
-#: update_flow.py:161
-#: update_flow.py:171
-#: update_flow.py:179
-#: dictation/setup.py:64
-msgid "Download"
 msgstr ""
 
 #: update_flow.py:118
@@ -7359,34 +7429,367 @@ msgstr ""
 msgid "The speech model couldn’t be loaded. Remove it in Settings > Dictation and download it again."
 msgstr ""
 
-#: dictation/setup.py:33
+#: dictation/setup.py:21
 #, python-brace-format
 msgid "{size} MB"
 msgstr ""
 
-#: dictation/setup.py:76
-msgid "Download progress"
-msgstr ""
-
-#: dictation/setup.py:98
-msgid "Downloading the speech model…"
-msgstr ""
-
-#: dictation/setup.py:66
+#: dictation/setup.py:30
 msgid "Dictate on this computer?"
 msgstr ""
 
-#: dictation/setup.py:52
+#: dictation/setup.py:34
+msgid "Downloading the speech model…"
+msgstr ""
+
+#: dictation/setup.py:35
 msgid "The downloaded model didn’t match the one published, so it wasn’t kept. Try again."
 msgstr ""
 
-#: dictation/setup.py:55
-msgid "The download didn’t finish. Check the internet connection and try again."
-msgstr ""
-
-#: dictation/setup.py:67
+#: dictation/setup.py:31
 #, python-brace-format
 msgid "To write what you say, MyEditor needs a speech model ({size}). It is downloaded once and then works without the internet. Your voice never leaves this computer."
+msgstr ""
+
+#: formulas/shown.py:185
+msgid "This equation is too long to be shown."
+msgstr ""
+
+#: formulas/shown.py:191
+#, python-brace-format
+msgid "This equation cannot be read: {reason}"
+msgstr ""
+
+#: latex/build.py:364
+msgid "LaTeX made no pages."
+msgstr ""
+
+#: latex/build.py:360
+msgid "LaTeX can’t read a file with this name. Rename it without signs such as ~, % or \", and without two spaces in a row."
+msgstr ""
+
+#: latex/build.py:363
+msgid "LaTeX couldn’t write the PDF. A picture or a font in it may be damaged."
+msgstr ""
+
+#: latex/build.py:343
+msgid "LaTeX reports an error. Its own words are under Details."
+msgstr ""
+
+#: latex/build.py:357
+#, python-brace-format
+msgid "This document is made with {program}, which this computer’s LaTeX does not have."
+msgstr ""
+
+#: latex/build.py:202
+#, python-brace-format
+msgid "The PDF couldn’t be made: {reason}"
+msgstr ""
+
+#: latex/log.py:298
+msgid "BibTeX can’t read a file whose name has a space in it. Rename the file."
+msgstr ""
+
+#: latex/log.py:381
+msgid "A dollar sign is missing here or above. Mathematics stands between two."
+msgstr ""
+
+#: latex/log.py:383
+msgid "A brace is opened and never closed."
+msgstr ""
+
+#: latex/log.py:385
+msgid "\\left and \\right come in pairs."
+msgstr ""
+
+#: latex/log.py:388
+msgid "A brace is missing, or there is one too many. Braces come in pairs."
+msgstr ""
+
+#: latex/log.py:390
+msgid "This row has more columns (&) than the table or equation."
+msgstr ""
+
+#: latex/log.py:392
+msgid "An & stands outside a table. Write \\& for the character."
+msgstr ""
+
+#: latex/log.py:394
+msgid "Two exponents or two indices follow each other. Put them in braces."
+msgstr ""
+
+#: latex/log.py:396
+msgid "A line break (\\\\) stands where no line has begun."
+msgstr ""
+
+#: latex/log.py:351
+msgid "A command here is unknown."
+msgstr ""
+
+#: latex/log.py:312
+msgid "A comma or a closing brace is missing here or in the line above."
+msgstr ""
+
+#: latex/log.py:354
+#, python-brace-format
+msgid "The environment “{name}” is unknown."
+msgstr ""
+
+#: latex/log.py:357
+#, python-brace-format
+msgid "“{begun}” is begun, but “{ended}” is ended."
+msgstr ""
+
+#: latex/log.py:361
+#, python-brace-format
+msgid "There is no TikZ library “{name}”."
+msgstr ""
+
+#: latex/log.py:363
+#, python-brace-format
+msgid "The fonts of the LaTeX package “{name}” are missing on this computer."
+msgstr ""
+
+#: latex/log.py:367
+#: latex/log.py:305
+#, python-brace-format
+msgid "The file “{name}” was not found."
+msgstr ""
+
+#: latex/log.py:370
+#, python-brace-format
+msgid "The PDF “{name}” does not have the page that is asked for here."
+msgstr ""
+
+#: latex/log.py:374
+#, python-brace-format
+msgid "The picture “{name}” can’t be read. It may be damaged, or another kind of file than its name says."
+msgstr ""
+
+#: latex/log.py:378
+#, python-brace-format
+msgid "LaTeX can’t show the character “{character}” here. Write its command instead."
+msgstr ""
+
+#: latex/log.py:314
+msgid "This entry is there twice."
+msgstr ""
+
+#: latex/log.py:319
+#, python-brace-format
+msgid "The bibliography “{address}” is on the web, and LaTeX is not let onto the network. Download it and put it beside your file."
+msgstr ""
+
+#: latex/log.py:350
+#, python-brace-format
+msgid "The command {command} is unknown."
+msgstr ""
+
+#: latex/log.py:229
+#: latex/log.py:232
+#, python-brace-format
+msgid "“{name}” is cited but has no entry in the bibliography."
+msgstr ""
+
+#: latex/log.py:235
+#, python-brace-format
+msgid "“{name}” is referred to but no label has this name."
+msgstr ""
+
+#: latex/log.py:238
+#, python-brace-format
+msgid "LaTeX’s rules for dividing words in “{language}” are not installed, so lines may break in the wrong places."
+msgstr ""
+
+#: latex/pages.py:54
+msgid "Progress"
+msgstr ""
+
+#: latex/pages.py:78
+msgid "Pages"
+msgstr ""
+
+#: latex/pages.py:88
+#: latex/window.py:250
+#: latex/window.py:262
+msgid "Making the PDF…"
+msgstr ""
+
+#: latex/pages.py:89
+msgid "The pages of your PDF show here."
+msgstr ""
+
+#: latex/setup.py:22
+msgid "Checked against the fingerprint (SHA-256) published there"
+msgstr ""
+
+#: latex/setup.py:26
+msgid "The LaTeX in this folder now stays beside it, as TinyTeX-old."
+msgstr ""
+
+#: latex/setup.py:27
+msgid "To remove it, delete that folder."
+msgstr ""
+
+#: latex/setup.py:21
+#, python-brace-format
+msgid "From: {address}"
+msgstr ""
+
+#: latex/setup.py:23
+#, python-brace-format
+msgid "Into: {folder}"
+msgstr ""
+
+#: latex/setup.py:24
+#, python-brace-format
+msgid "On the disk: about {size} MB"
+msgstr ""
+
+#: latex/setup.py:35
+msgid "Set up LaTeX on this computer?"
+msgstr ""
+
+#: latex/setup.py:40
+msgid "Setting up LaTeX…"
+msgstr ""
+
+#: latex/setup.py:41
+msgid "LaTeX couldn’t be set up. Try again later, or install TeX Live from tug.org/texlive: MyEditor finds it by itself."
+msgstr ""
+
+#: latex/setup.py:36
+#, python-brace-format
+msgid "To make a PDF, MyEditor needs LaTeX. It can download TinyTeX, a small LaTeX (about {size} MB), from its makers. Packages your documents need are added from CTAN, LaTeX’s public archive. Your documents never leave this computer."
+msgstr ""
+
+#: latex/source.py:107
+#, python-brace-format
+msgid "This LaTeX file is in an older encoding, which has no “{character}”. Write LaTeX’s own command for it, or \\usepackage[utf8]{{inputenc}} at the top of the file."
+msgstr ""
+
+#: latex/window.py:256
+msgid "Stopping once the packages are in place…"
+msgstr ""
+
+#: latex/window.py:134
+msgid "Stop making the PDF"
+msgstr ""
+
+#: latex/window.py:265
+msgid "Adding the LaTeX packages this document needs…"
+msgstr ""
+
+#: latex/window.py:310
+msgid "The PDF beside your file stays as it was until this is mended."
+msgstr ""
+
+#: latex/window.py:312
+msgid "The PDF is put beside your file once this is mended."
+msgstr ""
+
+#: latex/window.py:357
+msgid "This document needs LaTeX packages that are not on this computer. They come from CTAN, LaTeX’s public archive."
+msgstr ""
+
+#: latex/window.py:367
+msgid "This document needs LaTeX packages, and there are none any more for a LaTeX as old as this computer’s. A new one comes out each year."
+msgstr ""
+
+#: latex/window.py:374
+msgid "The LaTeX packages this document needs couldn’t be downloaded. Check the internet connection."
+msgstr ""
+
+#: latex/window.py:421
+msgid "What LaTeX says"
+msgstr ""
+
+#: latex/window.py:426
+#, python-brace-format
+msgid "There is {count} more."
+msgid_plural "There are {count} more."
+msgstr[0] ""
+msgstr[1] ""
+
+#: latex/window.py:436
+#, python-brace-format
+msgid "{name}, line {line}: {problem}"
+msgstr ""
+
+#: latex/window.py:171
+msgid "A locked document can’t be made into a PDF"
+msgstr ""
+
+#: latex/window.py:172
+msgid "LaTeX reads the file itself and can’t open it while it is locked. Remove its password first (File > Change Password…)."
+msgstr ""
+
+#: latex/window.py:181
+#, python-brace-format
+msgid "A document begins with \\documentclass{article}. If this is a part of a larger one, open its main file and make the PDF there, or name that file in the first line here: % !TeX root = main.tex"
+msgstr ""
+
+#: latex/window.py:201
+msgid "LaTeX isn’t installed"
+msgstr ""
+
+#: latex/window.py:202
+msgid "To make a PDF, install TeX Live from tug.org/texlive. MyEditor finds it by itself."
+msgstr ""
+
+#: latex/window.py:293
+msgid "Stopped."
+msgstr ""
+
+#: latex/window.py:314
+#, python-brace-format
+msgid "PDF saved: {path}"
+msgstr ""
+
+#: latex/window.py:385
+msgid "Go to Line"
+msgstr ""
+
+#: latex/window.py:435
+#, python-brace-format
+msgid "Line {line}: {problem}"
+msgstr ""
+
+#: latex/window.py:269
+#, python-brace-format
+msgid "{names} and {count} more"
+msgid_plural "{names} and {count} more"
+msgstr[0] ""
+msgstr[1] ""
+
+#: latex/window.py:316
+#, python-brace-format
+msgid "The PDF couldn’t be put beside the document: {reason}"
+msgstr ""
+
+#: latex/window.py:415
+#, python-brace-format
+msgid "Missing on this computer: {names}"
+msgstr ""
+
+#: latex/window.py:179
+#, python-brace-format
+msgid "“{name}” has no \\documentclass"
+msgstr ""
+
+#: latex/window.py:275
+#, python-brace-format
+msgid "Adding LaTeX packages: {names}…"
+msgstr ""
+
+#: latex/window.py:271
+#: nostr/ui/imports_activity.py:75
+#, python-brace-format
+msgid "{done} of {total}"
+msgstr ""
+
+#: latex/window.py:369
+msgid "Update LaTeX…"
 msgstr ""
 
 #: nostr/account_backup.py:110
@@ -7888,32 +8291,32 @@ msgstr ""
 msgid "The password is wrong."
 msgstr ""
 
-#: nostr/preview.py:428
+#: nostr/preview.py:433
 msgctxt "alert in a document"
 msgid "Note"
 msgstr ""
 
-#: nostr/preview.py:429
+#: nostr/preview.py:434
 msgctxt "alert in a document"
 msgid "Tip"
 msgstr ""
 
-#: nostr/preview.py:430
+#: nostr/preview.py:435
 msgctxt "alert in a document"
 msgid "Important"
 msgstr ""
 
-#: nostr/preview.py:431
+#: nostr/preview.py:436
 msgctxt "alert in a document"
 msgid "Warning"
 msgstr ""
 
-#: nostr/preview.py:432
+#: nostr/preview.py:437
 msgctxt "alert in a document"
 msgid "Caution"
 msgstr ""
 
-#: nostr/preview.py:649
+#: nostr/preview.py:654
 #: nostr/ui/drafts_preview.py:469
 #: nostr/ui/publish_article_dialog.py:751
 #, python-brace-format
@@ -11625,11 +12028,6 @@ msgstr ""
 
 #: nostr/ui/imports_activity.py:139
 msgid "Import finished."
-msgstr ""
-
-#: nostr/ui/imports_activity.py:75
-#, python-brace-format
-msgid "{done} of {total}"
 msgstr ""
 
 #: nostr/ui/imports_activity.py:197
