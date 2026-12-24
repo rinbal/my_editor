@@ -214,7 +214,7 @@ class TestStopFollowing:
                               message="Its posts leave the import. Drafts you already have "
                                       "stay.",
                               action="Stop Following")]
-        assert controller.is_followed(JOURNAL)
+        assert controller.followed(JOURNAL)
         assert sheet.isVisible()
 
     def test_yes_unfollows_and_closes(self, controller):
@@ -222,7 +222,7 @@ class TestStopFollowing:
         finished = []
         sheet.finished.connect(finished.append)
         sheet.buttons["stop"].click()
-        assert not controller.is_followed(JOURNAL)
+        assert not controller.followed(JOURNAL)
         assert controller.source(source_key(JOURNAL)) is None
         assert not sheet.isVisible()
         assert len(finished) == 1           # closed once, not twice
@@ -269,10 +269,10 @@ class TestTheMenuOfAWebsite:
 
     def test_stop_following_asks_first(self, websites, controller):
         self.choose(websites, "Stop Following…")
-        assert websites.asked and controller.is_followed(JOURNAL)
+        assert websites.asked and controller.followed(JOURNAL)
         websites.sure = True
         self.choose(websites, "Stop Following…")
-        assert not controller.is_followed(JOURNAL)
+        assert not controller.followed(JOURNAL)
 
     def test_a_check_that_comes_too_soon_says_so(self, websites):
         said = []

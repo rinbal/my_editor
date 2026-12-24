@@ -55,6 +55,7 @@ class ImportsHost(QObject):
         self._badge = badge
         self.tab: Optional[ImportsTab] = None
         self.sheet: Optional[ImportSheet] = None
+        self._asked_at = ("", "")       # the list an account was asked for
         self.websites = Websites(
             controller, window, open_url=self._open_url, dark=lambda: window.is_dark_theme)
         self.websites.check_refused.connect(self._check_refused)
@@ -204,16 +205,20 @@ class ImportsHost(QObject):
     # -- the account ---------------------------------------------------------------------
 
     def _ask_for_account(self) -> None:
+        self._asked_at = self.tab.place
         self._window._with_account(self._go_on)
 
     def _go_on(self) -> None:
         """The account is there, and so are the list and its ticks; if its
-        imports cannot be kept here, that is said."""
+        imports cannot be kept here, that is said. An account that had this
+        website before, at another address, shows its own list of it: there
+        nothing was ticked, so nothing is imported unasked."""
         if self.tab is None:
             self.open()
             return
         self._window.tabs.setCurrentWidget(self.tab)
-        self.tab.create_drafts()
+        if self.tab.place == self._asked_at:
+            self.tab.create_drafts()
 
     def _on_bound(self, bound: bool) -> None:
         """No account's import any more (signed out, switched): its tab goes."""

@@ -122,17 +122,23 @@ def is_whole_source(url: str) -> bool:
     return path in ("", "/") or bool(_FEED_PATH.search(path))
 
 
+def page_key(url: str) -> Tuple[str, ...]:
+    """What two addresses of one page share: the host (without "www."), a
+    port of its own, the path (without a trailing slash) and the query,
+    whatever the scheme and the part after "#"."""
+    url = (url or "").strip()
+    try:
+        parts = urlsplit(url)
+        host, port = (parts.hostname or "").removeprefix("www."), parts.port
+    except ValueError:              # no address at all, such as http://[::1
+        return (url,)
+    return (host, "" if port in (None, 80, 443) else str(port),
+            parts.path.rstrip("/") or "/", parts.query)
+
+
 def same_page(first: str, second: str) -> bool:
-    """Whether two web addresses name the same page: the same host
-    (without "www."), path (without a trailing slash) and query, whatever
-    the scheme and the part after "#"."""
-    def key(url: str) -> Tuple[str, str, str]:
-        parts = urlsplit((url or "").strip())
-        host = (parts.hostname or "").lower()
-        if host.startswith("www."):
-            host = host[4:]
-        return host, parts.path.rstrip("/") or "/", parts.query
-    return bool(first) and bool(second) and key(first) == key(second)
+    """Whether two web addresses name the same page (:func:`page_key`)."""
+    return bool(first) and bool(second) and page_key(first) == page_key(second)
 
 
 def post_at(items: Sequence[FeedItem], url: str) -> Optional[FeedItem]:

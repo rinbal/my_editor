@@ -71,7 +71,7 @@ from .imports.page_meta import fill_from_page, read_page_meta
 from .imports.page_text import page_wanted, what_the_page_adds
 from .imports.sources.ghost import needs_site_address
 from .rss.parser import FeedItem
-from .imports.intake import post_at
+from .imports.intake import page_key, post_at, whole_address
 from .imports.sources.opml import OpmlFeed, write_opml
 from .imports.subscriptions import SYNCING
 from .imports.fetch import SourceFetcher
@@ -925,8 +925,26 @@ class ImportsController(QObject):
 
         self._fetcher.fetch(url, on_success=read, on_failure=failed)
 
-    def is_followed(self, url: str) -> bool:
-        return self.subscriptions.has_feed(url)
+    def followed(self, url: str) -> str:
+        """The key of the website followed at ``url``, or "". One website is
+        one row: its address with or without https, "www." or a slash at the
+        end, and the one it sends its readers on to, lead to the same one.
+        Another path or query may be another feed, so it is another one."""
+        if self.subscriptions.has_feed(url):
+            return source_key(url)
+        return self._followed_at().get(_place_of(url), "")
+
+    def _followed_at(self) -> Dict[tuple, str]:
+        """The key of each website followed, by the place of its address, and
+        of the address it answered from last."""
+        places: Dict[tuple, str] = {}
+        for feed in self.subscriptions.feeds:
+            places.setdefault(_place_of(feed.url), source_key(feed.url))
+        followed = set(places.values())
+        for source in self.sources():
+            if source.final_url and source.key in followed:
+                places.setdefault(_place_of(source.final_url), source.key)
+        return places
 
     def why_not_followed(self, url: str) -> str:
         """Why ``url`` cannot be followed, in the words the person reads:
@@ -937,16 +955,18 @@ class ImportsController(QObject):
         """Follow ``url``. With the ``result`` its lookup gave, its posts are
         there at once: a feed's as a baseline (Older Posts, as the first
         check would make them), another source's as read now. Returns the
-        source's key, or "" when it could not be followed."""
+        source's key (the one it has already, when it is followed), or ""
+        when it could not be followed."""
         if not _public(url) or self.read_only:
             return ""
-        added = self.subscriptions.add_feed(url, title)
-        key = source_key(url)
-        if not added.get("added") and not added.get("duplicate"):
+        key = self.followed(url)
+        added = not key and self.subscriptions.add_feed(url, title).get("added")
+        if not key and not added:
             return ""
+        key = key or source_key(url)
         if self.guest and result is not None:
             self._results[key] = result
-        if added.get("added") and result is not None and self.inbox is not None:
+        if added and result is not None and self.inbox is not None:
             source = self.inbox.source(key)
             if source is not None and source.automatic and not self.read_only:
                 self.inbox.ingest(
@@ -976,12 +996,20 @@ class ImportsController(QObject):
         now, were followed already, and could not be followed (not a
         source, or an address on this computer or its network)."""
         followed = known = refused = 0
-        public = [feed for feed in document.feeds if _public(feed.xml_url)]
-        refused = len(document.feeds) - len(public)
+        places, new = self._followed_at(), []
+        for feed in document.feeds:
+            url = whole_address(feed.xml_url)
+            place = _place_of(url)
+            if not _public(url):
+                refused += 1
+            elif place in places:
+                known += 1
+            else:
+                places[place] = source_key(url)
+                new.append((url, feed.title))
         # One change of the list for all of them (CP2 review L-d: one sync
         # of the whole list per source, 3.8 s for 400 on the UI thread).
-        for added in self.subscriptions.add_feeds(
-                [(feed.xml_url, feed.title) for feed in public]):
+        for added in self.subscriptions.add_feeds(new):
             if added.get("added"):
                 followed += 1
             elif added.get("duplicate"):
@@ -1583,6 +1611,12 @@ def _public(url: str) -> bool:
     if not url.strip().lower().startswith(("http://", "https://")):
         return True
     return url_safety.is_safe_mirror_source(url.strip())
+
+
+def _place_of(url: str) -> tuple:
+    """Where a followed address leads, compared as :func:`source_key` does
+    (any case)."""
+    return page_key(source_key(url))
 
 
 def _manual_id(key: str) -> str:

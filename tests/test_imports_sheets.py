@@ -127,7 +127,7 @@ def test_a_website_is_shown_and_then_followed(sheet, controller):
     assert controller.sources() == []           # nothing is kept before
     sheet.buttons["see"].click()
     assert sheet.heard == [("followed", source_key(FEED))]
-    assert controller.is_followed(FEED)
+    assert controller.followed(FEED)
     assert sheet.result() == sheet.DialogCode.Accepted
 
 

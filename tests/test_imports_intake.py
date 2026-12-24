@@ -215,4 +215,6 @@ def test_the_same_page_whatever_the_scheme_slash_or_fragment():
     assert same_page("https://blog.example/a?x=1", "https://blog.example/a/?x=1")
     assert not same_page("https://blog.example/a", "https://blog.example/b")
     assert not same_page("https://blog.example/a?x=1", "https://blog.example/a?x=2")
+    assert not same_page("https://blog.example:8443/a", "https://blog.example/a")
+    assert not same_page("http://[::1", "https://blog.example/a")
     assert not same_page("", "")

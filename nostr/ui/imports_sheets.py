@@ -64,7 +64,6 @@ import i18n
 from i18n import _, ngettext
 
 from ..imports.checker import checks_automatically
-from ..imports.feed_list import source_key
 from ..imports.intake import (
     AUTHOR,
     FEED,
@@ -697,10 +696,9 @@ class ImportSheet(_Sheet):
             self._open_page()
             return
         self.card.show_result(result, address)
-        followed = next((url for url in (result.url, address)
-                         if url and self._controller.is_followed(url)), "")
-        if followed:
-            self._followed_key = source_key(followed)
+        self._followed_key = (self._controller.followed(result.url)
+                              or self._controller.followed(address))
+        if self._followed_key:
             self._show(FOLLOWED, _("You have this website already"))
             return
         self.keep.setChecked(True)
