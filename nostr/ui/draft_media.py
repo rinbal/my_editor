@@ -24,7 +24,7 @@ import re
 from typing import Callable, Dict, Iterable, List
 
 from PySide6.QtCore import QObject, QRegularExpression, Signal
-from PySide6.QtGui import QTextFormat, QTextImageFormat
+from PySide6.QtGui import QPixmap, QTextFormat, QTextImageFormat
 
 import media_files
 import tab_details
@@ -52,11 +52,19 @@ _IN_MARKDOWN = rf"{_DESCRIBED.pattern}{_NAME.pattern}\)|^{_NAME.pattern}$"
 class DraftMedia(QObject):
     # A picture of a preview is at hand, by the address it is shown by.
     picture_ready = Signal(str)
+    # A preview's cover, as ThumbnailLoader answers for one on the web
+    # (load_url): address, sha256, pixmap; address, reason.
+    url_ready = Signal(str, str, object)
+    url_failed = Signal(str, str)
 
-    def __init__(self, window, copies: DraftCopies) -> None:
+    def __init__(self, window, copies: DraftCopies, loader=None) -> None:
         super().__init__(copies)
         self._window = window
         self.copies = copies
+        self._loader = loader                   # ThumbnailLoader, for a cover on the web
+        if loader is not None:
+            loader.url_ready.connect(self.url_ready)
+            loader.url_failed.connect(self.url_failed)
         copies.picture_ready.connect(self.picture_ready)
         # What saves a draft whose files are on their way, by document: a
         # second Save changes what follows, never starts them over.
@@ -199,13 +207,23 @@ class DraftMedia(QObject):
         put there as the picture it is."""
         if record.files and (not record.is_article or getattr(ed, "_markdown_source", False)):
             _put_in_place(ed.document(), _IN_NOTE if not record.is_article else _IN_MARKDOWN)
-        self.copies.keep(self.shas_in(ed))
+        self.copies.keep(record.files)
 
     # -- previews ----------------------------------------------------------------
 
     def for_showing(self, text: str) -> str:
         """``text`` with its files named as the previews find them."""
         return for_showing(text, self.copies.type_of)
+
+    def load_url(self, url: str) -> None:
+        """The cover of a preview: one of a draft's own files, or on the
+        web."""
+        sha = file_shown(url)
+        if not sha:
+            self._loader.load_url(url)
+            return
+        self.copies.picture(sha, lambda image: self.url_failed.emit(url, "") if image is None
+                            else self.url_ready.emit(url, sha, QPixmap.fromImage(image)))
 
     def play_card(self, address: str):
         """The audio or video a preview shows by ``address``, as the player

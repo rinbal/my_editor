@@ -47,6 +47,7 @@ from editor import HtmlEditor
 from export_html import document_to_html  # noqa: E402
 from markdown_writer import document_to_markdown
 from main_window import MainWindow
+from nostr.article_details import ArticleDetails
 from nostr.media.assets import ASSET_SCHEME, AssetIndex, AssetState
 from nostr.media.draft_copies import DraftCopies, opened
 from nostr.media.manager import AssetManager
@@ -128,6 +129,9 @@ class _Window:
     @staticmethod
     def _editor_widget_index(ed):
         return 0                     # still open
+
+    def _article_details_of(self, _ed):
+        return ArticleDetails()
 
     def finish_upload(self):
         """The media server takes the file being sent."""

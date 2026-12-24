@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from i18n import N_, _
 
+from ..draft_files import private_names_in
 from ..multilingual import requires_multilingual, supports_revision_format
 from . import conversation, crypto, formats
 from .pictures import PICTURE_MIMES, upright_size
@@ -278,6 +279,9 @@ def _work(draft: ArticleDraft, pictures: Sequence[EncryptedPicture]) -> dict:
     for key, ref in refs.items():
         content = content.replace(key, ref)
     image = refs.get(draft.image, draft.image) or None
+    # Every file of the writer's own went as one of the submission's: what
+    # opens or names one of a draft never leaves with it.
+    formats.need(not private_names_in(f"{content}\n{image}"), "a file of the writer's own")
     return {"d": draft.d, "title": draft.title, "summary": draft.summary, "image": image,
             "tags": list(draft.tags), "lang": draft.lang, "published_at": draft.published_at,
             "content": content,

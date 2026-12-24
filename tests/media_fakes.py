@@ -147,6 +147,9 @@ class FakeUploader(QObject):
         if self.fail_synchronously is not None:
             self.fail(name, self.fail_synchronously)
 
+    def know_encrypted(self, _sha256: str) -> None:
+        pass
+
     def cancel_upload(self, name: str) -> None:
         self.cancelled.append(name)
 

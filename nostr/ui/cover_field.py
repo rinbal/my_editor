@@ -33,6 +33,12 @@ servers as a public picture, with what it reveals besides its pixels
 (where and when it was taken) taken out first (media/scrub.py), and
 becomes the cover once it is there. Remove takes the cover away.
 
+In Article Details the article is not out yet, and neither is its cover
+(``own``): a picture dropped, pasted or adjusted stays a file of this
+computer, named by its asset key, until the article is published, as the
+pictures in its text do. The key is never shown; the line under the well
+says that it is private.
+
 The well uses the article card's wide framing and shows the source's
 dimensions, with guidance for a 16:9 cover at 1600 × 900 pixels. Adjust…
 opens a live crop: drag or use arrow keys to choose the subject's position,
@@ -61,6 +67,7 @@ from PySide6.QtWidgets import (
 import media_files
 from . import appearance
 from i18n import _
+from picture_names import parse_asset_key
 
 from .. import failures
 from ..blossom.hashes import hash_from_url
@@ -90,6 +97,16 @@ def library_picture_hash(media_store: Optional[MediaStore], address: str) -> str
 
 
 THUMB = QSize(144, 81)             # the same 16:9 framing as the article card
+
+
+@dataclass(frozen=True)
+class OwnCovers:
+    """The covers of articles not published yet: ``keep(data, mime, name)``
+    makes a picture a file of this app and gives its asset key ("" when it
+    can't), ``picture(key)`` shows one (null while it is on its way from the
+    media servers)."""
+    keep: Callable[[bytes, str, str], str]
+    picture: Callable[[str], QPixmap]
 
 
 @dataclass(frozen=True)
@@ -271,7 +288,7 @@ class CoverImageField(QWidget):
                  copy_maker: Optional[PublicCopyMaker] = None,
                  private_library: Optional[PrivateLibrary] = None,
                  profile: Callable[[], Optional[Profile]] = lambda: None,
-                 saver: Optional[MediaSaver] = None,
+                 saver: Optional[MediaSaver] = None, own: Optional[OwnCovers] = None,
                  is_dark: bool = False, stacked: bool = False,
                  parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -289,6 +306,10 @@ class CoverImageField(QWidget):
         self._read_only = self._busy = False
         self._thumb_hash = ""
         self._picture = QPixmap()
+        # Where a cover stays private until the article is published, and
+        # the asset key of the one shown, if it is private.
+        self._own = own
+        self._key = ""
         # The dropped picture being uploaded (its upload's name), if any,
         # and the document it was dropped for; the document shown now.
         self._uploading = ""
@@ -308,7 +329,7 @@ class CoverImageField(QWidget):
         self.url_edit.setPlaceholderText("https://example.com/cover.png")
         self.url_edit.setClearButtonEnabled(True)
         self.url_edit.setAccessibleName(_("Cover image"))
-        self.url_edit.textChanged.connect(self._on_url_changed)
+        self.url_edit.textChanged.connect(self._on_typed)
 
         self.preview = _Well(wide=stacked)
         self.preview.setObjectName("article_cover_preview")
@@ -318,7 +339,9 @@ class CoverImageField(QWidget):
         self.preview.setAccessibleName(_("Cover image"))
         self.preview.dropped.connect(self.drop)
         if media_store is not None:
-            self.preview.setToolTip(_("Drop a picture here to upload it as the cover."))
+            self.preview.setToolTip(_("Drop a picture here to upload it as the cover.")
+                                    if own is None else _("Drop a picture here to make it "
+                                                          "the cover."))
 
         self.pick_button: Optional[QPushButton] = None
         if media_store is not None:
@@ -331,7 +354,7 @@ class CoverImageField(QWidget):
         self.remove_button = QPushButton(_("Remove"))
         self.remove_button.setAccessibleName(_("Remove Cover Image"))
         self.remove_button.setAutoDefault(False)
-        self.remove_button.clicked.connect(self.url_edit.clear)
+        self.remove_button.clicked.connect(self._remove_if_any)
         self.adjust_button = QPushButton(_("Adjust…"))
         self.adjust_button.setAccessibleName(_("Adjust Cover Image"))
         self.adjust_button.setToolTip(_("Choose a cover format and move the frame to keep your subject in view."))
@@ -378,10 +401,26 @@ class CoverImageField(QWidget):
         self.remove_button.setVisible(False)
 
     def text(self) -> str:
-        return self.url_edit.text()
+        """The cover's address, or the asset key of a private one."""
+        return self._key or self.url_edit.text()
 
     def setText(self, text: str) -> None:  # noqa: N802, Qt's name
-        self.url_edit.setText(text)
+        if text != self.text():
+            self._hold(text)
+            self._on_url_changed(text)
+
+    def _hold(self, text: str) -> None:
+        """The field holds ``text``, without a word of change: an asset key
+        is kept out of the address anyone could read, copy or type in."""
+        self._key = text if parse_asset_key(text) else ""
+        self.url_edit.blockSignals(True)
+        self.url_edit.setText("" if self._key else text)
+        self.url_edit.blockSignals(False)
+        self._show_address()
+
+    def _on_typed(self, text: str) -> None:
+        self._key = ""
+        self._on_url_changed(text)
 
     def uploading(self) -> bool:
         """Whether a picture dropped on the well for the document shown is
@@ -398,14 +437,12 @@ class CoverImageField(QWidget):
         was = self.uploading()
         self._owner = owner
         if cover is not None:
-            self.url_edit.blockSignals(True)
-            self.url_edit.setText(cover)
-            self.url_edit.blockSignals(False)
+            self._hold(cover)
         if self.uploading():
-            self.remove_button.setVisible(bool(self.url_edit.text().strip()))
+            self.remove_button.setVisible(bool(self.text().strip()))
             self._show_placeholder(_("Uploading…"))
         else:
-            self._on_url_changed(self.url_edit.text(), quiet=True)
+            self._on_url_changed(self.text(), quiet=True)
         if self.uploading() != was:
             self.uploading_changed.emit(self.uploading())
 
@@ -491,16 +528,20 @@ class CoverImageField(QWidget):
         if self.address_line is None:
             return
         address = self.url_edit.text().strip()
+        if self._key:
+            address = _("Private until you publish")
         self.address_line.set_full_text(address)
-        self.address_line.setToolTip(address)
+        self.address_line.setToolTip("" if self._key else address)
         self.address_line.setVisible(bool(address) and not self.url_edit.isVisible())
 
     def _remove_if_any(self) -> None:
-        if self.url_edit.text() and self.remove_button.isEnabled():
-            self.url_edit.clear()
+        if self.text() and self.remove_button.isEnabled():
+            self.setText("")
 
     def _copy_address(self) -> None:
-        if self.url_edit.text().strip():
+        if self._key and not self._picture.isNull():
+            QGuiApplication.clipboard().setPixmap(self._picture)
+        elif self.url_edit.text().strip():
             QGuiApplication.clipboard().setText(self.url_edit.text().strip())
 
     def set_dark(self, is_dark: bool) -> None:
@@ -512,7 +553,7 @@ class CoverImageField(QWidget):
     # -- choosing a picture -------------------------------------------------
 
     def adjust(self) -> None:
-        """Upload a crop as a new cover; cancellation leaves the document untouched."""
+        """A crop becomes the new cover; cancellation leaves the document untouched."""
         if (self._read_only or self._busy or self.uploading() or self._media_store is None
                 or self._picture.isNull()):
             return
@@ -552,7 +593,7 @@ class CoverImageField(QWidget):
             if resolved.reason:
                 self.problem.emit(resolved.reason)
             return
-        self.url_edit.setText(resolved.url)
+        self.setText(resolved.url)
         sha = resolved.sha256.lower()
         if sha != self._thumb_hash:
             self._thumb_hash = sha
@@ -560,9 +601,9 @@ class CoverImageField(QWidget):
                 self._loader.load(resolved.sha256, resolved.url)
 
     def drop(self, path: str) -> None:
-        """A picture file dropped on the well: uploaded as a public
-        picture, without what it reveals besides its pixels, and the cover
-        once it is on the media servers."""
+        """A picture file dropped on the well: the cover, without what it
+        reveals besides its pixels; once it is on the media servers, where
+        it goes as a public picture."""
         if self._read_only or self._busy:
             return
         if self._media_store is None:
@@ -586,6 +627,14 @@ class CoverImageField(QWidget):
         self._start_upload(public.data, public.mime, os.path.basename(path) or "cover")
 
     def _start_upload(self, data: bytes, mime: str, name: str) -> None:
+        if self._own is not None:
+            # Private until the article is published: nothing goes up.
+            key = self._own.keep(data, mime, name)
+            if key:
+                self.setText(key)
+            else:
+                self.problem.emit(_("Only a picture can be a cover."))
+            return
         # The upload is known by a name of its own: another upload of a
         # file of the same name (from the Media Library) is not this one.
         stem, extension = os.path.splitext(name)
@@ -610,7 +659,7 @@ class CoverImageField(QWidget):
             return
         self._uploading = ""
         # Uploaded here, from the picture's own pixels: public by making.
-        self.url_edit.setText(media.url)
+        self.setText(media.url)
         if self._loader is not None:
             self._thumb_hash = media.hash.lower()
             self._loader.load(media.hash, media.url)
@@ -623,7 +672,7 @@ class CoverImageField(QWidget):
             self._uploading = ""             # another document's: its cover stays
             return
         self._uploading = ""
-        self._on_url_changed(self.url_edit.text(), quiet=True)
+        self._on_url_changed(self.text(), quiet=True)
         self.uploading_changed.emit(False)
         # What did not happen, then the store's one sentence (lessons 36).
         self.problem.emit(failures.spoken(_("The picture wasn’t uploaded"), reason))
@@ -641,6 +690,8 @@ class CoverImageField(QWidget):
         self.remove_button.setVisible(bool(address))
         if not address:
             self._show_placeholder(_("No cover\nselected"))
+        elif self._key:
+            self.show_own()
         elif sha and sha == self._thumb_hash and not self._picture.isNull():
             pass                                   # this picture is shown
         elif sha:
@@ -654,6 +705,17 @@ class CoverImageField(QWidget):
         if not quiet:
             self.changed.emit(text)
 
+    def show_own(self) -> None:
+        """Show the picture of a private cover, or that it is on its way."""
+        if not self._key:
+            return
+        picture = self._own.picture(self._key) if self._own is not None else QPixmap()
+        if picture.isNull():
+            self._show_placeholder(_("Loading…"))
+        else:
+            self._thumb_hash = ""
+            self._show_picture(picture)
+
     def _show_placeholder(self, words: str) -> None:
         self._thumb_hash = ""
         had_picture = not self._picture.isNull()
@@ -666,8 +728,10 @@ class CoverImageField(QWidget):
             self.picture_changed.emit()
 
     def _on_thumb_ready(self, sha: str, _path: str, pix: QPixmap) -> None:
-        if sha.lower() != self._thumb_hash or pix.isNull():
-            return
+        if sha.lower() == self._thumb_hash and not pix.isNull():
+            self._show_picture(pix)
+
+    def _show_picture(self, pix: QPixmap) -> None:
         self._picture = pix
         # Whole: the well crops it to its own frame, at any size.
         self.preview.setPixmap(pix)

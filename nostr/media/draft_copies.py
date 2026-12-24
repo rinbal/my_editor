@@ -26,7 +26,7 @@ down, logged or shown: it is in the drafts themselves, encrypted.
 
 from __future__ import annotations
 
-import logging
+import time
 from collections import OrderedDict
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
@@ -43,10 +43,11 @@ from ..imports.workers import run_for_size
 from ..standup import crypto
 from .manager import MAX_ASSET_BYTES, MAX_MEDIA_BYTES
 
-_log = logging.getLogger(__name__)
-
 # Pictures of previews held in memory: a glance at a few drafts.
 _PICTURES_HELD = 24
+# One that could not be had is not asked for again for this long (seconds):
+# a preview draws its text many times.
+_REST_S = 30.0
 # A fetch for an open document no server answered is tried again after this
 # long, then twice as long, and so on, this many times.
 _AGAIN_MS = 15_000
@@ -104,6 +105,7 @@ class DraftCopies(QObject):
         self._servers, self._decoder = servers, decoder
         self._files: Dict[str, DraftFile] = {}
         self._pictures: "OrderedDict[str, object]" = OrderedDict()
+        self._not_had: Dict[str, float] = {}
         self._fetching: Dict[str, List[Fetched]] = {}
         self._downloads: Dict[str, QObject] = {}
         self._wanted: set = set()
@@ -120,6 +122,7 @@ class DraftCopies(QObject):
         """Another account is in use, or none: nothing of this one's stays."""
         self._files.clear()
         self._pictures.clear()
+        self._not_had.clear()
         self._fetching.clear()
         self._wanted.clear()
         self._again.stop()
@@ -130,6 +133,7 @@ class DraftCopies(QObject):
     def learn(self, files: Mapping[str, DraftFile]) -> None:
         """What a draft just read, or saved, names."""
         for sha, file in files.items():
+            self._store.know_encrypted(file.cipher_sha256)
             known = self._files.get(sha)
             if known is not None and known.cipher_sha256 == file.cipher_sha256:
                 file = with_servers(known, file.servers)
@@ -206,7 +210,7 @@ class DraftCopies(QObject):
         def came(data: Optional[bytes], code: str) -> None:
             if data is not None:
                 self._tries = 0
-                self._assets.take(file.sha256, data)
+                self.take(file, data)
             elif code in _LATER and (self._again.isActive() or self._tries < _AGAIN_TIMES):
                 if not self._again.isActive():
                     self._again.start(_AGAIN_MS * 2 ** self._tries)
@@ -215,6 +219,22 @@ class DraftCopies(QObject):
             self._wanted.discard(file.sha256)
             self.moved.emit()
         self.fetch(file, came)
+
+    def take(self, file: DraftFile, data: bytes) -> bool:
+        """Keep a file fetched as one of this computer's, as any other a
+        document shows; whether it could be."""
+        taken = self._assets.take(file.sha256, data)
+        if taken:
+            self._drop_sealed(file)
+        return taken
+
+    def _drop_sealed(self, file: DraftFile) -> None:
+        """The local store holds the file itself: its encrypted copy there,
+        as large again, is on the servers when it is needed."""
+        try:
+            self._loader.cache_path(file.cipher_sha256).unlink(missing_ok=True)
+        except OSError:
+            pass
 
     def _try_again(self) -> None:
         for sha in list(self._wanted):
@@ -226,33 +246,47 @@ class DraftCopies(QObject):
 
     # -- a picture in a preview ----------------------------------------------
 
-    def image(self, sha256: str):
-        """The picture, or None: while it is on its way (picture_ready says
-        when it is here), or when there is none."""
+    def picture(self, sha256: str, done: Callable[[Optional[object]], None]) -> None:
+        """``done(picture)``, at once when it is at hand; ``done(None)`` when
+        there is none, or it can't be had just now."""
         if self._assets.has_bytes(sha256):
-            return self._assets.resolve_image(asset_key(sha256))
+            done(self._assets.resolve_image(asset_key(sha256)))
+            return
         held = self._pictures.get(sha256)
+        file = self._files.get(sha256)
         if held is not None:
             self._pictures.move_to_end(sha256)
-            return held
-        file = self._files.get(sha256)
-        if file is None or media_files.kind_of(file.mime) is not None:
-            return None
-
-        asking = True
+            done(held)
+            return
+        if file is None or media_files.kind_of(file.mime) is not None \
+                or time.monotonic() - self._not_had.get(sha256, -_REST_S) < _REST_S:
+            done(None)
+            return
 
         def came(data: Optional[bytes], _code: str) -> None:
             picture = self._decoder(data) if data is not None else None
             if picture is None:
-                return
-            self._pictures[sha256] = picture
-            while len(self._pictures) > _PICTURES_HELD:
-                self._pictures.popitem(last=False)
-            if not asking:
-                self.picture_ready.emit(for_showing(asset_key(sha256), self.type_of))
+                self._not_had[sha256] = time.monotonic()
+            else:
+                self._pictures[sha256] = picture
+                while len(self._pictures) > _PICTURES_HELD:
+                    self._pictures.popitem(last=False)
+            done(picture)
         self.fetch(file, came)
+
+    def image(self, sha256: str):
+        """The picture, or None: while it is on its way (picture_ready says
+        when it is here), or when there is none."""
+        at_once, asking = [], True
+
+        def came(picture) -> None:
+            if asking:
+                at_once.append(picture)
+            elif picture is not None:
+                self.picture_ready.emit(for_showing(asset_key(sha256), self.type_of))
+        self.picture(sha256, came)
         asking = False
-        return self._pictures.get(sha256)           # at hand already: read at once
+        return at_once[0] if at_once else None
 
     # -- fetching ------------------------------------------------------------
 
@@ -391,7 +425,7 @@ class Bringing(_OneByOne):
                 return
             if data is None:
                 self._fail(code)
-            elif assets.take(sha, data):
+            elif self._copies.take(file, data):
                 self.start()
             else:
                 self._fail("")
@@ -454,6 +488,7 @@ class Sending(_OneByOne):
             self._fail(ERROR_CODES.HASH_MISMATCH)
             return
         self._copies.learn({file.sha256: with_servers(file, servers)})
+        self._copies._drop_sealed(file)
         self._copies.moved.emit()
         self.start()
 

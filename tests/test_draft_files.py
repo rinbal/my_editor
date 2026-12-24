@@ -9,7 +9,7 @@ import json
 import re
 
 from nostr.draft_files import (
-    DRAFT_FILES, DraftFile, as_in_draft, copies_only_of, file_shown, for_showing, private_names_in,
+    DRAFT_FILES, DraftFile, by_content, copies_only_of, file_shown, for_showing, private_names_in,
     take_in, without_shown, write_out,
 )
 from nostr.drafts import (
@@ -86,9 +86,10 @@ def test_a_preview_is_told_an_address_that_leads_nowhere():
 
 
 def test_a_published_text_compares_as_the_draft_it_came_from():
-    draft = f"![x]({KEY})\n\nhttps://cdn.example/{CIPHER}.png"
-    published = f"![x](https://cdn.example/{SHA}.png)\n\nhttps://cdn.example/{CIPHER}.png"
-    assert as_in_draft(published, [SHA]) == draft
+    draft = f"![x]({KEY}#wide) and {KEY}"
+    published = f"![x](https://cdn.example/{SHA}.png#wide) and https://cdn.example/{SHA}.png"
+    assert by_content(published) == by_content(draft)
+    assert by_content(f"https://cdn.example/{CIPHER}.png") != by_content(KEY)
 
 
 def test_only_copies_no_kept_draft_names_go_with_a_deleted_one():

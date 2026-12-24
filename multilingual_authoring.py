@@ -30,7 +30,9 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QL
 from constants import DARK_FG, LIGHT_FG
 from i18n import _
 import format_icons
+from picture_names import ASSET_KEY
 from settings import load_settings, save_setting
+from nostr.draft_files import by_content, private_names_in
 from nostr.events import verify_event
 from nostr.language_links import LanguageLinks
 from nostr.private_draft import PRIVATE_DRAFT_FIELD  # noqa: F401 (the window reads it here)
@@ -51,12 +53,19 @@ MAX_LINK_BYTES = 2 * 1024 * 1024
 _PROJECTION = ("content", "title", "summary", "image", "language")
 
 
-def projection_key(snapshot):
-    """A short fingerprint of what a translation is made from (its text,
-    title, summary, cover and language), kept with a reference whose text
-    had to be left out of a draft (draft_link)."""
+def _projection(snapshot, *, files=True):
+    """What a translation is made from: its original's text, title, summary,
+    cover and language. A picture is the same one on this computer and on
+    the media servers, where publishing puts it (``files``)."""
     values = [str(snapshot.get(field, "") or "") for field in _PROJECTION]
     values[0] = values[0].rstrip()
+    return [by_content(value) for value in values] if files else values
+
+
+def projection_key(snapshot, *, files=True):
+    """A short fingerprint of what a translation is made from, kept with a
+    reference whose text had to be left out of a draft (draft_link)."""
+    values = _projection(snapshot, files=files)
     return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode("utf-8")).hexdigest()
 
 
@@ -64,14 +73,9 @@ def same_source_projection(left, right):
     """Only writing metadata counts; links, tags and publication dates do not.
     A reference kept without its text (draft_link) compares by fingerprint."""
     if "content" not in right and right.get("projection"):
-        return projection_key(left) == right["projection"]
-    for field in _PROJECTION:
-        before, after = left.get(field, ""), right.get(field, "")
-        if field == "content":
-            before, after = before.rstrip(), after.rstrip()
-        if before != after:
-            return False
-    return True
+        # The second: a fingerprint an earlier version of the app made.
+        return right["projection"] in (projection_key(left), projection_key(left, files=False))
+    return _projection(left) == _projection(right)
 
 
 def private_link(value):
@@ -220,7 +224,9 @@ class ReferencePane(QFrame):
     def show_source(self, source, dark):
         name = language_name(source.get("language", "")) or _("Original")
         self.caption.setText(_("{language} · Reference").format(language=name))
-        text = source.get("content", "")
+        # A picture of its own is no more than its description here: the
+        # name the app gives it means nothing to a person.
+        text = ASSET_KEY.sub("", source.get("content", ""))
         if text != self.body.toPlainText():
             scroll = self.body.verticalScrollBar().value()
             self.body.setPlainText(text)
@@ -938,7 +944,8 @@ class MultilingualAuthoring(QObject):
                       "image": details.image, "language": details.language}
         if not same_source_projection(projection, source):
             problem = _("The original changed. Review the reference before publishing both.")
-        if "asset:" in body or "file:" in body or details.image.startswith(("asset:", "file:")):
+        if private_names_in(f"{body}\n{details.image}") or "file:" in body \
+                or details.image.startswith("file:"):
             problem = _("The original has files that need publishing. Open the original to prepare them.")
         if not body.strip():
             problem = _("The original is empty. Open it to finish writing.")

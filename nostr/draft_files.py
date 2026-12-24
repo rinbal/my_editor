@@ -65,6 +65,9 @@ _REFERENCE = re.compile(
     rf"#enc={_FORMAT}((?:{_AND}(?!size=)[a-z]+=[A-Za-z0-9.%/:,+-]*)+){_AND}size=([1-9][0-9]{{0,11}})")
 # The start of the part that opens the file, however the address was cut.
 _OPENS = re.compile(rf"#enc={_FORMAT}{_AND}", re.IGNORECASE)
+# A file's public address (BUD-01).
+_ON_A_SERVER = re.compile(
+    r"https?://[^\s()<>\[\]\"'#?]+/([0-9a-f]{64})(?:\.[A-Za-z0-9]+)?(?![A-Za-z0-9/])")
 # The servers named besides the first (a person has a handful).
 MAX_OTHER_SERVERS = 4
 _MAX_NAME = 80
@@ -175,16 +178,12 @@ def files_named(texts: Iterable[str]) -> List[str]:
     return list(dict.fromkeys(sha for text in texts for sha in ASSET_KEY.findall(text or "")))
 
 
-def as_in_draft(published: str, shas: Iterable[str]) -> str:
-    """A published text with the public address of each file of ``shas``
-    given back its name in the draft it was published from, so the two
-    compare as the same text: a server names a file by its sha256
-    (BUD-01), with or without an extension."""
-    wanted = set(shas)
-    return re.sub(
-        r"https?://[^\s()<>\[\]\"']+/([0-9a-f]{64})(?:\.[A-Za-z0-9]+)?",
-        lambda match: asset_key(match.group(1)) if match.group(1) in wanted else match.group(0),
-        published)
+def by_content(text: str) -> str:
+    """``text`` with each file it names called by what it holds, so that a
+    draft and the article published from it compare as the same text: a
+    media server names a file by its sha256 (BUD-01), with or without an
+    extension, and so does a document one on this computer."""
+    return _ON_A_SERVER.sub(lambda match: asset_key(match.group(1)), text)
 
 
 def copies_only_of(gone: Iterable[DraftFile], kept: Iterable[DraftFile]) -> List[Tuple[str, str]]:

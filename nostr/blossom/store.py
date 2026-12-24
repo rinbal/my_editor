@@ -433,10 +433,16 @@ class MediaStore(QObject):
 
     def is_submission_file(self, sha256: str) -> bool:
         """Whether this file is known to be a submission's encrypted file
-        (SMF1, contract 7): :meth:`submission_state` is True. Such a file
-        is never offered to insert, and deleting it takes it from the
-        editorial team."""
+        (SMF1, contract 7), or a draft's, which is made the same way
+        (nostr/media/draft_copies.py): :meth:`submission_state` is True.
+        Such a file is never offered to insert, and deleting it takes it
+        from the editorial team, or from the draft."""
         return self.submission_state(sha256) is True
+
+    def know_encrypted(self, sha256: str) -> None:
+        """A draft names this file as an encrypted one of its own: nothing
+        needs to be read of it to tell."""
+        self._submission_files.add((sha256 or "").lower())
 
     def submission_state(self, sha256: str) -> Optional[bool]:
         """Whether this file is a submission's encrypted file: uploaded

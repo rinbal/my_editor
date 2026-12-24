@@ -261,7 +261,7 @@ from nostr.profile_editing import ProfileEditing
 from nostr.relay import NOT_CHOSEN
 from nostr.relay_auth import AccountSignIn
 from nostr.state import NostrState
-from nostr.ui.cover_field import MediaServices
+from nostr.ui.cover_field import MediaServices, OwnCovers
 from nostr.ui.profile_window import ProfileWindow
 from nostr.blossom import BLOSSOM_MAX_FILE_SIZE
 from nostr.blossom.plan import get_effective_max_file
@@ -291,7 +291,7 @@ from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
 from nostr.first_publications import FirstPublications
 from nostr.standup.link_names import LinkNameLock, SubmittedMarks
 from nostr.standup.servers import configured_server
-from nostr.draft_files import DRAFT_FILES, as_in_draft, file_shown, files_named
+from nostr.draft_files import DRAFT_FILES, by_content, file_shown, files_named
 from nostr.drafts import (
     INNER_KIND_LONG_FORM,
     INNER_KIND_SHORT_NOTE,
@@ -899,6 +899,7 @@ class MainWindow(QMainWindow):
             parent=self,
         )
         self._asset_manager.asset_changed.connect(self._refresh_asset_in_documents)
+        self._asset_manager.asset_changed.connect(self._show_own_cover)
         self._asset_manager.asset_changed.connect(self._on_media_uploaded)
         self._asset_manager.asset_changed.connect(lambda _sha: self._redraw_badges())
         self._asset_manager.asset_upload_failed.connect(self._on_asset_upload_failed)
@@ -916,7 +917,7 @@ class MainWindow(QMainWindow):
         self._draft_media = DraftMedia(self, DraftCopies(
             assets=self._asset_manager, store=self._media_store,
             loader=self._media_image_loader, servers=self._server_list.recovery_servers,
-            decoder=image_safety.decode_image_bytes, parent=self))
+            decoder=image_safety.decode_image_bytes, parent=self), self._media_image_loader)
         self._draft_store.record_changed.connect(self._draft_media.learn)
         self._draft_store.record_removed.connect(self._draft_media.unlearn)
         self._draft_store.cleared.connect(self._draft_media.copies.clear)
@@ -3551,8 +3552,9 @@ class MainWindow(QMainWindow):
         self._drafts_panel.bind_store(self._draft_store)
         # The hover preview's hero images go through the loader the app
         # already owns, so there is one cache, one URL policy and one
-        # place where an image request can be made.
-        self._drafts_panel.set_preview_image_loader(self._media_image_loader)
+        # place where an image request can be made. (A draft's own cover is
+        # one of its encrypted files: DraftMedia.load_url.)
+        self._drafts_panel.set_preview_image_loader(self._draft_media)
         self._drafts_panel.set_preview_pictures(
             self._text_picture, self._draft_media.picture_ready, self._play_media_url)
         self._drafts_panel.set_active_profile(self._profile_store.default())
@@ -3632,10 +3634,13 @@ class MainWindow(QMainWindow):
             self, self._central_splitter, editor_side, screen_room=self._screen_room,
             text_floor=self._min_text_width, parent=self)
         # The inspector beside the document, the drafts panel at the edge.
+        # A cover not published yet is one of this computer's files, as the
+        # pictures of its article are.
+        self._own_covers = OwnCovers(keep=self._keep_cover, picture=self._own_cover)
         self._article_details_panel = ArticleDetailsPanel(
             media_store=self._media_store, media_visibility=self._media_visibility,
             copy_maker=self._copy_maker, private_library=self._private_library,
-            media_saver=self._media_saver,
+            media_saver=self._media_saver, own_covers=self._own_covers,
             profile=self._profile_store.default, pick_person=self._pick_coauthor,
             name_of=self._person_name, can_receive_zaps=self._ask_can_receive_zaps,
             relay_hint=self._relay_directory.relay_hint, is_dark=self.is_dark_theme)
@@ -3652,6 +3657,7 @@ class MainWindow(QMainWindow):
             set_details=self._set_article_details, article_now=self._article_now,
             choose_cover=self._choose_cover_for,
             show_readiness=self._show_readiness_of, media_store=self._media_store,
+            own_covers=self._own_covers,
             is_dark=self.is_dark_theme, parent=self)
         # What the article takes from its text (the title it publishes with
         # while none is set), read again once typing pauses, as the preview.
@@ -5231,11 +5237,12 @@ class MainWindow(QMainWindow):
         """
         return any(True for _ in iter_image_names(ed.document()))
 
-    def _local_objects(self, ed) -> tuple:
+    def _local_objects(self, ed, *, cover: bool = True) -> tuple:
         """What of ``ed`` readers could not see yet: ``(assets, missing)``,
         the files on this computer only that publishing uploads first, and
         the names of pictures that cannot be (a file beside the document
-        that is gone). A picture or a file on the web already is neither."""
+        that is gone). A picture or a file on the web already is neither.
+        An article's ``cover`` is one of them; a note has none."""
         assets, missing = [], []
         for name in dict.fromkeys(iter_image_names(ed.document())):
             if parse_asset_key(name) is None and image_safety.is_portable_image_source(name):
@@ -5245,9 +5252,14 @@ class MainWindow(QMainWindow):
                 missing.append(name)
             elif not asset.is_uploaded:
                 assets.append(asset)
+        image = self._article_details_of(ed).image if cover else ""
+        if image and not image_safety.is_portable_image_source(image):
+            asset = self._asset_named(ed, image, adopt=True)
+            if asset is not None and not asset.is_uploaded and asset not in assets:
+                assets.append(asset)
         return assets, missing
 
-    def _after_uploads(self, ed, then, *, draft: bool = False) -> None:
+    def _after_uploads(self, ed, then, *, draft: bool = False, cover: bool = True) -> None:
         """Run ``then()`` (publishing ``ed``, or saving it as a ``draft``)
         once everything of it on this computer only is on the media
         servers, and then on by itself (UploadWait), as Mail sends once its
@@ -5257,12 +5269,13 @@ class MainWindow(QMainWindow):
         is asked (DraftMedia.send). Publishing is irreversible in a way
         that inserting is not, so that is where a file leaves the computer
         as it is, and only once the person said so. Files already on their
-        way (Upload Right Away) need no asking.
+        way (Upload Right Away) need no asking. ``cover``: the article's
+        cover goes out too (not with a note).
         """
         if ed is None:
             then()
             return
-        assets = self._uploads_needed(ed)
+        assets = self._uploads_needed(ed, cover=cover)
         if assets is None:
             return
         if draft:
@@ -5272,11 +5285,11 @@ class MainWindow(QMainWindow):
 
             def again() -> None:
                 # Whatever was put into the text meanwhile goes too.
-                self._after_uploads(ed, then, draft=True)
+                self._after_uploads(ed, then, draft=True, cover=cover)
             if private:
                 self._draft_media.send(ed, private, again)
             elif under_way:
-                self._wait_for_uploads(ed, under_way, again, draft=True)
+                self._wait_for_uploads(ed, under_way, again, draft=True, cover=cover)
             else:
                 then()
             return
@@ -5285,7 +5298,7 @@ class MainWindow(QMainWindow):
             if any(asset.upload_state not in _UPLOADING for asset in assets) \
                     and not self._agree_to_upload(assets):
                 return
-            self._wait_for_uploads(ed, assets, then)
+            self._wait_for_uploads(ed, assets, then, cover=cover)
         if not assets:
             then()
             return
@@ -5294,10 +5307,10 @@ class MainWindow(QMainWindow):
         self._draft_media.bring(ed, [asset.sha256 for asset in assets], publish, purpose=False,
                                 consequence=_("Nothing was published."))
 
-    def _uploads_needed(self, ed):
+    def _uploads_needed(self, ed, *, cover: bool = True):
         """The files of ``ed`` to upload before it goes out, or None (said
         why) when a picture of it cannot be found."""
-        assets, missing = self._local_objects(ed)
+        assets, missing = self._local_objects(ed, cover=cover)
         if missing:
             self._say_pictures_missing(missing)
             return None
@@ -5361,7 +5374,8 @@ class MainWindow(QMainWindow):
                    buttons=(Button(_("Cancel"), False, CANCEL),
                             Button(_("Try Again"), True, DEFAULT)), nostr=True) is True
 
-    def _wait_for_uploads(self, ed, assets, then, *, draft: bool = False) -> None:
+    def _wait_for_uploads(self, ed, assets, then, *, draft: bool = False,
+                          cover: bool = True) -> None:
         """Upload ``assets`` and run ``then()`` once all are there. A failure
         stops it, saying why, with Try Again."""
         def failed(sha: str, code: str) -> None:
@@ -5369,13 +5383,13 @@ class MainWindow(QMainWindow):
                                           else _("Nothing was published.")) \
                     or self._editor_widget_index(ed) < 0:
                 return
-            left = self._uploads_needed(ed)
+            left = self._uploads_needed(ed, cover=cover)
             if left is None:
                 return
             if draft:
                 left = [asset for asset in left if asset in assets]
             if left:
-                self._wait_for_uploads(ed, left, then, draft=draft)
+                self._wait_for_uploads(ed, left, then, draft=draft, cover=cover)
             else:
                 then()
 
@@ -5837,7 +5851,7 @@ class MainWindow(QMainWindow):
                 # Details nothing set or read are the file's: it stays as is.
                 front = getattr(ed, "_front_matter", None)
                 if not tab_details.untouched(ed):
-                    front = front_matter_with(self._article_details_of(ed), front)
+                    front = front_matter_with(self._details_for_file(ed, target), front)
                 if not self._saving_without(ed, front, path):
                     return False
                 head = front_matter.head(front, content)
@@ -5891,6 +5905,17 @@ class MainWindow(QMainWindow):
             # (sealing a locked document takes a while): finding the file as
             # written here, _on_file_changed knows the change is this save.
             self._saved_stamps[path] = regular_files.file_stamp(path)
+
+    def _details_for_file(self, ed, target) -> ArticleDetails:
+        """The details of ``ed``'s article as its file holds them: a cover
+        that is one of this app's files goes beside it as its pictures do
+        (``target``, _image_target_for_file_save)."""
+        details = self._article_details_of(ed)
+        if parse_asset_key(details.image) is None:
+            return details
+        cover = QTextImageFormat()
+        cover.setName(details.image)
+        return details.with_changes(image=target(cover) or "")
 
     def _save_when_here(self, ed, path: str, then, without_colors: bool) -> None:
         """A save goes on once the files of a draft it writes are here, in
@@ -10409,7 +10434,7 @@ class MainWindow(QMainWindow):
             self._offer_publishing_account()
             return
         ed = self.current_editor()
-        self._after_uploads(ed, lambda: self._open_publish_note(ed))
+        self._after_uploads(ed, lambda: self._open_publish_note(ed), cover=False)
 
     def _open_publish_note(self, ed) -> None:
         active = self._profile_store.default()
@@ -10592,6 +10617,8 @@ class MainWindow(QMainWindow):
         # summary, cover, hashtags, source, and when it first went out (a
         # new version keeps that date).
         details = self._multilingual.publication_details(ed)
+        if details.image:
+            details = details.with_changes(image=self._cover_sent(ed, details.image))
         title = details.title or default_title(body, self._preview_name)
         slug, file_name = details.identifier, ""
         if not slug:
@@ -10613,12 +10640,22 @@ class MainWindow(QMainWindow):
         uploading = (ed is self.current_editor() and panel.shows_article()
                      and panel.cover.uploading())
         return check_article(
-            body=body, title=title, summary=details.summary, image=details.image,
+            body=body, title=title, summary=details.summary,
+            image=self._cover_checked(ed, details.image),
             hashtags=details.hashtags, link_name=slug or None,
             published_at=details.published_at or None, media=media,
             extra_tags=details.published_tags(body, author=(pubkey, "")) or None,
             pubkey=pubkey, outcome=outcome_for(self._handed_in_to_standup(ed)),
             uploading=uploading, descriptions=descriptions)
+
+    def _cover_checked(self, ed, image: str) -> str:
+        """A cover still on this computer as the check reads it: publishing
+        gives it a web address."""
+        if image and parse_asset_key(image) is None \
+                and not image_safety.is_portable_image_source(image) \
+                and self._has_local_image(ed, image, MainWindow._picture_roots(self)):
+            image = asset_key("0" * 64)
+        return self._draft_media.for_showing(image)
 
     def _handed_in_to_standup(self, ed) -> bool:
         """Whether the text in ``ed`` was handed in to a publication on
@@ -10693,6 +10730,39 @@ class MainWindow(QMainWindow):
         article is uploaded, with another tab in front now: ``ed``'s cover."""
         if ed is not None and shiboken6.isValid(ed):
             self._set_article_details(ed, self._article_details_of(ed).with_changes(image=url))
+
+    def _keep_cover(self, data: bytes, mime: str, name: str) -> str:
+        """A picture dropped in Article Details as a cover: a file of this
+        app, private until its article is published. "" when it is none."""
+        asset = self._asset_manager.adopt_bytes(data, alt=os.path.splitext(name)[0])
+        if asset is None:
+            return ""
+        if self._upload_choice() == "now":
+            self._asset_manager.request_upload(asset.sha256)
+        return asset.key
+
+    def _own_cover(self, key: str) -> QPixmap:
+        image = self._asset_manager.resolve_image(key)
+        return QPixmap.fromImage(image) if image is not None else QPixmap()
+
+    def _show_own_cover(self, sha: str) -> None:
+        """A picture came from the media servers: the articles it is the
+        cover of show it."""
+        key, cover = asset_key(sha), self._article_details_panel.cover
+        if cover.text() == key:
+            cover.show_own()
+        for ed in self._all_editors():
+            self._article_headers.cover_arrived(ed, key)
+
+    def _cover_sent(self, ed, image: str) -> str:
+        """How the cover ``image`` of ``ed``'s article goes out: a file of
+        this app, or beside the document, by its public address once it is
+        on the media servers. Until then by its asset key, which only what
+        is encrypted, or shown here, may hold. Any other as it is."""
+        asset = self._asset_named(ed, image) if image else None
+        if asset is None or image_safety.is_portable_image_source(image):
+            return image
+        return _published_address(asset) if asset.is_uploaded else asset.key
 
     def _pick_coauthor(self, anchor, chosen) -> None:
         """Who writes the article with its author, asked under ``anchor`` the
@@ -11215,6 +11285,11 @@ class MainWindow(QMainWindow):
             if block.textList() is not None or rich_text.is_code_block(block):
                 continue
             address = block.text().strip()
+            sha = parse_asset_key(address)
+            if sha is not None:
+                # One of a draft, private until it is published.
+                found.append((block.blockNumber(), lambda s=sha: self._asset_manager.get(s)))
+                continue
             if (address.lower().startswith(("https://", "http://"))
                     and not any(c.isspace() for c in address)
                     and url_safety.is_safe_media_url(address)):
@@ -11237,7 +11312,8 @@ class MainWindow(QMainWindow):
             image.setName(asset.key)
             # A copy's link words are the card's name, as written in the
             # file (saving writes them back); an address names none.
-            linked = not words.lower().startswith(("https://", "http://"))
+            linked = parse_asset_key(words) is None \
+                and not words.lower().startswith(("https://", "http://"))
             image.setProperty(QTextImageFormat.ImageAltText, words if linked else asset.alt)
             width, height = media_card.size_for(asset.mime)
             image.setWidth(width)
@@ -11878,18 +11954,10 @@ class MainWindow(QMainWindow):
                        if cover_asset is not None else None) or b""
         cover = QPixmap()
         cover.loadFromData(cover_bytes)
-        if cover_asset is not None and not cover_asset.is_uploaded:
-            image = cover_asset.key
-        elif cover_asset is not None and parse_asset_key(details.image) is None \
-                and not image_safety.is_portable_image_source(details.image):
-            # A file beside the document already on the media servers:
-            # by its address, as a body picture of it goes (_publish_payload).
-            image = _published_address(cover_asset)
-        else:
-            image = details.image
         draft = drafting.ArticleDraft(
             d=d, title=title, summary=details.summary, content=content.rstrip(),
-            tags=tuple(details.hashtags), image=image, authors=tuple(details.coauthors),
+            tags=tuple(details.hashtags), image=self._cover_sent(ed, details.image),
+            authors=tuple(details.coauthors),
             pictures=pictures, thumb=thumbnail(cover_bytes) if cover_bytes else None,
             lang=details.language, published_at=details.published_at,
             zaps=tuple(tuple(tag) for tag in details.zaps),
@@ -12439,8 +12507,7 @@ class MainWindow(QMainWindow):
                       "shows in the Drafts panel, or open the version that is published now."),
                     buttons=(Button(_("Open Published Version"), "published", NORMAL),
                              Button(_("Cancel"), None, DEFAULT)), nostr=True)
-            elif draft.content == as_in_draft(str(item.event.get("content") or ""),
-                                              files_named([draft.content])):
+            elif by_content(draft.content) == by_content(str(item.event.get("content") or "")):
                 choice = "draft"
             else:
                 choice = ask(
@@ -13012,7 +13079,8 @@ class MainWindow(QMainWindow):
         choice: StashChoice = dlg.choice
         if not self._may_replace_draft(prior, choice.identifier):
             return
-        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True)
+        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True,
+                            cover=choice.kind is StashKind.ARTICLE)
 
     def _save_draft(self, ed, profile: Profile, choice: StashChoice) -> None:
         """``ed`` saved as the draft ``choice`` names, its files uploaded
@@ -13025,6 +13093,8 @@ class MainWindow(QMainWindow):
         flavor = "markdown" if choice.kind is StashKind.ARTICLE else "note"
         content = self._publish_payload(ed, flavor, keep_local=True)[0]
         details = self._article_details_of(ed)
+        if details.image:
+            details = details.with_changes(image=self._cover_sent(ed, details.image))
         inner = self._build_inner_for_choice(profile, choice, content, details=details)
         if inner is None:
             return
@@ -13093,7 +13163,8 @@ class MainWindow(QMainWindow):
             title=details.title or binding.title,
             summary=details.summary,
         )
-        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True)
+        self._after_uploads(ed, lambda: self._save_draft(ed, profile, choice), draft=True,
+                            cover=choice.kind is StashKind.ARTICLE)
 
     def _fire_draft_publish_job(
         self,

@@ -103,10 +103,11 @@ def test_saving_the_draft_again_takes_the_tabs_title_and_details():
     sent = []
     window._profile_store = types.SimpleNamespace(default=lambda: types.SimpleNamespace(
         user_pubkey=PK))
-    window._after_uploads = lambda _ed, then, draft=False: then()
+    window._after_uploads = lambda _ed, then, draft, cover: then()
     window._save_draft = lambda *args: MainWindow._save_draft(window, *args)
     window._publish_payload = lambda _ed, _flavor, keep_local: ("The text.", [])
     window._draft_media = NoDraftMedia()
+    window._cover_sent = lambda _ed, image: image
     window._build_inner_for_choice = lambda profile, choice, content, details: (
         MainWindow._build_inner_for_choice(window, profile, choice, content, details=details))
     window._fire_draft_publish_job = lambda _ed, _p, choice, inner: sent.append((choice, inner))

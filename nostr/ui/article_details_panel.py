@@ -55,7 +55,7 @@ from ..publisher import link_name, slugify
 from ..standup.link_names import LinkNameLock
 from .authors_section import AuthorsSection
 from .coauthors import Coauthors
-from .cover_field import CoverImageField
+from .cover_field import CoverImageField, OwnCovers
 from .secret_key_check import slug_problem
 from ..readiness import COVER_LOCAL
 from .readiness_view import ReadinessView
@@ -119,6 +119,7 @@ class ArticleDetailsPanel(QFrame):
                  copy_maker: Optional[PublicCopyMaker] = None,
                  private_library: Optional[PrivateLibrary] = None,
                  media_saver: Optional[MediaSaver] = None,
+                 own_covers: Optional[OwnCovers] = None,
                  profile: Callable[[], Optional[Profile]] = lambda: None,
                  pick_person: Optional[Callable[[QWidget, Callable], None]] = None,
                  name_of: Callable[[str], str] = lambda pubkey: pubkey,
@@ -162,7 +163,7 @@ class ArticleDetailsPanel(QFrame):
         outer.addWidget(self._pages, 1)
 
         self._form = self._build_form(media_store, media_visibility, copy_maker,
-                                      private_library, profile, media_saver)
+                                      private_library, profile, media_saver, own_covers)
         self._pages.addWidget(self._form)
         self._no_article = QLabel()
         self._no_article.setObjectName("article_details_note")
@@ -188,7 +189,7 @@ class ArticleDetailsPanel(QFrame):
         return header
 
     def _build_form(self, media_store, media_visibility, copy_maker, private_library,
-                    profile, media_saver=None) -> QWidget:
+                    profile, media_saver=None, own_covers=None) -> QWidget:
         scroll = QScrollArea()
         scroll.setObjectName("article_details_scroll")
         scroll.setWidgetResizable(True)
@@ -249,7 +250,7 @@ class ArticleDetailsPanel(QFrame):
         self.cover = CoverImageField(
             media_store=media_store, media_visibility=media_visibility,
             copy_maker=copy_maker, private_library=private_library, profile=profile,
-            saver=media_saver, is_dark=self._is_dark, stacked=True)
+            saver=media_saver, own=own_covers, is_dark=self._is_dark, stacked=True)
         self.cover.problem.connect(self._say_cover_problem)
         self.cover.landed_for.connect(self.cover_uploaded)
         form.addWidget(self.cover)
@@ -504,7 +505,7 @@ class ArticleDetailsPanel(QFrame):
         self._set_text(self.title_edit, details.title)
         if self.summary_edit.toPlainText() != details.summary:
             self.summary_edit.setPlainText(details.summary)
-        self._set_text(self.cover.url_edit, details.image)
+        self.cover.setText(details.image)
         if self.hashtags.tags() != details.hashtags:
             self.hashtags.set_tags(details.hashtags)
         self._set_text(self.identifier_edit, details.identifier)
