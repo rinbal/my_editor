@@ -186,6 +186,22 @@ ed.insertPlainText("Hello. ")
 w._reach.refresh()
 r["short_changed"] = [reach(), "second post" in " ".join(said())]
 
+# What is typed while the draft is on its way is not saved yet. An article
+# that went out is saved again as its draft, with nobody asked.
+ed = tab("<h1>Bread</h1><p>Flour.</p>")
+saves = []
+w._draft_job = lambda ed, _p, choice, inner, quiet=False: (
+    saves.append((choice, inner, quiet)), types.SimpleNamespace(start=lambda: None))[1]
+w._fire_draft_publish_job = lambda ed, p, choice, inner: w._draft_job(ed, p, choice, inner)
+w._save_draft(ed, account, w._draft_choice(ed, account))
+ed.insertPlainText("Rye. ")
+w._on_draft_stashed(ed, saves[0][0], "9" * 64, 1_800_000_000, saves[0][1])
+r["typed_on"] = ed.document().isModified()
+w._key_vault.has = lambda pk: pk == PK
+w._save_published_draft(ed)
+w._on_draft_stashed(ed, saves[1][0], "8" * 64, 1_800_000_001, saves[1][1])
+r["saved_after"] = [saves[1][2], "Rye." in saves[1][1]["content"], ed.document().isModified()]
+
 # An editorial team has it: its pill says who reads.
 w.submission_pill.sid = "s1"
 w.submission_pill.changed.emit()
@@ -218,5 +234,6 @@ def test_the_tab_row_says_who_can_read_the_text(tmp_path):
     assert r["kept"]
     assert r["short"] == ["public", [[["note-1", 1]]], None, False]
     assert r["short_changed"] == ["changed", True]
-    assert r["submitted"] == ["", False] and r["back"] == "changed"
+    assert r["typed_on"] and r["saved_after"] == [True, True, False]
+    assert r["submitted"] == ["", False] and r["back"] == "private"
     assert r["narrow"] == [True, True, False]

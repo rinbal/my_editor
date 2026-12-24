@@ -12096,6 +12096,22 @@ class MainWindow(QMainWindow):
         self._drafts_panel.account_published()
         if not self._reach.went_out(ed, short_post):
             self.status.showMessage(_("Your text is public now."), 8000, nostr=True)
+        if short_post is None:
+            self._save_published_draft(ed)
+
+    def _save_published_draft(self, ed) -> None:
+        """An article published from its draft: the draft is saved as it
+        went out, so the tab is not left with something to save. Quietly,
+        and only with the key on this computer: a key app would ask."""
+        binding = getattr(ed, "_draft_binding", None)
+        profile = self._profile_store.default()
+        if (profile is None or binding is None or not ed.document().isModified()
+                or binding.inner_kind != INNER_KIND_LONG_FORM
+                or binding.profile_pubkey.lower() != profile.user_pubkey.lower()
+                or not self._key_vault.has(profile.user_pubkey)
+                or self._is_stash_in_flight_for(ed) or self._uploads_needed(ed)):
+            return
+        self._save_draft(ed, profile, self._draft_choice(ed, profile), quiet=True)
 
     def _drop_short_post_draft(self, ed) -> None:
         """A short post that went out as it was written needs no draft any
@@ -13163,10 +13179,13 @@ class MainWindow(QMainWindow):
                            details.title or (prior.title if was_article else ""),
                            details.summary)
 
-    def _save_draft(self, ed, profile: Profile, choice: StashChoice) -> None:
+    def _save_draft(self, ed, profile: Profile, choice: StashChoice, *,
+                    quiet: bool = False) -> None:
         """``ed`` saved as the draft ``choice`` names, its files uploaded
         (_after_uploads): under ``profile`` only, while it is the account
-        in use (another may have been chosen while the files went up)."""
+        in use (another may have been chosen while the files went up).
+        ``quiet``: nobody asked for it, so nothing is said, and a draft
+        that can't be saved leaves the tab as it was."""
         current = self._profile_store.default()
         if current is None or current.user_pubkey != profile.user_pubkey:
             self.status.showMessage(_("The draft was not saved: another account is in use."), nostr=True)
@@ -13194,6 +13213,13 @@ class MainWindow(QMainWindow):
         private = multilingual_authoring.draft_link(getattr(ed, "_language_link", None), fits)
         if private is not None:
             inner[field] = private
+        # The text as it is now; typed on meanwhile, it is not saved yet
+        # (_on_draft_stashed).
+        ed._saving = (inner, ed.document().revision(), self._article_details_of(ed))
+        if quiet:
+            if not draft_size_problem(inner, profile):
+                self._draft_job(ed, profile, choice, inner, quiet=True).start()
+            return
         self._fire_draft_publish_job(ed, profile, choice, inner)
 
     def _may_replace_draft(self, prior: Optional[DraftBinding], identifier: str) -> bool:
@@ -13256,7 +13282,7 @@ class MainWindow(QMainWindow):
         job.start()
 
     def _draft_job(self, ed, profile: Profile, choice: StashChoice, inner: dict,
-                   signed: Optional[dict] = None) -> DraftPublishJob:
+                   signed: Optional[dict] = None, *, quiet: bool = False) -> DraftPublishJob:
         """A job that saves ``inner`` as the tab's draft, watched.
 
         The draft is saved once a relay keeps it, never before (lessons
@@ -13265,7 +13291,8 @@ class MainWindow(QMainWindow):
         sent, is said once: what did not happen, its cause in one
         sentence, what was said behind Details, and Try Again, which
         sends a draft signed before as it is (lessons 36). ``signed``:
-        the wrap signed for it before, for a job that sends it again."""
+        the wrap signed for it before, for a job that sends it again.
+        ``quiet``: see _save_draft."""
         job = DraftPublishJob(
             relay_pool=self._relay_pool,
             relay_directory=self._relay_directory,
@@ -13282,14 +13309,16 @@ class MainWindow(QMainWindow):
         self._attach_active_stash(ed, job)
         sent = {"signed": signed}
         was: Optional[DraftBinding] = getattr(ed, "_draft_binding", None)
-        job.status_changed.connect(lambda s: self.status.showMessage(s, 5000, nostr=True))
+        if not quiet:
+            job.status_changed.connect(lambda s: self.status.showMessage(s, 5000, nostr=True))
         job.signed.connect(lambda event: sent.update(signed=event))
         job.stashed.connect(lambda _ident, eid, ts: sent.update(eid=eid, ts=ts))
 
         def completed(results) -> None:
             if any(kept_by_relay(ok, message) for _url, ok, message in results):
                 self._on_draft_stashed(ed, choice, sent["eid"], sent["ts"], inner)
-                self.status.showMessage(_("Draft saved."), 5000, nostr=True)
+                if not quiet:
+                    self.status.showMessage(_("Draft saved."), 5000, nostr=True)
                 if (was is not None and was.inner_kind == INNER_KIND_SHORT_NOTE
                         and was.identifier != choice.identifier
                         and was.profile_pubkey == profile.user_pubkey.lower()):
@@ -13298,12 +13327,16 @@ class MainWindow(QMainWindow):
                     self._run_draft_deletion(profile, [(was.identifier, was.inner_kind)],
                                              quiet=True)
                 return
+            if quiet:
+                return
             if ask_try_again(self, title=_(DRAFT_NOT_SAVED), message=not_taken_words(results),
                              details=answers_detail(results), nostr=True):
                 again = self._draft_job(ed, profile, choice, inner, sent["signed"])
                 again.send_signed(sent["signed"])
 
         def failed(reason: str) -> None:
+            if quiet:
+                return
             if not job.can_retry:
                 inform(self, title=_(DRAFT_NOT_SAVED), message=job.words, details=reason,
                        nostr=True)
@@ -13463,6 +13496,9 @@ class MainWindow(QMainWindow):
         # The editor may have been closed mid-flight - bail gracefully.
         if ed is None or self._editor_widget_index(ed) < 0:
             return
+        saving = getattr(ed, "_saving", None)
+        typed_on = (saving is not None and saving[0] is inner
+                    and saving[1:] != (ed.document().revision(), self._article_details_of(ed)))
         active = self._profile_store.default()
         ed._draft_binding = DraftBinding(
             identifier=choice.identifier,
@@ -13494,10 +13530,11 @@ class MainWindow(QMainWindow):
                     inner.get("tags") or [], signer=str(inner.get("pubkey") or ""))
             tab_details.hold(ed, _details_saved_as(own, choice, inner["pubkey"]).with_changes(
                 publication=ArticlePublication.from_draft(inner)))
-        # A successful stash clears the modified flag - the tab's
-        # contents now match the latest draft snapshot on the network.
+        # The tab has nothing left to save, unless it was changed while the
+        # draft was on its way.
         ed._recovered_title = ""
-        ed.document().setModified(False)
+        if not typed_on:
+            ed.document().setModified(False)
         self._update_tab_title()
         # A note or an article now, with the draft's address.
         self._article_headers.update(ed)
