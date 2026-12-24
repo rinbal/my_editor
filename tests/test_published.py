@@ -186,6 +186,18 @@ def test_notes_come_a_page_at_a_time():
                       "until": NOW - (PAGE_SIZE - 1) * 10}]
 
 
+def test_a_relay_that_sends_few_articles_at_once_is_asked_for_the_older_ones():
+    model, relays, _seen = setup()
+    many = [article(f"essay-{n}", f"Essay {n}", at=NOW - n * 10) for n in range(130)]
+    relays.keep(R1, *many)
+    relays.keep(R2, many[0])
+    relays.most[R1] = PAGE_SIZE
+    model.set_account(Profile())
+    relays.run()
+    assert ids(model) == [a["id"] for a in many]
+    assert not model.partial and model.item(many[0]["id"]).found_on == (R1, R2)
+
+
 def test_a_page_never_opens_a_gap_between_relays():
     model, relays, _seen = setup()
     recent = [note(f"recent {n}", at=NOW - n) for n in range(PAGE_SIZE)]     # one full page

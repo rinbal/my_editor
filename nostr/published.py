@@ -46,7 +46,7 @@ answers a later refresh.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from PySide6.QtCore import QObject, Signal
@@ -68,6 +68,7 @@ CURATION_KIND = 30004
 ADDRESSABLE_KINDS = (ARTICLE_KIND, CURATION_KIND)
 PAGE_SIZE = 50                # notes per page
 ARTICLE_LIMIT = 500           # articles and curations asked for at once
+ARTICLE_PAGES = 40            # at most, from relays that send fewer
 TAG_BATCH = 100               # ids or addresses in one filter
 FILTERS_PER_REQUEST = 4       # filters in one request
 QUERY_TIMEOUT_MS = 8_000
@@ -503,9 +504,44 @@ class PublishedList(QObject):
         if not fetched.answered:
             self._unreachable()
             return
-        self._find_deletions(generation, relays, fetched.events,
-                             lambda checked: self._take_first_page(
-                                 generation, relays, fetched, checked))
+        self._with_older_articles(
+            generation, fetched, fetched,
+            lambda whole: self._find_deletions(
+                generation, relays, whole.events,
+                lambda checked: self._take_first_page(generation, relays, whole, checked)))
+
+    def _with_older_articles(self, generation: int, fetched: Fetched, page: Fetched,
+                             on_done: Callable[[Fetched], None], pages: int = 0) -> None:
+        """``fetched`` with the articles a relay did not send at once: it may
+        send fewer than ARTICLE_LIMIT, so one whose last ``page`` was full
+        is asked for older ones until it brings nothing new. An article
+        left out would look as if it were not public."""
+        older = full_pages(page, [event for event in page.events
+                                  if event["kind"] in ADDRESSABLE_KINDS], PAGE_SIZE)
+        if not older or pages == ARTICLE_PAGES:
+            on_done(fetched)
+            return
+
+        def arrived(more: Fetched) -> None:
+            if generation != self._generation:
+                return
+            known = {event["id"] for event in fetched.events}
+            fresh = tuple(event for event in more.events if event["id"] not in known)
+            whole = replace(
+                fetched, events=fetched.events + fresh,
+                seen_on={event["id"]: tuple(dict.fromkeys(
+                    fetched.relays_of(event["id"]) + more.relays_of(event["id"])))
+                    for event in fetched.events + fresh},
+                complete=fetched.complete and more.complete
+                and set(older) <= set(more.answered))
+            if fresh:
+                self._with_older_articles(generation, whole, more, on_done, pages + 1)
+            else:
+                on_done(whole)
+
+        self._ask(list(older), [{"kinds": list(ADDRESSABLE_KINDS), "authors": [self._author()],
+                                 "limit": ARTICLE_LIMIT, "until": max(older.values())}],
+                  arrived, kinds=ADDRESSABLE_KINDS)
 
     def _take_first_page(self, generation: int, relays: List[str], fetched: Fetched,
                          checked: _Deletions) -> None:
