@@ -104,6 +104,7 @@ from .drafts_common import (
     format_absolute_date,
     format_absolute_time,
     format_count,
+    published_at,
     scaled,
     secondary_font,
     source_host,
@@ -353,14 +354,6 @@ def article_hashtags(record: DraftRecord) -> List[str]:
         seen.add(key)
         out.append(value)
     return out
-
-
-def published_at(record: DraftRecord) -> int:
-    """The NIP-23 ``published_at`` tag as a unix time, or 0."""
-    try:
-        return int(float(first_tag(record, "published_at")))
-    except (TypeError, ValueError):
-        return 0
 
 
 def expiry_phrase(expiration: Optional[int], *, now: int) -> str:

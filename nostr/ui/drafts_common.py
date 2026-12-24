@@ -18,9 +18,10 @@ of the app scaled around it.
 
 from __future__ import annotations
 
+from typing import Optional
 from urllib.parse import urlparse
 
-from PySide6.QtCore import QDateTime, QLocale, Qt
+from PySide6.QtCore import QDate, QDateTime, QLocale, Qt
 from PySide6.QtGui import QFont, QFontInfo
 from PySide6.QtGui import Qt as QtText
 from PySide6.QtWidgets import QApplication
@@ -28,6 +29,7 @@ from PySide6.QtWidgets import QApplication
 import i18n
 
 from ..draft_store import DraftRecord
+from ..imports.constants import IDENTIFIER_PREFIX
 
 
 # --------------------------------------------------------------------------- #
@@ -157,6 +159,34 @@ def imported_source(record: DraftRecord) -> str:
     return first_tag(record, "source")
 
 
+def is_imported(record: DraftRecord) -> bool:
+    """Whether a draft came from an import (its identifier, or the source
+    it names inside), changed since or not."""
+    return record.identifier.startswith(IDENTIFIER_PREFIX) or bool(imported_source(record))
+
+
+def is_untouched_import(record: DraftRecord) -> bool:
+    """Whether a draft was imported and never changed since; every other
+    one is the person's own. An import gives its drafts an end date
+    (imports/pipeline.py) and saving one from the editor takes it away, so
+    the two are told apart even before a draft is decrypted."""
+    return record.expiration is not None and is_imported(record)
+
+
+def published_at(record: DraftRecord) -> int:
+    """The NIP-23 ``published_at`` tag as a unix time, or 0."""
+    try:
+        return int(float(first_tag(record, "published_at")))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def original_date(record: DraftRecord) -> int:
+    """When an imported draft's original came out; the time of the import
+    when the original names none, and 0 while the draft is not decrypted."""
+    return published_at(record) or (record.created_at if record.inner_tags else 0)
+
+
 def source_host(record: DraftRecord) -> str:
     """The origin of an imported draft, reduced to something row-sized.
 
@@ -207,6 +237,12 @@ def _moment(ts: int):
     except (ValueError, OverflowError):
         return None
     return moment if moment.isValid() else None
+
+
+def local_day(ts: int) -> Optional[QDate]:
+    """The day of ``ts`` here, or None when it is no time."""
+    moment = _moment(ts)
+    return moment.date() if moment is not None else None
 
 
 def format_absolute_time(ts: int) -> str:
