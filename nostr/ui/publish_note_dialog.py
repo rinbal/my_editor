@@ -22,7 +22,7 @@ builds; the name under it is chosen as for an article.
 
 from __future__ import annotations
 
-from typing import Callable, List, NamedTuple, Optional, Sequence
+from typing import Callable, List, Optional, Sequence
 
 from PySide6.QtCore import QMimeData, QSize, Qt, Signal
 from PySide6.QtGui import QTextCursor, QTextDocumentFragment
@@ -53,23 +53,14 @@ from ..search import Nip50SearchClient
 from .mention_picker import MentionPicker
 from . import appearance
 from .publish_sheet import (
-    AccountRow, BottomRow, KindHead, PeopleRow, PublicLine, StatusLine, fit_margins, fit_to_window, make_sheet,
-    people_tagged, scroll_area, sheet_stylesheet,
+    AccountRow, BottomRow, KindHead, PeopleRow, Posted, PublicLine, StatusLine, fit_margins,
+    fit_to_window, make_sheet, people_tagged, scroll_area, sheet_stylesheet,
 )
 from .secret_key_check import publishable
 
 
 # What did not happen, the title of a total failure (lessons 36).
 NOTE_NOT_PUBLISHED = N_("Your short post wasn’t published")
-
-
-class Posted(NamedTuple):
-    """The short post that went out: whose, its event, and whether it is
-    the document's text as written (nothing was changed on this page)."""
-
-    author: str
-    event_id: str
-    as_written: bool
 
 
 class NoteText(QTextEdit):
@@ -442,8 +433,8 @@ class PublishNoteDialog(QDialog):
             self._not_taken = job
             self._say_not_published(not_taken_words(results), answers_detail(results))
             return
-        self.posted = Posted(self._account.profile().user_pubkey.lower(),
-                             self._signed_event_id or "", self._content() == self._as_given)
+        self.posted = Posted(job.signed_event, tuple(url for url, ok, _message in results if ok),
+                             self._content() == self._as_given)
         self.published.emit(self._signed_event_id or "", results)
         self.accept()
 

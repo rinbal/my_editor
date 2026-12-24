@@ -109,7 +109,7 @@ from __future__ import annotations
 
 import time
 from contextlib import nullcontext
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, FrozenSet, List, Optional, Tuple
 
 from PySide6.QtCore import QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
@@ -1095,6 +1095,7 @@ class DraftsPanel(QFrame):
       show_imported()            , the imported drafts, open and in sight
       set_text_in_front(bool)    , whether a text is open that the empty
                                    list's button could save
+      set_public_drafts(ids)     , the drafts Published lists instead
       set_publications(p)        , what knows whether an account published
                                    something (FirstPublications)
       account_published(pubkey)  , it has now
@@ -1139,6 +1140,8 @@ class DraftsPanel(QFrame):
 
         self._is_dark = is_dark
         self._store: Optional[DraftStore] = None
+        # The drafts of articles that Published lists (set_public_drafts).
+        self._public: FrozenSet[str] = frozenset()
         self._active_profile: Optional[Profile] = None
         self._search_text: str = ""
         self._signer_unsupported: bool = False
@@ -1661,6 +1664,13 @@ class DraftsPanel(QFrame):
             self._text_in_front = bool(available)
             self._refresh_empty_state()
 
+    def set_public_drafts(self, identifiers: FrozenSet[str]) -> None:
+        """The drafts that are listed in Published, as their article."""
+        if identifiers != self._public:
+            self._public = identifiers
+            self._sync_rows()
+            self._refresh_empty_state()
+
     def set_publications(self, publications) -> None:
         """What knows, across launches, which accounts published something
         (first_publications.FirstPublications)."""
@@ -2054,7 +2064,7 @@ class DraftsPanel(QFrame):
             say(_("Your key app can’t decrypt drafts"),
                 _("Connect one that can, such as Amber or nsec.app."), symbol="alert")
             return True
-        if self._store is None or len(self._store) == 0:
+        if self._store is None or all(r.identifier in self._public for r in self._store):
             if self._loading:
                 # A first refresh in flight is not an empty library.
                 # loading.md: "Show something as soon as possible. If you
@@ -2193,12 +2203,15 @@ class DraftsPanel(QFrame):
         """Search is the only filter, so an empty field shows everything.
 
         This is the invariant the kind chips broke: no draft may be
-        unreachable, whatever its ``inner_kind`` or decryption state. The one
-        exception is drafts waiting for the signer app: none of them can be
-        opened yet, and the line over the list stands for all of them
-        (``_locked_drafts``).
+        unreachable, whatever its ``inner_kind`` or decryption state. The
+        exceptions are drafts waiting for the signer app: none of them can
+        be opened yet, and the line over the list stands for all of them
+        (``_locked_drafts``); and the draft of an article that Published
+        lists now, which is opened there (nostr/listed_once.py).
         """
         if self._signer_unreachable and record.state is DraftState.LOADING:
+            return False
+        if record.identifier in self._public:
             return False
         if not self._search_text:
             return True

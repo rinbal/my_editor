@@ -184,15 +184,21 @@ def short_title(item: PublishedItem, limit: int = ALERT_TITLE_CHARS) -> str:
     return title if len(title) <= limit else title[:limit - 1].rstrip() + "…"
 
 
-def published_row(item: PublishedItem, deletion: str = "", *, now: int) -> post_list.PostRow:
+def published_row(item: PublishedItem, deletion: str = "", *, now: int,
+                  changes=None) -> post_list.PostRow:
     """One published item as its row draws it (post_list.py): the title,
     then what it is, when it first went out, and the words after the
-    title (an article's summary when it has one), never the title again."""
+    title (an article's summary when it has one), never the title again.
+    With ``changes`` (its draft, nostr/listed_once.py): that they are not
+    public yet, under the title they give it."""
     when = post_list.list_date(item.first_published, now)
     kind = web_kind(item)
     if deletion == DELETING:
         return post_list.PostRow(display_title(item), kind=kind, when=when,
                                  detail=_("Deleting…"), state=post_list.DELETING)
+    if changes is not None:
+        return post_list.PostRow(changes.title or display_title(item), kind=kind,
+                                 detail=_("Changes not public yet"), waiting=True)
     content = str(item.event.get("content") or "")
     if item.is_curation:
         return post_list.PostRow(display_title(item), kind=kind, when=when,
@@ -207,13 +213,15 @@ def _summary(item: PublishedItem) -> str:
     return _tag_value(item, "summary")
 
 
-def accessible_text(item: PublishedItem, deletion: str = "") -> str:
+def accessible_text(item: PublishedItem, deletion: str = "", changes=None) -> str:
     """What a screen reader says for a row, in reading order."""
     sentences = [display_title(item), kind_word(item),
                  _("First published {time}").format(
                      time=format_absolute_time(item.first_published))]
     if deletion == DELETING:
         sentences.append(_("Deleting"))
+    elif changes is not None:
+        sentences.append(_("Changes not public yet"))
     return ". ".join(s.rstrip(". ") for s in sentences) + "."
 
 
@@ -263,6 +271,8 @@ class _Rows(QAbstractListModel):
         self._shown: List[_Shown] = []
         self._needle = ""
         self._folds = Folds()
+        # An article's changes readers do not see yet, or None (set_changes).
+        self.changes = lambda item: None
 
     def set_search(self, text: str) -> None:
         """Show only the items whose title or text holds ``text``."""
@@ -287,7 +297,7 @@ class _Rows(QAbstractListModel):
             return []
         now = int(time.time())
         sections = published_sections(filter(self._matches, self._model.items()), now,
-                                      folding=not self._needle)
+                                      folding=not self._needle, changed=self.changes)
         opened = self._folds.opened(self._account(), sections, settled=True)
         shown = [self._drawn(line, now) for line in lines(sections, opened)]
         if self._model.has_more or self._model.loading_more or self._model.more_failed:
@@ -300,7 +310,8 @@ class _Rows(QAbstractListModel):
                                   open=line.open, section=line.heading)
             return _Shown(f"\x00{fold.key}", drawn=fold)
         item = line.row
-        row = published_row(item, self._model.deletion_state(item.id), now=now)
+        row = published_row(item, self._model.deletion_state(item.id), now=now,
+                            changes=self.changes(item))
         return _Shown(item.id, item, row._replace(section=line.heading))
 
     def reload(self) -> None:
@@ -477,6 +488,7 @@ class PublishedView(QWidget):
     """
 
     open_requested = Signal(object)
+    open_public_requested = Signal(object)      # the version readers see
     status_message = Signal(str)
     publish_requested = Signal()
     has_published = Signal(str)
@@ -527,6 +539,13 @@ class PublishedView(QWidget):
         self._search_text = text.strip()
         self._rows.set_search(text)
         self._show_state()
+
+    def set_changes(self, changes, arrived) -> None:
+        """``changes(item)``: the draft with an article's changes readers do
+        not see yet, or None; ``arrived``: the signal that this changed."""
+        self._rows.changes = changes
+        arrived.connect(self._on_changed)
+        self._on_changed()
 
     def set_text_in_front(self, available: bool) -> None:
         """Whether a text is open that could be published: the empty view
@@ -940,6 +959,9 @@ class PublishedView(QWidget):
         if item.is_article and item.identifier:
             default = menu.addAction(_("Edit Article"))
             default.triggered.connect(lambda: self.open_requested.emit(item))
+            if self._rows.changes(item) is not None:
+                public = menu.addAction(_("Edit the Public Version"))
+                public.triggered.connect(lambda: self.open_public_requested.emit(item))
         first = self._default_reader(item)
         has_link = bool(self._link(item, first.key))
         browse = menu.addAction(_("Open in {app}").format(app=first.name))

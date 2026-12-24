@@ -16,6 +16,7 @@ A text handed in to an editorial team has the submission's pill instead
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from typing import List, Optional
 
 import shiboken6
@@ -108,6 +109,15 @@ class ReachHost(QObject):
         if published is not None:
             ed._reads_as_published = (published.event_id, self.fingerprint_of(ed))
 
+    def _keep_as_published(self, ed) -> None:
+        """The record says what the text read like here as it went out, so
+        its next draft is not taken for changed where publishing wrote
+        something of it another way (a mention, a picture's address)."""
+        details = self._window._article_details_of(ed)
+        if details.publication is not None:
+            self._window._set_article_details(ed, details.with_changes(publication=replace(
+                details.publication, digest=self.fingerprint_of(ed))))
+
     # -- showing it -------------------------------------------------------------------
 
     def refresh(self, *, typing: bool = False) -> None:
@@ -189,11 +199,14 @@ class ReachHost(QObject):
                     action=_("Save…"), key="save")
 
     def open(self, title: str = "") -> None:
+        """Who can read it; with a ``title``, only what is said right after
+        publishing: that everyone can, and the link."""
         ed = self._window.current_editor()
         if ed is None or not self.pill.isVisible():
             return
         popover = self.popover = ReachPopover(
-            title or _("Who can read this?"), self.lines(ed),
+            title or _("Who can read this?"),
+            self.lines(ed)[:1] if title else self.lines(ed),
             is_dark=self._window.is_dark_theme, parent=self._window)
         popover.chosen.connect(self._on_chosen)
         popover.show_under(self.pill)
@@ -239,6 +252,7 @@ class ReachHost(QObject):
             return False
         ed._short_post = short_post
         self.reads_as_published(ed)
+        self._keep_as_published(ed)
         self.refresh()
         if ed is not self._window.current_editor() or not self.pill.isVisible():
             return False

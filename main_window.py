@@ -331,6 +331,7 @@ from nostr.ui.draft_conflict_banner import DraftConflictBanner
 from nostr.ui.drafts_common import is_imported
 from nostr.ui.drafts_panel import DraftsPanel
 from nostr.draft_relays import PrivateDraftRelays
+from nostr.listed_once import ListedOnce
 from nostr.published import PublishedList
 from nostr.reach import Published
 from nostr.ui.draft_relays_sheet import DraftRelaysSheet
@@ -3563,7 +3564,7 @@ class MainWindow(QMainWindow):
         self._drafts_panel.hide_requested.connect(self._hide_drafts_panel)
         self._drafts_panel.draft_relays_requested.connect(self._open_draft_relays)
         # The second view: what the account published, to edit, open,
-        # share or delete. It reads the relays once it is shown
+        # share or delete. It reads the relays once the panel is shown
         # (_follow_account_in_published), not when MyEditor starts.
         # Where published posts open on the web (Settings), Standup Discover
         # unless another reading app was chosen; Discover is asked first
@@ -3607,6 +3608,14 @@ class MainWindow(QMainWindow):
         self._drafts_panel.view_changed.connect(self._follow_account_in_published)
         self._drafts_panel.view_changed.connect(self._update_refresh_command)
         self._published_view.open_requested.connect(self._on_published_open)
+        self._published_view.open_public_requested.connect(
+            lambda item: self._on_published_open(item, public_version=True))
+        # An article is listed once, with what was changed in its draft.
+        self._listed_once = ListedOnce(self._draft_store, self._published, parent=self)
+        self._listed_once.drafts_changed.connect(
+            lambda: self._drafts_panel.set_public_drafts(self._listed_once.public()))
+        self._published_view.set_changes(self._listed_once.changes_of,
+                                         self._listed_once.changes_changed)
         # The one thing to do in a list that is still empty.
         self._drafts_panel.keep_text_requested.connect(
             lambda: self._save_in_the_account(self.current_editor()))
@@ -11909,10 +11918,12 @@ class MainWindow(QMainWindow):
         self._article_sheet_closed(window.pages.get(AS_ARTICLE), ed)
         if window.result() != QDialog.Accepted or not shiboken6.isValid(ed):
             return
-        short_post = None
+        short_post, posted = None, window.page.posted
+        if posted is not None:
+            self._published.add(posted.event, posted.relays)
         if window.page is window.pages.get(AS_SHORT_POST):
-            now, posted = int(time.time()), window.page.posted
-            short_post = Published(posted.author, posted.event_id, "", now, now,
+            now = int(posted.event["created_at"])
+            short_post = Published(posted.event["pubkey"], posted.event["id"], "", now, now,
                                    self._reach.fingerprint_of(ed))
             if posted.as_written:
                 self._drop_short_post_draft(ed)
@@ -12376,18 +12387,17 @@ class MainWindow(QMainWindow):
 
     def _follow_account_in_published(self, *_view) -> None:
         """The Published view shows the account in use. It reads the
-        relays only while it is shown: shown, it gets the account now;
-        hidden, it lets go of another account's items at once and reads
-        when it is shown next."""
+        relays only while the panel is shown, in Drafts too, which leaves
+        out what is public (nostr/listed_once.py): shown, it gets the
+        account now; hidden, it lets go of another account's items at
+        once and reads when the panel is shown next."""
         self._follow_submissions()
         view = getattr(self, "_published_view", None)
         if view is None:
             return
         profile = self._profile_store.default()
-        shown = (self._drafts_panel.isVisible()
-                 and self._drafts_panel.current_view() == PUBLISHED_VIEW)
         held = view.model.account
-        if shown:
+        if self._drafts_panel.isVisible():
             view.set_account(profile)
         elif held is not None and (profile is None or profile.user_pubkey.lower()
                                    != held.user_pubkey.lower()):
@@ -12399,7 +12409,7 @@ class MainWindow(QMainWindow):
         else:
             self.status.clearMessage()
 
-    def _on_published_open(self, item) -> None:
+    def _on_published_open(self, item, *, public_version: bool = False) -> None:
         """Edit a published article in a tab bound to it: publishing the
         tab replaces the article (same identifier) and keeps the date it
         first went out, with its summary, cover and hashtags; saving it
@@ -12408,9 +12418,11 @@ class MainWindow(QMainWindow):
 
         An article published from here keeps its draft under the same
         identifier, often with changes not published yet: that draft is
-        what opens when it holds the published text, and otherwise the
-        person chooses (Open Draft is the default), so the unpublished
-        words are never hidden behind the published ones."""
+        what opens when it holds the published text or the changes the
+        list speaks of (``public_version``: readers' version all the
+        same). Where it holds other words, saved before the article was
+        changed elsewhere, the person chooses (Open Draft is the default),
+        so nothing is hidden behind the published words."""
         if not item.is_article:
             return
         author = str(item.event.get("pubkey") or "").lower()
@@ -12419,8 +12431,8 @@ class MainWindow(QMainWindow):
             if ed is not None and self._edits_article(ed, item.identifier, author):
                 self.tabs.setCurrentIndex(i)
                 return
-        draft = self._draft_of_published(item)
-        if draft is not None:
+        draft = self._listed_once.draft_of(item)
+        if draft is not None and not public_version:
             if draft.state is not DraftState.READY:
                 # Its words are not known yet (still being decrypted, or
                 # the signer app did not answer): nothing to compare, and
@@ -12434,7 +12446,8 @@ class MainWindow(QMainWindow):
                       "shows in the Drafts panel, or open the version that is published now."),
                     buttons=(Button(_("Open Published Version"), "published", NORMAL),
                              Button(_("Cancel"), None, DEFAULT)), nostr=True)
-            elif draft.content == str(item.event.get("content") or ""):
+            elif (draft.content == str(item.event.get("content") or "")
+                  or self._listed_once.changes_of(item) is not None):
                 choice = "draft"
             else:
                 choice = ask(
@@ -12463,15 +12476,6 @@ class MainWindow(QMainWindow):
         self._reach.reads_as_published(ed)
         self._multilingual.note_public(ed._published_event)
         self._update_tab_title()
-
-    def _draft_of_published(self, item):
-        """The account's article draft with the published article's
-        identifier, or None (drafts are known for the account in use only)."""
-        author = str(item.event.get("pubkey") or "").lower()
-        if author != (self._draft_store.profile_pubkey or "").lower():
-            return None
-        record = self._draft_store.get(item.identifier)
-        return record if record is not None and record.is_article else None
 
     def _edits_article(self, ed, identifier: str, author: str) -> bool:
         """Whether a tab holds ``author``'s article ``identifier``: a draft

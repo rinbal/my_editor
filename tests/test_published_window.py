@@ -108,7 +108,6 @@ r["refresh_menu"] = [w.act_refresh_drafts.text(), w.act_refresh_drafts.isEnabled
                       if w.act_refresh_drafts in m.actions()]]
 panel.show_view("published")
 app.processEvents()
-r["read_once_shown"] = list(read_for)
 refreshed = []
 view.model.refresh = lambda: refreshed.append(True)
 w.act_refresh_drafts.trigger()
@@ -150,7 +149,8 @@ r["tab_text"] = w.tabs.tabText(w.tabs.currentIndex())
 r["details"] = [details.identifier, details.title, details.summary, details.image,
                 list(details.hashtags), details.published_at]
 r["markdown"] = w._publish_text(ed, "markdown")
-r["stash_defaults"] = list(w._stash_defaults_for(ed, None)[:3])
+choice = w._draft_choice(ed, alice)
+r["saved_as"] = [choice.kind.name, choice.title, choice.identifier, choice.summary]
 captured = workspace_restore.capture_editor_tab(ed)
 restored = SimpleNamespace()
 workspace_restore.restore_identity(restored, None, captured.article, captured.article_author,
@@ -168,7 +168,7 @@ w._profile_store.upsert(Profile(user_pubkey=bob_pk, bunker_pubkey="b" * 64,
 w._profile_store.set_default(bob_pk)
 other = w._article_details_of(ed)
 r["for_another_account"] = [other.identifier, other.published_at,
-                            list(w._stash_defaults_for(ed, None)[1:2])]
+                            w._draft_choice(ed, w._profile_store.default()).identifier]
 w._profile_store.set_default(pk)
 index = w.tabs.currentIndex()
 w.tabs.setCurrentIndex(0)
@@ -215,9 +215,10 @@ def test_the_published_view_and_draft_relays_in_the_window(tmp_path):
     # is in use (review N9).
     assert r["menu_bar_has_draft_relays"]
     assert not r["draft_relays_without_account"] and r["draft_relays_with_account"]
-    # The Published view reads the relays once it is shown, not before.
-    assert r["read_while_hidden"] == [] and r["read_with_drafts_shown"] == []
-    assert len(r["read_once_shown"]) == 1 and r["read_once_shown"][0]
+    # The Published view reads the relays once the panel is shown, not before:
+    # Drafts leaves out what is listed there.
+    assert r["read_while_hidden"] == []
+    assert len(r["read_with_drafts_shown"]) >= 1 and all(r["read_with_drafts_shown"])
     assert r["unnamed"] == []
     # Draft Relays...: a sheet on the window, for the account in use.
     assert r["sheets"] == 1 and r["sheet_modal"]
@@ -229,10 +230,10 @@ def test_the_published_view_and_draft_relays_in_the_window(tmp_path):
     assert r["details"] == ["my-post", "My Post", "In short", "https://img.example/c.png",
                             ["nostr"], 1700000000]
     assert r["markdown"].startswith("# Hello") and "The body." in r["markdown"]
-    assert r["stash_defaults"] == ["My Post", "my-post", "In short"]
+    assert r["saved_as"] == ["ARTICLE", "My Post", "my-post", "In short"]
     assert r["kept_for_restart"]
     assert r["for_another_account"][:2] == ["", None]          # no identifier, no date
-    assert r["for_another_account"][2] != ["my-post"]
+    assert r["for_another_account"][2] != "my-post"
     assert r["second_edit"] == [1, True]
     assert r["after_saved_as_another"] == 2
     assert r["note_tabs"] == 0

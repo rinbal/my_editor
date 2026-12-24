@@ -36,9 +36,10 @@ Reading:
   covers, all of them at once (there are few, and a writer looks for
   them). Every item knows each relay it was found on.
 
-An account change drops every late answer (a generation number). The
-deletion requests this app sent are remembered for the session, so an
-item taken back stays hidden even when a relay that missed the request
+An account change drops every late answer (a generation number). What
+this app published and the deletion requests it sent are remembered for
+the session: a text that just went out is listed at once (``add``), and
+an item taken back stays hidden even when a relay that missed the request
 answers a later refresh.
 """
 
@@ -274,6 +275,8 @@ class PublishedList(QObject):
         self._requests: Dict[str, DeletionRequest] = {}
         # author -> the requests this app sent that a relay took, by id
         self._sent_requests: Dict[str, Dict[str, DeletionRequest]] = {}
+        # author -> what this app published, with the relays that took it, by id
+        self._sent_events: Dict[str, Dict[str, Tuple[dict, Tuple[str, ...]]]] = {}
         self._horizon: Optional[int] = None
         self._full: Set[str] = set()      # relays whose last page was full
         self._auto_pages = 0
@@ -396,6 +399,14 @@ class PublishedList(QObject):
         self._ask(self._relays, [{"kinds": [NOTE_KIND], "authors": [author],
                                   "limit": PAGE_SIZE, "until": horizon}],
                   lambda fetched: self._on_more(generation, horizon, fetched))
+
+    def add(self, event: dict, relays: Iterable[str] = ()) -> None:
+        """``event`` was published from here just now, and ``relays`` took it."""
+        author = str(event["pubkey"]).lower()
+        self._sent_events.setdefault(author, {})[event["id"]] = (dict(event), tuple(relays))
+        if self._state == READY and author == self._author():
+            self._rebuild()
+            self.changed.emit()
 
     # -- deleting -----------------------------------------------------------
 
@@ -631,6 +642,10 @@ class PublishedList(QObject):
         """Work out what to show from what is known."""
         requests = list(self._requests.values())
         requests += list(self._sent_requests.get(self._author(), {}).values())
+        notes, articles, seen_on = dict(self._notes), dict(self._articles), dict(self._seen_on)
+        for event_id, (event, took_it) in self._sent_events.get(self._author(), {}).items():
+            (notes if event["kind"] == NOTE_KIND else articles).setdefault(event_id, event)
+            seen_on[event_id] = set(took_it) | seen_on.get(event_id, set())
 
         def covered(event: dict) -> bool:
             return any(request.covers(event) for request in requests)
@@ -638,17 +653,17 @@ class PublishedList(QObject):
         def where(ids: Iterable[str]) -> Tuple[str, ...]:
             relays: Set[str] = set()
             for event_id in ids:
-                relays |= self._seen_on.get(event_id, set())
+                relays |= seen_on.get(event_id, set())
             order = {url: index for index, url in enumerate(self._relays)}
             return tuple(sorted(relays, key=lambda url: (order.get(url, len(order)), url)))
 
-        items = [PublishedItem(note, where([note["id"]])) for note in self._notes.values()
+        items = [PublishedItem(note, where([note["id"]])) for note in notes.values()
                  if not covered(note) and (not self._has_more
                                            or note["created_at"] >= self._horizon)]
         # One newest version per address: an article and a curation that
         # share an identifier are two things.
         versions: Dict[Tuple[int, str], List[dict]] = {}
-        for version in self._articles.values():
+        for version in articles.values():
             versions.setdefault((version["kind"], _tag(version, "d")), []).append(version)
         for same in versions.values():
             newest = None

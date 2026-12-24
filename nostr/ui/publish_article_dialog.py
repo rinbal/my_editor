@@ -104,8 +104,8 @@ from .mention_picker import MentionPicker
 from .readiness_view import ReadinessView, check_article
 from . import appearance
 from .publish_sheet import (
-    AccountRow, BottomRow, KindHead, PeopleRow, PublicLine, StatusLine, cut_after_a_word,
-    fit_margins, fit_to_window, make_sheet, people_tagged, scroll_area, sheet_stylesheet,
+    AccountRow, BottomRow, KindHead, PeopleRow, Posted, PublicLine, StatusLine,
+    cut_after_a_word, fit_margins, fit_to_window, make_sheet, people_tagged, scroll_area, sheet_stylesheet,
 )
 from .secret_key_check import publishable, slug_problem
 from .tag_field import TagField
@@ -355,6 +355,8 @@ class PublishArticleDialog(QDialog):
         # The last publish no relay took: Try Again sends its signed article.
         self._not_taken: Optional[PublishJob] = None
         self._signed_event_id: Optional[str] = None
+        # What a relay took (Posted), for the document's window.
+        self.posted: Optional[Posted] = None
         self._details = details or ArticleDetails()
         # A document can carry its original date even before its first
         # Nostr publication (an import or a Markdown file). Keep that
@@ -1414,6 +1416,7 @@ class PublishArticleDialog(QDialog):
             return
         signed = getattr(job, "signed_event", None)
         if signed is not None:
+            self.posted = Posted(signed, tuple(url for url, ok, _message in results if ok))
             self.version_published.emit(signed)
         author = self._account.profile().user_pubkey
         # What it went out as: the document's record of it (details()).

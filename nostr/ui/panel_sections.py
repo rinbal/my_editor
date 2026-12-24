@@ -3,17 +3,20 @@
 """How the panel's lists are divided, in one fixed order for everyone.
 
     Drafts                         Published
-      Keep Writing                   December
-        what changed this week         an article
-      Earlier                        › Short Posts          6
-        the person's other drafts    November
-    › Imported              48         a short post on its own
+      Keep Writing                   You Changed Something
+        what changed this week         an article, changes not public yet
+      Earlier                        December
+        the person's other drafts      an article
+    › Imported              48       › Short Posts          6
+                                     November
+                                       a short post on its own
 
 Drafts (:func:`draft_sections`) are divided by what the person does next:
 their own drafts of the last seven days, their own older ones, and what
 they imported and never changed. An imported draft counts as their own
 from the first time they save it, so it moves up. Published posts
-(:func:`published_sections`) are divided by month; two or more short
+(:func:`published_sections`) begin with the articles that hold changes
+readers do not see yet, then are divided by month; two or more short
 posts of a month share one line at its end, so they never bury an
 article.
 
@@ -25,15 +28,12 @@ into what the list shows, line by line; a section with no rows is not
 shown. While a search is on, both functions are asked for sections that
 do not fold (``folding=False``), so nothing found hides behind a line.
 
-Everything here is pure: records and posts in, lines out. A list with
-something to say first puts its own section in front:
-
-    [Section("changed", title, rows)] + published_sections(others, now)
+Everything here is pure: records and posts in, lines out.
 """
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, NamedTuple, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from PySide6.QtCore import QDateTime, QLocale, QTime
 
@@ -47,6 +47,7 @@ RECENT_DAYS = 7
 SHARED_FROM = 2
 
 RECENT, EARLIER, IMPORTED = "recent", "earlier", "imported"
+CHANGED = "changed"
 
 
 class Section(NamedTuple):
@@ -104,15 +105,20 @@ def month_title(year: int, month: int, now: int, locale: Optional[QLocale] = Non
     return _("{month} {year}").format(month=name, year=year)
 
 
-def published_sections(posts: Iterable, now: int, *, folding: bool = True) -> List[Section]:
-    """``posts`` (PublishedItems) by the month they first went out, newest
+def published_sections(posts: Iterable, now: int, *, folding: bool = True,
+                       changed: Callable[[object], bool] = lambda post: False) -> List[Section]:
+    """``posts`` (PublishedItems): first the ones ``changed`` since readers
+    got them, then the others by the month they first went out, newest
     first; a month's short posts, from two on, in a section of their own at
     its end."""
+    posts = list(posts)
+    waiting = [post for post in posts if changed(post)]
+    posts = [post for post in posts if post not in waiting]
     months: Dict[Tuple[int, int], list] = {}
     for post in sorted(posts, key=lambda post: -post.first_published):
         day = local_day(post.first_published)
         months.setdefault((day.year(), day.month()) if day is not None else (0, 0), []).append(post)
-    sections = []
+    sections = [Section(CHANGED, _("You Changed Something"), waiting)]
     for (year, month), rows in months.items():
         key = f"{year}-{month:02}"
         title = month_title(year, month, now) if month else ""

@@ -65,7 +65,7 @@ from nostr.draft_choice import StashChoice, StashKind
 from nostr.drafts import build_inner_event
 from nostr.profiles import Profile
 from nostr.published import PublishedItem
-from nostr.ui.publish_note_dialog import Posted
+from nostr.ui.publish_sheet import Posted
 from nostr.ui.submission_pill import SubmissionPill
 
 PK = "a1" * 32
@@ -121,7 +121,8 @@ event = {"id": "e" * 64, "pubkey": PK, "created_at": int(time.time()), "kind": 3
          "content": w._publish_text(ed, "markdown").rstrip(),
          "tags": [["d", "a-trip"], ["title", "A trip"]]}
 out = ArticleDetails.from_published_event(event)
-page = types.SimpleNamespace(details_changed=lambda: True, details=lambda: out)
+page = types.SimpleNamespace(details_changed=lambda: True, details=lambda: out,
+                             posted=Posted(event, ("wss://a.example",)))
 window = types.SimpleNamespace(pages={"article": page}, page=page,
                                result=lambda: QDialog.Accepted)
 w._publish_window_closed(window, ed)
@@ -163,7 +164,9 @@ inner = build_inner_event(kind=1, content="Good morning.", pubkey_hex=PK, tags=[
 w._draft_store.bind_profile(PK)
 w._on_draft_stashed(ed, choice, "c" * 64, 1_800_000_000, inner)
 r["kept"] = said()[-1].startswith("On all your devices")
-page = types.SimpleNamespace(posted=Posted(PK, "b" * 64, True))
+page = types.SimpleNamespace(posted=Posted(
+    {"id": "b" * 64, "pubkey": PK, "created_at": int(time.time()), "kind": 1,
+     "content": "Good morning.", "tags": []}, ("wss://a.example",)))
 window = types.SimpleNamespace(pages={"note": page}, page=page, result=lambda: QDialog.Accepted)
 w._publish_window_closed(window, ed)
 settle()

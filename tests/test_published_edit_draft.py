@@ -4,9 +4,11 @@
 
 What must hold: an article published from MyEditor keeps its draft under
 the same identifier. Edit opens that draft when it holds the published
-text; when the draft has changes not published yet, the person chooses
-(Open Draft is the default, Cancel opens nothing), so the unpublished
-words are never hidden behind the published ones. Saving a tab as a
+text, or changes saved since, which the list speaks of; "Edit the Public
+Version" is there for the other one. When the draft holds other words
+from before the article was changed elsewhere, the person chooses
+(Open Draft is the default, Cancel opens nothing), so no words are
+hidden behind the published ones. Saving a tab as a
 draft under an identifier another draft has asks first, the way Save As
 asks before it replaces a file (Cancel is the default), and a tab bound
 to that draft just saves it again. A tab recovered after a crash keeps
@@ -59,10 +61,10 @@ store = w._draft_store
 store.bind_profile(pk)
 
 
-def draft(text):
+def draft(text, after=500):
     store.upsert_skeleton(DraftWrapMeta(identifier="my-post", inner_kind=30023,
                                         event_id=os.urandom(32).hex(), pubkey=pk,
-                                        created_at=1_800_000_500 + len(asked),
+                                        created_at=1_800_000_000 + after + len(asked),
                                         expiration=None, ciphertext="x"))
     store.set_decrypted("my-post", inner={"kind": 30023, "content": text,
                                           "tags": [["d", "my-post"], ["title", "My Post"]]})
@@ -74,9 +76,10 @@ article = events.sign_event({
 item = PublishedItem(event=article, found_on=("wss://r.example",))
 
 
-def edit():
+def edit(public=False):
     before = w.tabs.count()
-    w._published_view.open_requested.emit(item)
+    view = w._published_view
+    (view.open_public_requested if public else view.open_requested).emit(item)
     app.processEvents()
     ed = w.current_editor()
     binding = getattr(ed, "_draft_binding", None)
@@ -96,10 +99,18 @@ draft("The body.")
 r["same"] = edit()
 r["same_asked"] = len(asked)
 close_current()
-# The draft has unpublished changes: asked, Open Draft the default.
+# The draft was changed since: it opens, and so does the public version.
 draft("The body, and my unpublished edits.")
-answers.append("draft")
 r["changed_draft"] = edit()
+close_current()
+r["public"] = edit(public=True)
+close_current()
+r["changed_asked"] = len(asked)
+# The draft is older than what is published: asked, Open Draft the default.
+store.reset()
+draft("The body, as it was before.", after=-500)
+answers.append("draft")
+r["older_draft"] = edit()
 r["question"] = asked[-1]
 close_current()
 answers.append(None)                                  # Cancel
@@ -122,10 +133,9 @@ r["fired_after_replace"] = list(fired)
 count = len(asked)
 close_current()
 draft("The body, and my unpublished edits.")
-answers.append("draft")
 edit()
 w._save_in_the_account(w.current_editor())
-r["bound_tab_asked"] = len(asked) - count - 1         # less the Edit question
+r["bound_tab_asked"] = len(asked) - count
 r["bound_tab_fired"] = fired[-1]
 
 for i in range(w.tabs.count()):
@@ -143,6 +153,10 @@ def test_edit_opens_the_draft_or_asks_and_saving_never_replaces_a_draft_unasked(
     assert r["same_asked"] == 0
     assert r["changed_draft"]["bound_to_draft"]
     assert r["changed_draft"]["text"] == "The body, and my unpublished edits."
+    assert r["public"] == {"tabs": 1, "text": "The body.", "bound_to_draft": False}
+    assert r["changed_asked"] == 0
+    assert r["older_draft"] == {"tabs": 1, "text": "The body, as it was before.",
+                                "bound_to_draft": True}
     assert r["question"]["title"] == (
         "This article has a draft with changes you haven’t published.")
     assert r["question"]["buttons"] == [["Cancel", "cancel"],

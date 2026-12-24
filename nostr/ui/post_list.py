@@ -80,6 +80,7 @@ class PostRow(NamedTuple):
     state: str = READY      # READY, LOADING, FAILED or DELETING
     mark: str = ""          # a glyph at the end of line 1: "alert", "clock" or ""
     section: str = ""       # on a section's first row: the section's title
+    waiting: bool = False   # detail names something left to do: in the accent
 
 
 class Fold(NamedTuple):
@@ -396,7 +397,8 @@ class PostRowDelegate(QStyledItemDelegate):
             x += when_width + 6
         if row.detail:
             room = max(0, line_2.right() + 1 - x)
-            painter.setPen(muted)
+            painter.setPen(QColor(tokens["accent"])
+                           if row.waiting and not on_accent else muted)
             painter.drawText(QRect(x, line_2.top(), room, line_2.height()), left,
                              metrics.elidedText(row.detail, Qt.TextElideMode.ElideRight, room))
 

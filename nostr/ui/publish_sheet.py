@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import sys
 import shiboken6
-from typing import Iterable, List, Optional, Tuple
+from typing import Iterable, List, NamedTuple, Optional, Tuple
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal, Slot
 from PySide6.QtGui import QColor, QFontMetrics, QIcon
@@ -379,6 +379,16 @@ class _Person(QFrame):
         # Who it is, at a click too: their name and Nostr address.
         QToolTip.showText(event.globalPosition().toPoint(), self.toolTip(), self)
         super().mousePressEvent(event)
+
+
+class Posted(NamedTuple):
+    """What a page of the sheet published: the signed event, the relays
+    that took it, and whether it is the document's text as it stands
+    (nothing was changed on the page)."""
+
+    event: dict
+    relays: Tuple[str, ...]
+    as_written: bool = True
 
 
 class KindHead(QWidget):
