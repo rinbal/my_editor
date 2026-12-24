@@ -684,6 +684,7 @@ class MainWindow(QMainWindow):
         # alive for the lifetime of the editor.
         self._relay_pool = RelayPool(parent=self)
         self._profile_store = ProfileStore()
+        self._profile_store.on_chosen = lambda profile: self._on_nostr_select_profile(profile)
         # Whether Nostr is in use (an account is active): the one signal the
         # editor's Nostr features follow (nostr/state.py).
         self.nostr_state = NostrState(lambda: self._profile_store.default(), parent=self)

@@ -607,8 +607,16 @@ class AccountRow(QWidget):
     def _switch(self, profile: Profile) -> None:
         if profile.user_pubkey == self._profile.user_pubkey:
             return
+        self._store.on_chosen(profile)
+        self.follow()
+
+    def follow(self) -> None:
+        """Show the account in use: chosen here, or meanwhile elsewhere (on
+        the publish sheet's other page)."""
+        profile = self._store.default()
+        if profile is None or profile.user_pubkey == self._profile.user_pubkey:
+            return
         self._profile = profile
-        self._store.set_default(profile.user_pubkey)
         self._show()
         self.switched.emit(profile)
 

@@ -10,6 +10,8 @@
 
   A new version of a published article is an article: no switch.
 
+  An account chosen in it is the account in use, on both pages.
+
   What was changed on the article's page is the document's when the sheet
   closes, whichever page was in front; a short post changes nothing of it.
 """
@@ -31,9 +33,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 app = QApplication(sys.argv[:1])
 import main_window
+import nostr.relay
 from nostr.article_details import ArticleDetails
 from nostr.article_publication import ArticlePublication
 from nostr.profiles import Profile
+from nostr.ui.publish_sheet import AccountRow
 
 w = main_window.MainWindow()
 w.resize(1100, 800)
@@ -41,7 +45,17 @@ w.show()
 PK = "a1" * 32
 account = Profile(user_pubkey=PK, bunker_pubkey="b2" * 32,
                   bunker_relays=["wss://bunker.example"], local_secret_hex="1" * 64)
-w._profile_store.default = lambda: account
+other = Profile(user_pubkey="c3" * 32, bunker_pubkey="b2" * 32, display_name="Work",
+                bunker_relays=["wss://bunker.example"], local_secret_hex="1" * 64)
+w._profile_store.upsert(account)
+w._profile_store.upsert(other)
+w._profile_store.set_default(PK)
+# No relay is asked for either of them.
+nostr.relay.QWebSocket.open = lambda _socket, _url: None
+followed = []
+w._draft_sync.start_for = lambda profile: followed.append(profile.display_name)
+w._draft_deletions.start_for = w._server_list.refresh = lambda _profile: None
+w._membership.account_changed = w._accounts.profile_activated = lambda _profile: None
 w._after_uploads = lambda ed, then, draft=False, cover=True: then()
 r = {}
 
@@ -78,6 +92,13 @@ press(sheet, "note")
 r["kept"] = sheet.page._text_edit.toPlainText()
 press(sheet, "article")
 r["kept_article"] = sheet.page._summary_edit.text()
+# Another account chosen on one page is in use everywhere, the other page too.
+sheet.page.findChild(AccountRow)._switch(other)
+press(sheet, "note")
+r["account"] = [list(followed), w._profile_store.default().display_name,
+                [page.findChild(AccountRow).profile().display_name for page in sheet.pages.values()]]
+press(sheet, "article")
+sheet.page.findChild(AccountRow)._switch(account)
 w._set_theme(not w.is_dark_theme)
 r["dark"] = sorted({page._is_dark for page in sheet.pages.values()}) == [w.is_dark_theme]
 press(sheet, "note")
@@ -118,6 +139,7 @@ def test_one_sheet_for_an_article_and_a_short_post(tmp_path):
     assert r["says"] == [True, False]
     assert r["article"] == ["PublishArticleDialog", 2, ["article"]]
     assert r["kept"] == "Good evening." and r["kept_article"] == "One sentence."
+    assert r["account"] == [["Work"], "Work", ["Work", "Work"]]
     assert r["dark"]
     assert r["closed"] == [False, "One sentence.", "Good morning."]
     assert r["long"] == ["PublishArticleDialog", True] and r["loses"]
