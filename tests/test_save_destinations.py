@@ -65,6 +65,7 @@ class SaveWindow(_Window):
         self._saved_stamps = {}
         self._ed = None
         self.status = types.SimpleNamespace(showMessage=lambda *a, **k: None)
+        self._latex = types.SimpleNamespace(saved=lambda path: None)
 
     def current_editor(self):
         return self._ed
@@ -401,7 +402,8 @@ def test_a_save_says_what_it_left_out(path, said):
     window = types.SimpleNamespace(
         status=types.SimpleNamespace(showMessage=lambda text, **context: shown.append(text)),
         _media_not_uploaded=lambda document: [types.SimpleNamespace(alt="talk.mp4", sha256="s",
-                                                                    size=10)])
+                                                                    size=10)],
+        _latex=types.SimpleNamespace(saved=lambda path: None))
     window._detail_names = lambda details: MainWindow._detail_names(window, details)
     window._detail_label = MainWindow._detail_label
     ed = types.SimpleNamespace(document=lambda: None, _details_not_saved=frozenset({"tags"}))

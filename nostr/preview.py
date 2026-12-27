@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Sequence
 
 import shiboken6
-from PySide6.QtCore import QDate, Qt, QUrl
+from PySide6.QtCore import QDate, QMimeData, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtGui import (
     QColor,
@@ -90,6 +90,7 @@ import photo_group
 import photo_group_drawing
 import photo_group_view
 import photo_page
+from formulas import shown as formulas_shown, source as formula_source
 from markdown_writer import READ_FEATURES, read_markdown
 from nostr import refs
 from nostr.refs import outside_code
@@ -391,10 +392,12 @@ def body_document(markdown: str, *, names: Optional[NameLookup] = None,
     body.setFamilies(SERIF)
     body.setPointSizeF(13.5)
     doc.setDefaultFont(body)
+    markdown, formulas = formula_source.held(markdown)
     kept = markdown_html.Held()
     if reading:
         markdown, kept = markdown_html.held(markdown)
-    read_markdown(doc, markdown_for_preview(markdown, names, media_names), MARKDOWN_FEATURES)
+    read_markdown(doc, markdown_for_preview(markdown, names, media_names), MARKDOWN_FEATURES,
+                  formulas=formulas)
     # A picture's address standing bare is the picture, as on the page.
     bare_pictures.show(doc)
     markdown_html.show(doc, kept, dark=dark)
@@ -402,6 +405,8 @@ def body_document(markdown: str, *, names: Optional[NameLookup] = None,
     _style_body(doc.begin(), palette(dark))
     if reading:
         _show_alerts(doc, dark)
+    formulas_shown.show(doc)
+    if reading:
         _CodeColors(doc, dark).rehighlight()
     if notes:
         _anchor_notes(doc, len(notes))
@@ -756,7 +761,12 @@ def scale_text(doc: QTextDocument, factor: float) -> None:
         default.setPointSizeF(default.pointSizeF() * factor)
         doc.setDefaultFont(default)
     cursor = QTextCursor(doc)
+    distance = QTextBlockFormat.LineHeightTypes.LineDistanceHeight.value
     for block in iter_blocks(doc):
+        fmt = block.blockFormat()
+        if fmt.lineHeightType() == distance:
+            fmt.setLineHeight(fmt.lineHeight() * factor, distance)
+            QTextCursor(block).setBlockFormat(fmt)
         it = block.begin()
         while not it.atEnd():
             fragment = it.fragment()
@@ -769,6 +779,7 @@ def scale_text(doc: QTextDocument, factor: float) -> None:
                 scaled.setFontPointSize(size * factor)
                 cursor.mergeCharFormat(scaled)
             it += 1
+    formulas_shown.scale(doc, factor)
 
 
 class NostrPreview(QTextBrowser):
@@ -883,6 +894,18 @@ class NostrPreview(QTextBrowser):
             scale_text(self.document(), target / self._scale)
             self._scale = target
         self._center_column()
+
+    def createMimeDataFromSelection(self) -> QMimeData:
+        """A copy: a formula in it goes as its TeX, not as the character
+        its picture stands at."""
+        selected = QTextDocument()
+        QTextCursor(selected).insertFragment(self.textCursor().selection())
+        if not formulas_shown.words_again(selected):
+            return super().createMimeDataFromSelection()
+        data = QMimeData()
+        data.setText(selected.toPlainText())
+        data.setHtml(selected.toHtml())
+        return data
 
     def loadResource(self, kind: int, url: QUrl):
         # A picture as wide as the page (#wide) is the picture without it.

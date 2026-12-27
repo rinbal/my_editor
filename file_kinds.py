@@ -157,6 +157,8 @@ def _format_labels() -> dict:
     change while the app runs)."""
     return {
         ".rmd": _("R Markdown Note"),
+        ".tex": _("LaTeX Document"), ".ltx": _("LaTeX Document"),
+        ".bib": _("BibTeX Bibliography"),
         ".txt": _("Plain Text"), ".text": _("Plain Text"),
         ".html": _("HTML Document"), ".htm": _("HTML Document"),
         ".xlsx": _("Excel Spreadsheet"), ".xlsm": _("Excel Spreadsheet"),

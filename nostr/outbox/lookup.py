@@ -206,16 +206,14 @@ class _ReplaceableQuery(QObject):
                 continue
             results[key] = Lookup(state=classify(event, answered), event=event,
                                   answered=answered, refused=tuple(self._refused))
-        try:
-            self._on_done(results)
-        finally:
-            # A finished query belongs to nobody: let go of the parent
-            # first, so the deferred delete is the only way it goes. Left
-            # as a child, a parent torn down before the event loop runs
-            # again (a directory freed by the garbage collector) deleted
-            # it a second time.
-            self.setParent(None)
-            self.deleteLater()
+        # A finished query belongs to nobody, and goes once its signal is
+        # through. Left as a child, it was deleted with its parent: before
+        # the event loop ran again (a directory freed by the garbage
+        # collector), or within its own timeout, when it alone had still
+        # held the object that asked and the answer let go of it.
+        self.setParent(None)
+        QTimer.singleShot(0, lambda: self.deleteLater())    # (which holds it till then)
+        self._on_done(results)
 
 
 def _d_of(event: dict) -> Optional[str]:

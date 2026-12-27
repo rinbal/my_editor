@@ -6,6 +6,7 @@
 # MyEditor built by rinbal
 
 
+import os
 import sys
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
@@ -19,6 +20,12 @@ from resources import resource_path
 from main_thread_gc import GuiThreadCollector
 from quit_signals import QuitOnSignal
 import theme
+
+# Windows looks for a program in the current folder first, which is that of
+# the document the app was opened with: no pdflatex.exe beside a paper is run
+# for LaTeX's (nor an Rscript.exe for R's).
+if sys.platform == "win32":
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
 
 # The language is chosen before any module that holds texts is imported:
 # many texts are constants, read once when their module loads. A change

@@ -15,8 +15,8 @@ already has and can install what is missing, each from its official source:
                        RStudio ships its bundled pandoc.
 - rmarkdown R package  installed from CRAN into a PRIVATE app library
                        (R_LIBS_USER); never touches the system library.
-- TinyTeX (optional)   official tinytex R package + tinytex::install_tinytex(),
-                       enables Knit to PDF.
+- TinyTeX (optional)   a LaTeX, for Knit to PDF: found and installed as for
+                       a LaTeX document (latex/tools.py).
 
 Nothing is downloaded without the user going through the setup dialog, and
 an existing system installation always wins over downloading.
@@ -51,6 +51,7 @@ import user_dirs
 import verified_download
 from atomic_file import read_json, write_json
 from i18n import _
+from latex import tools as latex_tools
 
 # A folder of its own (a test's); None: rmd_toolchain in the person's config
 # folder, found each time (user_dirs). Everything below is inside it.
@@ -81,6 +82,7 @@ CRAN_PKG_REPO = "https://cloud.r-project.org"
 
 R_DOWNLOAD_PAGE = "https://cran.r-project.org/"
 PANDOC_DOWNLOAD_PAGE = "https://pandoc.org/installing.html"
+LATEX_DOWNLOAD_PAGE = "https://tug.org/texlive/"
 
 _ALLOWED_HOSTS = {
     "cran.r-project.org",
@@ -210,7 +212,7 @@ def program_environment() -> dict[str, str]:
 
 def r_environment() -> dict[str, str]:
     """R's environment: the person's own (program_environment), with the
-    app's private library, where rmarkdown and tinytex are installed."""
+    app's private library, where rmarkdown is installed."""
     env = program_environment()
     env["R_LIBS_USER"] = _library_dir()
     return env
@@ -236,19 +238,6 @@ def _r_package_present(rscript: str, package: str) -> bool:
     return proc.returncode == 0 and bool(proc.stdout.strip())
 
 
-def _latex_available() -> tuple[bool, str]:
-    for binary in ("pdflatex", "xelatex"):
-        found = shutil.which(binary)
-        if found:
-            return True, found
-    for root in ("~/Library/TinyTeX", "~/.TinyTeX",
-                 os.path.join(os.environ.get("APPDATA", ""), "TinyTeX")):
-        expanded = os.path.expanduser(root)
-        if expanded and os.path.isdir(expanded):
-            return True, expanded
-    return False, ""
-
-
 def status(check_r_packages: bool = True) -> dict[str, ComponentStatus]:
     """Report each component. With check_r_packages this runs Rscript
     synchronously (fast, but call it off the UI thread)."""
@@ -272,10 +261,8 @@ def status(check_r_packages: bool = True) -> dict[str, ComponentStatus]:
     else:
         result["rmarkdown"] = ComponentStatus(False, "missing", "")
 
-    has_latex, where = _latex_available()
-    result["latex"] = ComponentStatus(has_latex,
-                                      "system" if has_latex else "missing",
-                                      where)
+    latex = latex_tools.folder()
+    result["latex"] = ComponentStatus(bool(latex), "system" if latex else "missing", latex)
     return result
 
 
@@ -288,8 +275,11 @@ def ready_to_knit(to_pdf: bool = False) -> bool:
 def knit_environment() -> dict[str, str]:
     """R's environment for a knit (KnitRunner): r_environment, with the
     pandoc found first on PATH and handed to rmarkdown, the way RStudio
-    hands it its own."""
+    hands it its own, and the LaTeX found last."""
     env = r_environment()
+    latex = latex_tools.folder()
+    if latex:
+        env["PATH"] = env.get("PATH", "") + os.pathsep + latex
     pandoc_dir, _source = find_pandoc()
     if pandoc_dir:
         env["RSTUDIO_PANDOC"] = pandoc_dir
@@ -569,25 +559,18 @@ def install_rmarkdown(log=None, cancel=None) -> None:
     log(_("rmarkdown ready."))
 
 
-def install_tinytex(log=None, cancel=None) -> None:
-    """Install TinyTeX (LaTeX for Knit to PDF) via the official R package."""
+def install_tinytex(progress=None, log=None, cancel=None) -> None:
+    """Install TinyTeX (LaTeX for Knit to PDF)."""
     log = log or (lambda s: None)
-    rscript = find_rscript()
-    if not rscript:
-        raise ToolchainError(_("R must be installed first."))
-    os.makedirs(_library_dir(), exist_ok=True)
-    lib = _library_dir().replace("\\", "/")
-    log(_("Installing TinyTeX (this downloads roughly 100 MB)..."))
-    expr = (f"if (!nzchar(system.file(package='tinytex'))) "
-            f"install.packages('tinytex', repos='{CRAN_PKG_REPO}', lib='{lib}'); "
-            f"tinytex::install_tinytex(force = TRUE)")
-    _stream_r(rscript, expr, log, cancel)
-    has_latex, _where = _latex_available()
-    if not has_latex:
+    log(_("Installing TinyTeX (this downloads about {size} MB)...").format(
+        size=latex_tools.DOWNLOAD_MB))
+    try:
+        latex_tools.install(progress, cancel)
+    except (OSError, verified_download.DownloadError) as problem:
         raise ToolchainError(
-            _("TinyTeX did not install cleanly."),
-            instructions=_("In an R console, run:") + "\n"
-                         "  install.packages('tinytex'); tinytex::install_tinytex()")
+            _("TinyTeX did not install cleanly.") + f"\n{problem}",
+            instructions=_("You can also install TeX Live from {page}").format(page=LATEX_DOWNLOAD_PAGE),
+            page=LATEX_DOWNLOAD_PAGE) from problem
     log(_("TinyTeX ready."))
 
 

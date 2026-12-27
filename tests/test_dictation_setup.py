@@ -76,6 +76,22 @@ def test_download_shows_its_progress_and_closes_when_done():
     assert threads and threads[0] is not QThread.currentThread()
 
 
+def test_while_it_downloads_it_says_how_much_and_cancel_is_its_one_button():
+    def install(model, *, progress, cancel):
+        progress(40_000_000, 161_000_000)
+        cancel.wait(10)
+        raise Cancelled()
+
+    alert = setup.SetupAlert(None, MODEL, install=install)
+    alert.show()
+    alert.buttons["Download"].click()
+    assert wait_for(lambda: alert.message_label.text() == "40 of 161 MB")
+    assert alert.title_label.text() == "Downloading the speech model…"
+    assert [button.text() for button in alert.buttons.values() if button.isVisible()] == ["Cancel"]
+    alert.buttons["Not Now"].click()
+    assert wait_for(lambda: not alert.isVisible())
+
+
 def test_a_failed_download_says_why_and_offers_try_again():
     attempts = []
 

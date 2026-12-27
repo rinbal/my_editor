@@ -216,6 +216,12 @@ def test_a_tag_out_of_its_link_is_written_as_words():
     assert document_to_markdown(doc) == "Go x \\<y> now.\n"
 
 
+def test_an_entity_in_an_address_is_left_to_qts_reader():
+    # It links none with a mark in it.
+    from markdown_scan import entities
+    assert entities("x &amp; https://a.example/?a=1&amp;b=2") == [(2, 7, True)]
+
+
 @pytest.mark.parametrize("source, written", [
     ("[x &amp; y](u)\n", "[x \\& y](u)\n"),
     ("*Fish &amp; Chips* z\n", "*Fish \\& Chips* z\n"),

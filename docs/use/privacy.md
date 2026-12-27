@@ -30,7 +30,7 @@ When MyEditor updates itself, every open tab comes back afterwards with its unsa
 Without a Nostr account, MyEditor connects to the internet only for these:
 
 - **Updates.** Once a day, when it starts or while it stays open, it asks GitHub whether a new version is out. An update is downloaded only when you choose to install it, and is checked against the fingerprint GitHub published for it.
-- **Downloads you ask for.** The speech model for dictation on this computer, pandoc for Word documents, and R, pandoc and TinyTeX for R Markdown. Each comes from its official source, and nothing is downloaded until you agree.
+- **Downloads you ask for.** The speech model for dictation on this computer, pandoc for Word documents, R and pandoc for R Markdown, and [LaTeX](latex.md#latex-itself) with the packages your documents need. Each comes from its official source, and nothing is downloaded until you agree.
 - **Pictures on the web.** A picture in your document that lives at a web address is loaded from there, as in any browser.
 - **Dictation on Windows.** Windows Voice Typing uses Microsoft's online service. Dictation on this computer (**Settings > Dictation**) works offline, and your voice never leaves the computer.
 

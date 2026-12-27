@@ -423,10 +423,17 @@ class FormatToolbar(QToolBar):
         holder = getattr(self, "_trailing", None)
         if holder is not None:
             parts["FormatBarTrailing"] = holder
+        # A button of words (Make PDF) stands on the fill the view switch
+        # beside it has, or it would read as a label.
+        fill, line = "rgba(255, 255, 255, 18)" if self._dark else "rgba(0, 0, 0, 15)", border
         for name, part in parts.items():
             part.setStyleSheet(f"#{name} {{ background: {background};"
                                f" border: none; border-bottom: 1px solid {border}; }}"
-                               + button_rules(f"#{name}", self._dark))
+                               + button_rules(f"#{name}", self._dark)
+                               + f"#{name} #MakePdf {{ background: {fill};"
+                                 f" border: 1px solid {line}; border-radius: 6px;"
+                                 f" padding: 3px 11px; }}"
+                                 f"#{name} #MakePdf:hover {{ background: {border}; }}")
 
     # -- what the window tells it ------------------------------------------------
 

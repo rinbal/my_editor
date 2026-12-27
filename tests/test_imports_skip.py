@@ -336,6 +336,9 @@ def test_the_edit_menu_follows_the_focused_field(window, monkeypatch):
         _update_undo_redo_buttons = MainWindow._update_undo_redo_buttons
         _update_editor_commands = MainWindow._update_editor_commands
 
+        def _update_zoom_commands(self):
+            """(The Zoom commands are not in this menu bar.)"""
+
     host = Host()
     host.tabs, host.current_editor = QWidget(), lambda: document
     host._imports_in_front, host.current_pdf_viewer = lambda: window, lambda: None

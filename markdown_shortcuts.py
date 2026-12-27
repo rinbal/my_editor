@@ -26,7 +26,8 @@ The typed characters are their own steps on the undo stack and the
 conversion another, so Undo right after it brings back exactly what was
 typed. After a conversion, typing goes on in the style the opening mark
 was typed in. Nothing is converted in a code block, in inline code or
-in code still being typed (after an opening backtick), across a link
+in code still being typed (after an opening backtick), in a formula
+("$a*b*c$": formulas.source.goes_on), across a link
 or a picture, on marks that are themselves code or a link, or in a
 plain-text or code file (the editor asks before it calls in).
 
@@ -45,6 +46,7 @@ from PySide6.QtGui import QTextCursor
 
 import rich_text
 from doc_walk import doc_length, doc_offset, text_index
+from formulas import source as formula_source
 
 # The start of a paragraph, up to the space just typed.
 _BLOCK_START = re.compile(r"(#{1,3}|[-*+]|(\d{1,9})[.)]|>) ")
@@ -248,6 +250,8 @@ def after_mark(cursor: QTextCursor) -> Optional[str]:
             continue
         if style != rich_text.CODE and _in_open_code(typed[:found.start()]):
             continue                  # "`**x**": code being typed, not bold
+        if formula_source.goes_on(typed):
+            continue                  # "$a*b*c": a formula being typed
         # Places in the text, as places in the document.
         start = block.position() + doc_offset(typed, found.start())
         end = block.position() + doc_length(typed)
