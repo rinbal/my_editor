@@ -282,6 +282,7 @@ from nostr.imports.constants import IDENTIFIER_PREFIX as IMPORT_IDENTIFIER_PREFI
 from nostr.imports.constants import SOURCE_TAG as IMPORT_SOURCE_TAG
 from nostr.article_details import (
     ArticleDetails, default_title, front_matter_with)
+from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
 from nostr.first_publications import FirstPublications
 from nostr.standup.link_names import LinkNameLock, SubmittedMarks
 from nostr.standup.servers import configured_server
@@ -5960,12 +5961,14 @@ class MainWindow(QMainWindow):
         return {"title": _("Title"), "summary": _("Summary"), "image": _("Cover image"),
                 "tags": _("Hashtags"), "slug": _("Link name"),
                 "date": _("Date"), "coauthors": _("Co-Authors"),
-                "zap_split": _("Share zaps equally with co-authors")}[detail]
+                "zap_split": _("Share zaps equally with co-authors"),
+                PUBLICATION_FIELD: _("Publication")}[detail]
 
     def _detail_names(self, details) -> str:
         """``details`` as their names, each in quotes, in the order Article
         Details shows them."""
-        order = ("title", "summary", "image", "tags", "slug", "date", "coauthors", "zap_split")
+        order = ("title", "summary", "image", "tags", "slug", "date", "coauthors", "zap_split",
+                 PUBLICATION_FIELD)
         return ", ".join(_("“{detail}”").format(detail=self._detail_label(detail))
                          for detail in order if detail in details)
 
@@ -11383,7 +11386,7 @@ class MainWindow(QMainWindow):
                 own = multilingual_authoring.private_link(getattr(ed, "_language_link", None))
                 if (own and own["groupId"] == link["groupId"] and (own.get("owner") or signer) == signer
                         and self._article_details_of(ed).identifier == d):
-                    self._multilingual.published(ed, event)
+                    self._multilingual.published(ed, event, paired_source=True)
                     return
         else:
             # The active version is the editor that opened this sheet, even
@@ -12268,11 +12271,9 @@ class MainWindow(QMainWindow):
             return
         self._load_markdown(ed, str(item.event.get("content") or ""))
         ed.document().setModified(False)
-        details = ArticleDetails.from_tags(item.event.get("tags") or [],
-                                           signer=str(item.event.get("pubkey") or ""))
+        details = ArticleDetails.from_published_event(item.event, first_published=item.first_published)
         ed._published_article = details.with_changes(
-            identifier=item.identifier, title=details.title or item.title,
-            published_at=item.first_published)
+            identifier=item.identifier, title=details.title or item.title)
         ed._published_author = str(item.event.get("pubkey") or "").lower()
         ed._published_event = dict(item.event)
         self._multilingual.note_public(ed._published_event)
@@ -13038,7 +13039,10 @@ class MainWindow(QMainWindow):
         details = (ArticleDetails.from_tags(record.inner_tags, signer=binding.profile_pubkey)
                    if record is not None
                    else ArticleDetails())
-        details = details.with_changes(identifier=binding.identifier,
+        publication = getattr(record, "publication", None)
+        if publication and not publication.matches(binding.profile_pubkey, binding.identifier):
+            publication = None
+        details = details.with_changes(identifier=binding.identifier, publication=publication,
                                        title=binding.title or details.title)
         first_publications = getattr(self, "_first_publications", None)
         profile = (self._profile_store.default()
@@ -13158,16 +13162,21 @@ class MainWindow(QMainWindow):
         publication of its own.
         """
         tags: list[list[str]] = []
+        publication = None
         if choice.kind is StashKind.ARTICLE:
-            tags = _details_saved_as(details, choice).draft_tags(
-                content, author=self._author_of(profile))
+            saved = _details_saved_as(details, choice, profile.user_pubkey)
+            tags = saved.draft_tags(content, author=self._author_of(profile))
+            publication = saved.publication
         try:
-            return build_inner_event(
+            inner = build_inner_event(
                 kind=choice.kind.value,
                 content=content,
                 pubkey_hex=profile.user_pubkey,
                 tags=tags,
             )
+            if publication:
+                inner[PUBLICATION_FIELD] = publication.encode()
+            return inner
         except ValueError as exc:
             inform(self, title=_("Couldn't prepare the draft"), message=str(exc), nostr=True)
             return None
@@ -13212,9 +13221,11 @@ class MainWindow(QMainWindow):
         # draft's tags are not), else those the draft holds.
         if choice.kind is StashKind.ARTICLE:
             own = tab_details.details_of(ed)
-            tab_details.hold(ed, _details_saved_as(
-                own if own is not None else ArticleDetails.from_tags(
-                    inner.get("tags") or [], signer=str(inner.get("pubkey") or "")), choice))
+            if own is None:
+                own = ArticleDetails.from_tags(
+                    inner.get("tags") or [], signer=str(inner.get("pubkey") or ""))
+            tab_details.hold(ed, _details_saved_as(own, choice, inner["pubkey"]).with_changes(
+                publication=ArticlePublication.from_draft(inner)))
         # A successful stash clears the modified flag - the tab's
         # contents now match the latest draft snapshot on the network.
         ed._recovered_title = ""
@@ -13376,6 +13387,8 @@ class MainWindow(QMainWindow):
             binding = getattr(ed, "_draft_binding", None)
             if binding is None or binding.identifier != identifier:
                 continue
+            if binding.profile_pubkey and binding.profile_pubkey != self._draft_store.profile_pubkey:
+                continue  # Another account's draft can have the same link.
             if not record.event_id or record.event_id == binding.event_id:
                 continue  # No new server-side version.
             # If the tab isn't dirty, silently refresh - there's
@@ -13426,6 +13439,10 @@ class MainWindow(QMainWindow):
         """Put a draft's text in the editor the way it was written: an
         article draft is Markdown, a note is plain text."""
         ed.clear_highlights()               # a whole new text (see there)
+        # A reloaded draft brings its own article details and publication.
+        # Discard the previous snapshot cached by a local draft save.
+        if getattr(ed, "_draft_binding", None) is not None:
+            tab_details.hold(ed, None)
         ed._language_link = multilingual_authoring.private_link(
             getattr(record, "standup_multilingual", None))
         if record.inner_kind == INNER_KIND_LONG_FORM:
@@ -13505,13 +13522,15 @@ class MainWindow(QMainWindow):
         self._dismiss_conflict_banner(ed)
 
 
-def _details_saved_as(details: Optional[ArticleDetails], choice: StashChoice) -> ArticleDetails:
+def _details_saved_as(details: Optional[ArticleDetails], choice: StashChoice,
+                      author: str) -> ArticleDetails:
     """An article's details as a draft is saved with them: the identifier,
     title and summary chosen in Save as Draft win; under another identifier
     it is another article, with a first publication of its own."""
     base = details or ArticleDetails()
-    if base.identifier and base.identifier != choice.identifier:
-        base = base.with_changes(published_at=None)
+    if ((base.identifier and base.identifier != choice.identifier)
+            or (base.publication and not base.publication.matches(author, choice.identifier))):
+        base = base.with_changes(published_at=None, publication=None)
     return base.with_changes(identifier=choice.identifier, title=choice.title,
                              summary=choice.summary)
 

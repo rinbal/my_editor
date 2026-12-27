@@ -36,7 +36,7 @@ publish another article. A key in the link name is said under it, with
 Publish dimmed, before anything is sent.
 
 Before replacing an article, ask the writer. Check the account and
-link name here first, then on relays at Publish. A date alone can
+link name here and in the document, then on relays at Publish. A date alone can
 come from a blog import. When no relay can tell, the person decides.
 For a file with an automatic link, also check its original file name
 (used in 3.3) and confirm the actual link before adopting it.
@@ -352,11 +352,12 @@ class PublishArticleDialog(QDialog):
         # The last publish no relay took: Try Again sends its signed article.
         self._not_taken: Optional[PublishJob] = None
         self._signed_event_id: Optional[str] = None
+        self._details = details or ArticleDetails()
         # A document can carry its original date even before its first
         # Nostr publication (an import or a Markdown file). Keep that
         # date separate from evidence of an article at this address.
         self._document_address = (active_profile.user_pubkey, default_slug)
-        self._document_date = first_published
+        self._document_date = None if self._details.publication else first_published
         self._found_dates: dict[tuple[str, str], int] = {}
         self._first_publications = first_publications
         # ``(author, slug, on_done)``; for a file's article also ``also=``,
@@ -371,10 +372,7 @@ class PublishArticleDialog(QDialog):
         # back to the document (details()).
         self._publishing: Optional[Tuple[str, int]] = None
         self._published_as: Optional[Tuple[str, int]] = None
-        # The article's details (an imported article's summary, cover,
-        # hashtags and source, its co-authors): offered here, published
-        # with it, and what changes here goes back to the document.
-        self._details = details or ArticleDetails()
+        self._publication = self._details.publication
         # What is known of the pictures, audio and video in the text, for
         # their descriptions (NIP-92 imeta).
         self._media = tuple(media)
@@ -957,6 +955,7 @@ class PublishArticleDialog(QDialog):
                    else self._details.with_changes(carried=self._document_carried))
         return details.with_changes(
             identifier=identifier,
+            publication=self._publication,
             title=self._title_edit.text().strip(),
             summary=self._summary_edit.text().strip(),
             image=self._image_edit.text().strip(),
@@ -1121,8 +1120,10 @@ class PublishArticleDialog(QDialog):
 
     def _known_date(self, author: str, slug: str) -> Optional[int]:
         record = self._first_publications
-        return self._found_dates.get((author, slug)) or (
-            record.get(author, slug) if record is not None else None)
+        local = record.get(author, slug) if record is not None else None
+        publication = self._details.publication_for(author, slug)
+        return (self._found_dates.get((author, slug)) or local
+                or (publication.published_at if publication else None))
 
     def _on_publish(self) -> None:
         slug = self._slug()
@@ -1275,9 +1276,16 @@ class PublishArticleDialog(QDialog):
             return
         # A linked version with an explicit None is guarded as new by
         # PublishJob. An original with no such guarantee may already be out.
-        original_at_risk = (self._publish_pair and not self._pair_source_out
-                            and ("expected_event_id" not in self._pair_source
-                                 or self._pair_source["expected_event_id"] is not None))
+        original_at_risk = False
+        original_date = None
+        if self._publish_pair:
+            original = self._pair_source["details"]
+            previous = original.publication_for(profile.user_pubkey, original.identifier)
+            original_date = previous.published_at if previous else original.published_at
+            original_at_risk = (not self._pair_source_out and
+                                ("expected_event_id" not in self._pair_source
+                                 or self._pair_source["expected_event_id"] is not None
+                                 or previous is not None))
         target_at_risk = replacing or bool((self._language_context or {}).get("expected_event_id"))
         if (target_at_risk or original_at_risk) and not self._confirm_replacement(slug):
             return
@@ -1345,7 +1353,7 @@ class PublishArticleDialog(QDialog):
                     slug=source_details.identifier,
                     title=source_details.title or default_title(source_body),
                     summary=source_details.summary, image=source_details.image,
-                    published_at=source_details.published_at or published_at,
+                    published_at=original_date or published_at,
                     hashtags=list(source_details.hashtags), media=source["media"],
                     extra_tags=source_details.published_tags(source_body, author=(
                         profile.user_pubkey, self._relay_directory.relay_hint(profile.user_pubkey))) or None)
@@ -1403,9 +1411,10 @@ class PublishArticleDialog(QDialog):
         if signed is not None:
             # Restart recovery can reuse an older identical signed event.
             # Persist its actual wire metadata, never today's proposed tuple.
-            actual = ArticleDetails.from_tags(signed.get("tags", []), signer=signed.get("pubkey", ""))
-            self._published_as = (actual.identifier, actual.published_at or int(signed["created_at"]))
-            author = signed.get("pubkey", author)
+            actual = ArticleDetails.from_published_event(signed)
+            self._published_as = (actual.identifier, actual.published_at)
+            self._publication = actual.publication
+            author = signed["pubkey"]
         slug, published_at = self._published_as
         if self._first_publications is not None and published_at:
             # This computer remembers it, for when the relays cannot tell.

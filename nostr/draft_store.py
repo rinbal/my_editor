@@ -28,6 +28,7 @@ from PySide6.QtCore import QObject, Signal
 
 from i18n import _
 
+from .article_publication import ArticlePublication
 from .private_draft import PRIVATE_DRAFT_FIELD, private_multilingual, without_private_tags
 
 from .drafts import (
@@ -87,6 +88,7 @@ class DraftRecord:
     # without having to re-fetch the wrap from relays. Cleared once a
     # successful decryption produces the plaintext.
     ciphertext: str = ""
+    publication: Optional[ArticlePublication] = None
 
     @property
     def is_article(self) -> bool:
@@ -296,6 +298,7 @@ class DraftStore(QObject):
         record.content = str(inner.get("content", ""))
         record.inner_tags = [list(t) for t in without_private_tags(inner.get("tags", [])) if isinstance(t, list)]
         record.standup_multilingual = private_multilingual(inner.get(PRIVATE_DRAFT_FIELD))
+        record.publication = ArticlePublication.from_draft(inner)
         record.state = DraftState.READY
         record.failure_reason = ""
         # We've got the plaintext now, drop the ciphertext to keep the

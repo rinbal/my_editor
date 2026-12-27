@@ -28,6 +28,10 @@ The article's text is your document exactly as written: headings, bold, italic, 
 
 **Updating a published article.** When MyEditor recognizes an existing article, it asks before replacing it. **Replace Article** keeps the link and the original publication date. Relays may discard the previous version, so save a copy first if you need it.
 
+**Moving to another device.** After publishing, save the Markdown file or save the article as an encrypted draft again. MyEditor keeps the author's public key, link name, first publication date and last accepted event ID with it. When you use the same account and link on another device, you get the replacement warning even if the relays have no copy. Older files and drafts without this record still rely on local records and relay checks.
+
+Anyone you share the Markdown file with can read this information in its `myeditor_publication` field. The draft keeps it inside the encrypted text. MyEditor leaves the field out of public articles. It contains no copy of the earlier text.
+
 Changing the title of a saved draft or published article keeps its link. To publish a separate article, click **Choose New Link Name…** when offered, enter a different name and publish again. The earlier article stays at its original link. MyEditor checks the new link before publishing. **Cancel** returns to the sheet without publishing. If MyEditor can’t check the link, choose **Try Again** to avoid replacing an article by mistake.
 
 ## Article Details
@@ -75,7 +79,7 @@ Choose **Nostr > Published** (**⇧⌘B** / **Ctrl+Shift+B**) to see your notes 
 - **Edit Article**: opens it in a tab. Publishing it again replaces it and keeps its address and first date.
 - **Open in Standup Discover** (**Open in njump** for a note), or in the reader you chose under **Settings > Open posts on the web in**: shows it on the web. **Open With** offers the other readers, such as njump, YakiHonne, Primal and noStrudel.
 - **Copy Link**: copies its web address, to share.
-- **Delete from Nostr…**: asks first, then asks the relays to remove it. People and apps that already saved a copy may still have it.
+- **Delete from Nostr…** asks first, then requests removal from the relays. For an article, the request normally covers the selected version and all versions at the same address up to the time of the request. Relays may retain copies, as may people and apps that saved the article.
 
 ## If something goes wrong
 

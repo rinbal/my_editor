@@ -47,6 +47,7 @@ from typing import (
 import front_matter
 
 from . import refs
+from .article_publication import PUBLICATION_FIELD, ArticlePublication
 from .content_language import language_from_tags, language_tags, is_language_tag, normalize_language
 from .multilingual import PRIVATE_LINK_TAG, is_translation_tag
 from .bech32 import encode_nprofile, encode_npub
@@ -54,7 +55,7 @@ from .drafts import derive_title_from_markdown, flatten_markdown_inline
 
 # Tags MyEditor writes itself; every other tag is carried as it is.
 DETAILS = ("d", "title", "summary", "image", "published_at", "t")
-REBUILT = ("client", "p", "q")
+REBUILT = ("client", "p", "q", PUBLICATION_FIELD)
 # An author: ["p", <pubkey>, <relay hint>, "author"] (NIP-84's role, the
 # marker standup writes and reads back for "this person wrote it"). When an
 # article names co-authors, its signer stands where the article had them
@@ -154,19 +155,37 @@ class ArticleDetails:
     # -1 when the article does not name them, None when it is not known
     # (the signer first). As ``kept``, no change to the article.
     signer_place: Optional[int] = field(default=None, compare=False)
+    publication: Optional[ArticlePublication] = None
 
     @classmethod
-    def from_tags(cls, tags: Iterable[Sequence[str]], signer: str = "") -> "ArticleDetails":
+    def from_published_event(cls, event: dict, *, first_published: Optional[int] = None) -> "ArticleDetails":
+        """Only for an accepted signed article or a verified Published item."""
+        author = event["pubkey"]
+        details = cls.from_tags(event["tags"], signer=author)
+        first = first_published or details.published_at or event["created_at"]
+        publication = ArticlePublication(author, details.identifier, first, event["id"])
+        return replace(details, published_at=first, publication=publication)
+
+    def publication_for(self, author: str, identifier: str) -> Optional[ArticlePublication]:
+        if self.publication and self.publication.matches(author, identifier):
+            return self.publication
+        return None
+
+    @classmethod
+    def from_tags(cls, tags: Iterable[Sequence[str]], signer: str = "", *,
+                  recovery: bool = False) -> "ArticleDetails":
         """The details an event's tags hold (the first of each kind wins;
         every hashtag counts). ``signer``, the event's author, is no
         co-author of their own article; where they stand among its authors
         is kept (signer_place), and without ``signer`` read from the tags
-        kept for a restart (tags), else not known."""
+        kept for a restart (tags), else not known. Only a local recovery
+        record can carry a publication in these tags."""
         found = {}
         hashtags: List[str] = []
         coauthors: List[Tuple[str, str]] = []
         place: Optional[int] = None
         signer_seen: Optional[int] = None
+        publication = None
         zaps: List[Tuple[str, ...]] = []
         carried: List[Tuple[str, ...]] = []
         for tag in tags or ():
@@ -189,6 +208,8 @@ class ArticleDetails:
                 carried.append(tuple(tag))
             elif name == "p" and len(tag) >= 4 and tag[3] == SIGNER_PLACE:
                 place = int(tag[2]) if re.fullmatch(r"-1|\d+", tag[2]) else None
+            elif recovery and name == "p" and len(tag) == 4 and tag[3] == PUBLICATION_FIELD:
+                publication = ArticlePublication.read(tag[2])
             elif name == PRIVATE_LINK_TAG:
                 continue
             elif name == "zap":
@@ -207,7 +228,7 @@ class ArticleDetails:
                    summary=found.get("summary", ""), image=found.get("image", ""),
                    hashtags=tuple(hashtags), published_at=published_at,
                    coauthors=tuple(coauthors), zaps=tuple(zaps), carried=tuple(carried),
-                   signer_place=place)
+                   signer_place=place, publication=publication)
 
     def with_changes(self, **changes) -> "ArticleDetails":
         """These details with ``changes`` (a field and its value each), but
@@ -252,7 +273,7 @@ class ArticleDetails:
         pictures still in ``content``."""
         kept = []
         for tag in self.carried:
-            if tag[0] == PRIVATE_LINK_TAG:
+            if tag[0] in (PRIVATE_LINK_TAG, PUBLICATION_FIELD):
                 continue
             if tag[0] == "imeta":
                 url = imeta_url(tag)
@@ -277,12 +298,16 @@ class ArticleDetails:
 
     def tags(self) -> List[List[str]]:
         """Every detail as a tag, the carried ones all as they are:
-        ``from_tags`` makes the same details of them again (for keeping
+        ``from_tags(..., recovery=True)`` makes the same details again (for keeping
         them somewhere, such as a tab written down for a restart), the
         signer's place among the authors too, when it is known."""
         place = ([["p", "", str(self.signer_place), SIGNER_PLACE]]
                  if self.signer_place is not None else [])
-        return self._detail_tags() + place + [list(tag) for tag in self.carried]
+        # Local recovery only. As for signer_place, older readers ignore
+        # this p marker instead of carrying an unknown tag into an article.
+        publication = ([["p", "", self.publication.encode(), PUBLICATION_FIELD]]
+                       if self.publication else [])
+        return self._detail_tags() + place + publication + [list(tag) for tag in self.carried]
 
     def _detail_tags(self, with_people: bool = True) -> List[List[str]]:
         tags: List[List[str]] = [["d", self.identifier]]
@@ -324,7 +349,8 @@ class ArticleDetails:
 _FRONT_KEYS = (("title", ()), ("summary", ("description",)),
                ("image", ("cover", "cover_image")), ("tags", ("hashtags",)),
                ("slug", ()), ("date", ("published_at",)), ("coauthors", ()),
-               ("zap_split", ()), ("lang", ("language",)), ("nostr_tags", ()))
+               ("zap_split", ()), ("lang", ("language",)), ("nostr_tags", ()),
+               (PUBLICATION_FIELD, ()))
 
 
 def from_front_matter(front: Optional[front_matter.FrontMatter]) -> ArticleDetails:
@@ -352,7 +378,9 @@ def from_front_matter(front: Optional[front_matter.FrontMatter]) -> ArticleDetai
             carried = ArticleDetails.from_tags(raw_tags).carried
     except (ValueError, TypeError):
         pass
+    publication = ArticlePublication.read(values[PUBLICATION_FIELD])
     details = ArticleDetails(identifier=values["slug"], title=values["title"],
+                          publication=publication,
                           summary=values["summary"], image=values["image"],
                           hashtags=values["tags"], published_at=values["date"],
                           coauthors=tuple(coauthors), zaps=tuple(zaps), carried=carried)
@@ -433,7 +461,8 @@ def _refused(details: ArticleDetails, front: Optional[front_matter.FrontMatter],
 # The field of ArticleDetails each detail is.
 _FIELDS = {"title": "title", "summary": "summary", "image": "image", "tags": "hashtags",
            "slug": "identifier", "date": "published_at", "coauthors": "coauthors",
-           "zap_split": "zaps", "lang": "carried", "nostr_tags": "carried"}
+           "zap_split": "zaps", "lang": "carried", "nostr_tags": "carried",
+           PUBLICATION_FIELD: "publication"}
 # Someone a co-author or a zap share is tried with (_trials): the public
 # key of secp256k1's generator, a key no one writes as theirs.
 _SOMEONE = "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"
@@ -445,7 +474,9 @@ def _trials(key: str, details: ArticleDetails) -> List[dict]:
     summary, or one more item; and to none."""
     if key in ("lang", "nostr_tags"):
         return [{"carried": tuple(tuple(t) for t in language_tags("th"))}, {"carried": ()}]
-    if key == "tags":
+    if key == PUBLICATION_FIELD:
+        values = (ArticlePublication(_SOMEONE, "trial", 1, _SOMEONE), None)
+    elif key == "tags":
         values = (details.hashtags + ('trial, "#2"',), ())
     elif key == "date":
         values = ((details.published_at or 0) + 86400, None)
@@ -531,6 +562,8 @@ def _readable(key: str, entry: front_matter.Entry, read: Any) -> bool:
         return False                        # a list for a text: shown as one (_held)
     if key == "date":
         return isinstance(value, str) and (not value.strip() or _moment(value) is not None)
+    if key == PUBLICATION_FIELD:
+        return not value or ArticlePublication.read(value) is not None
     return True
 
 
@@ -596,7 +629,7 @@ def _held(front: Optional[front_matter.FrontMatter], key: str) -> Union[str, Lis
 
 
 # The details that are a text (a list or a mapping for one is read as one).
-_TEXTS = ("title", "summary", "image", "slug", "lang", "nostr_tags")
+_TEXTS = ("title", "summary", "image", "slug", "lang", "nostr_tags", PUBLICATION_FIELD)
 
 
 def _first_text(mapping: dict) -> Optional[str]:
@@ -839,6 +872,7 @@ def _front_values(details: ArticleDetails) -> dict:
     return {"title": details.title.strip(), "summary": details.summary.strip(),
             "image": details.image.strip(), "tags": list(details.hashtags),
             "slug": details.identifier.strip(),
+            PUBLICATION_FIELD: details.publication.encode() if details.publication else "",
             "lang": details.language,
             "nostr_tags": json.dumps([list(t) for t in details.carried if _kept_in_front(t)],
                                      ensure_ascii=False, separators=(",", ":"))

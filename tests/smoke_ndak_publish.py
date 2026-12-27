@@ -31,9 +31,11 @@ app = nd.qt_app()
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
+import front_matter  # noqa: E402
 from nostr import bech32, crypto  # noqa: E402
-from nostr.article_details import default_title  # noqa: E402
+from nostr.article_details import default_title, from_front_matter, front_matter_with  # noqa: E402
 from nostr.avatar_store import AvatarStore  # noqa: E402
+from nostr.deletion import DeletionJob  # noqa: E402
 from nostr.known_people import KnownPeople, Person  # noqa: E402
 from nostr.outbox import policy  # noqa: E402
 from nostr.search import Nip50SearchClient  # noqa: E402
@@ -478,10 +480,36 @@ rep.check("a file never published under its name goes out under the made link na
           dn.details().identifier)
 
 # --------------------------------------------------------------------------- #
-rep.section("Deleting published notes and articles (NIP-09 kind 5)")
-rep.skip("delete a published note or article", "MyEditor has no NIP-09 deletion: nothing "
-         "in nostr/ builds a kind 5 event. Only private drafts are deleted, by NIP-37 "
-         "blank replacement (see smoke_ndak_drafts.py)")
+rep.section("Deleting a published article (NIP-09 kind 5)")
+# Only target the disposable article this run just created. Inspect the
+# signed request and relay delivery separately from each relay's retention.
+if published_n.fired:
+    identifier = dn.details().identifier
+    written = front_matter.join(front_matter_with(dn.details(), None), "Edited later.")
+    saved = from_front_matter(front_matter.split(written)[0])
+    targets = nd.nak_req([RNOSTR, NRS], kinds=[30023], authors=[alice.user_pubkey],
+                         tags={"d": [identifier]})
+    if rep.check("the disposable article can be read back", bool(targets)):
+        target = targets[0]
+        rep.check("the saved file remembers the accepted event",
+                  saved.publication is not None and saved.publication.event_id == target["id"]
+                  and saved.publication.matches(alice.user_pubkey, identifier))
+        deletion = DeletionJob(relay_pool=stack.pool, relay_directory=stack.directory,
+                               session_pool=stack.sessions, profile=alice, event=target,
+                               found_on=[RNOSTR, NRS])
+        done, failed = nd.Catch(deletion.completed), nd.Catch(deletion.failed)
+        deletion.start()
+        nd.wait_until(lambda: done.fired or failed.fired, 25_000)
+        request = deletion.request
+        if rep.check("the deletion request was signed and sent", done.fired and bool(request)):
+            nd.review_event(rep, "article deletion", request, kind=5)
+            rep.check("deletion names the author's article, version and kind",
+                      request["pubkey"] == alice.user_pubkey and
+                      nd.tag_values(request, "a") == [f"30023:{alice.user_pubkey}:{identifier}"] and
+                      nd.tag_values(request, "e") == [target["id"]] and
+                      nd.tag_values(request, "k") == ["30023"], json.dumps(request["tags"]))
+            rep.check("a relay stored the deletion request", bool(present_on(request["id"])))
+            rep.info("relays still serving the article", names(present_on(target["id"])))
 
 # --------------------------------------------------------------------------- #
 rep.section("When no relay takes it: an account whose relays are all down")

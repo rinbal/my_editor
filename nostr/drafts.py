@@ -37,6 +37,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from i18n import _
 
+from .article_publication import PUBLICATION_FIELD, ArticlePublication
 from .crypto import NIP44_MAX_PLAINTEXT_LEN
 from .private_draft import PRIVATE_DRAFT_FIELD, private_multilingual, without_private_tags
 
@@ -154,9 +155,7 @@ def serialize_inner_event(inner: Dict[str, Any]) -> str:
         "created_at": int(inner["created_at"]),
         "pubkey": str(inner["pubkey"]).lower(),
     }
-    private = private_multilingual(inner.get(PRIVATE_DRAFT_FIELD))
-    if private is not None:
-        payload[PRIVATE_DRAFT_FIELD] = private
+    _copy_private_fields(inner, payload)
     return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
 
 
@@ -198,10 +197,18 @@ def parse_inner_event(plaintext: str) -> Dict[str, Any]:
         "pubkey": pubkey,
     }
 
-    private = private_multilingual(data.get(PRIVATE_DRAFT_FIELD))
+    _copy_private_fields(data, payload)
+    return payload
+
+
+def _copy_private_fields(source: dict, payload: dict) -> None:
+    """Keep these inside the encrypted plaintext, never in Nostr tags."""
+    private = private_multilingual(source.get(PRIVATE_DRAFT_FIELD))
     if private is not None:
         payload[PRIVATE_DRAFT_FIELD] = private
-    return payload
+    publication = ArticlePublication.from_draft(source)
+    if publication is not None:
+        payload[PUBLICATION_FIELD] = publication.encode()
 
 
 # --------------------------------------------------------------------------- #
