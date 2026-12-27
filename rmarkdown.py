@@ -269,7 +269,7 @@ def _table_rmd(table: QTextTable, copy_image) -> list[str]:
 def _code_rmd(blocks) -> list[str]:
     """A code block (``blocks``: its lines) as a fenced one, in the quote
     it stands in."""
-    code = "\n".join(code_text(block) for block in blocks)
+    code = "\n".join(code_text(block, described=False) for block in blocks)
     if formula_source.is_math_code(blocks[0]):
         # (Pandoc knows no code that is a formula; its lines without a
         # blank one, which would end it.)

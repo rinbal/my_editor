@@ -34,36 +34,18 @@ from PySide6.QtCore import QObject, QTimer
 
 import user_dirs
 from atomic_file import write_text
+from picture_names import ASSET_SCHEME, asset_key, parse_asset_key  # noqa: F401 (the asset layer's own words)
 
 
 # ---------------------------------------------------------------------------
 # Asset keys
 # ---------------------------------------------------------------------------
 
-ASSET_SCHEME = "myeditor-asset"
+# The key's one spelling is picture_names' (without Qt, for what reads a
+# text for it: a draft's, an event's before it is signed).
 
-_ASSET_KEY_RE = re.compile(r"^myeditor-asset:[0-9a-f]{64}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _HEX64_RE = re.compile(r"[0-9a-f]{64}")
-
-
-def asset_key(sha256: str) -> str:
-    """The in-document name for the blob with this hash."""
-    return f"{ASSET_SCHEME}:{(sha256 or '').lower()}"
-
-
-def parse_asset_key(name: str) -> Optional[str]:
-    """The sha256 inside ``name``, or None when it is not an asset key.
-
-    Full match only. Every resolve path calls this before it builds a
-    path or looks anything up, which is what makes a hostile document
-    name such as ``myeditor-asset:../../etc/passwd`` inert.
-    """
-    if not isinstance(name, str):
-        return None
-    if not _ASSET_KEY_RE.match(name):
-        return None
-    return name.split(":", 1)[1]
 
 
 def is_asset_key(name: str) -> bool:

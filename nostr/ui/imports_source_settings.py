@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Source Settings: one source's name, its checks and its defaults.
+"""Settings of one website: its name, its checks and its defaults.
 
-A sheet on the Imports window, from a source's context menu (and the
-list's "…" menu), as EINUNDZWANZIG STANDUP's SourceSettingsSheet:
+A sheet on the window, from the website's menu (imports_websites.py), as
+EINUNDZWANZIG STANDUP's SourceSettingsSheet:
 
     [icon]  A thoughtful journal
             journal.example                      opens the website
@@ -16,12 +16,12 @@ list's "…" menu), as EINUNDZWANZIG STANDUP's SourceSettingsSheet:
                [x] Fetch the full article
                Your other devices use these settings too.
 
-    [Unsubscribe…]                         [Cancel]  [Done]
+    [Stop Following…]                      [Cancel]  [Done]
 
 Done keeps what changed, Cancel nothing: the name and the defaults for
 new drafts travel with the list of sources (one change to send, not one
 per click), whether the source is checked automatically stays on this
-computer. Check Now and Unsubscribe act at once; Unsubscribe asks first
+computer. Check Now and Stop Following act at once; the latter asks first
 (alerts.confirm_destructive, Cancel the default). A source that is not
 a feed is read when it is opened (the owner's decision Q-2): it shows
 that line instead of the checks.
@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
@@ -61,26 +61,20 @@ ICON = 32
 NAME_LENGTH = 200
 
 
-def unsubscribe_question(title: str) -> dict:
-    """What Unsubscribe asks, from the sheet or a context menu."""
-    return dict(title=_("Unsubscribe from “{title}”?").format(title=title),
-                message=_("Its posts leave Imports. Drafts you already created stay."),
-                action=_("Unsubscribe"))
+def stop_following_question(title: str) -> dict:
+    """What Stop Following asks, from the sheet or a website's menu."""
+    return dict(title=_("Stop following “{title}”?").format(title=title),
+                message=_("Its posts leave the import. Drafts you already have stay."),
+                action=_("Stop Following"))
 
 
 class SourceSettingsSheet(_Sheet):
-    """Source Settings for one source (see the module docstring).
-
-    Signals:
-      unsubscribed(str)   the source was unfollowed (its key)
-    """
-
-    unsubscribed = Signal(str)
+    """The settings of one website (see the module docstring)."""
 
     def __init__(self, controller, key: str, *, dark: bool = False,
                  open_url: Optional[Callable[[QUrl], object]] = None,
                  confirm: Optional[Callable[..., bool]] = None, parent=None) -> None:
-        super().__init__(controller, _("Source Settings"), dark=dark, parent=parent)
+        super().__init__(controller, _("Website Settings"), dark=dark, parent=parent)
         self._key = key
         self._open_url = open_url
         self._confirm_with = confirm
@@ -103,7 +97,7 @@ class SourceSettingsSheet(_Sheet):
         # does the site's icon when it arrives (CP3 review L7).
         controller.sources_changed.connect(self.refresh)
         controller.icon_ready.connect(self._on_icon_ready)
-        # The field the sheet is for, as the Follow and Link sheets do.
+        # The field the sheet is for, as the import's question does.
         self.name.setFocus()
 
     # -- parts ---------------------------------------------------------------------
@@ -195,7 +189,7 @@ class SourceSettingsSheet(_Sheet):
         return form
 
     def _buttons(self) -> list:
-        return [("unsubscribe", _("Unsubscribe…"), LEADING, self.unsubscribe, True),
+        return [("stop", _("Stop Following…"), LEADING, self.stop_following, True),
                 ("cancel", _("Cancel"), NORMAL, self.reject, True),
                 ("done", _("Done"), DEFAULT, self.accept, True)]
 
@@ -259,12 +253,11 @@ class SourceSettingsSheet(_Sheet):
             return bool(self._confirm_with(**question))
         return alerts.confirm_destructive(self, is_dark=self._is_dark, **question, nostr=True)
 
-    def unsubscribe(self) -> None:
+    def stop_following(self) -> None:
         """Ask, then stop following the source; the sheet closes."""
-        if not self._confirm(**unsubscribe_question(self._display_name())):
+        if not self._confirm(**stop_following_question(self._display_name())):
             return
-        if self._controller.unfollow(self._key):
-            self.unsubscribed.emit(self._key)
+        self._controller.unfollow(self._key)
         if self.isVisible():    # unfollowing closed it already, as a refresh
             self.done(self.DialogCode.Rejected)
 

@@ -291,7 +291,6 @@ import json, os, sys
 sys.path.insert(0, sys.argv[1])
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtGui import QTextCursor
-from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv[:1])
 import main_window
@@ -321,7 +320,6 @@ w._find_next()
 r["next"] = selected()
 caret_after("fish B")
 ed.insertPlainText("!")
-QTest.qWait(400)                         # the matches are found again
 w._find_next()
 r["after_edit"] = selected()
 caret_after("fish C")

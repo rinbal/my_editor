@@ -181,7 +181,7 @@ class TestHappyPath:
         assert rec.of("completed") == [("completed", 1, 2)]
 
     def test_a_draft_that_failed_is_said_in_its_job_s_sentence(self):
-        words = "Your signer app declined the request: allow it there and try again."
+        words = "Your key app declined the request: allow it there and try again."
         factory, _ = make_factory([("fail", "user rejected", words)])
         job = make_job(TWO_ITEMS, factory=factory)
         rec = Recorder(job)

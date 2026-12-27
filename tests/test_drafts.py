@@ -139,6 +139,7 @@ def test_parse_round_trips():
         "tags": [["title", "Hello"], ["t", "blog"]],
         "created_at": 100,
         "pubkey": PK,
+        "draft_files": {},
     }
 
 
@@ -456,9 +457,9 @@ def test_title_of_an_image_only_body_is_the_fallback():
 
 
 def test_title_of_an_empty_body_is_the_fallback():
-    assert derive_title_from_markdown("", fallback="Untitled note") == "Untitled note"
-    assert derive_title_from_markdown("   \n\n\t ", fallback="Untitled note") == "Untitled note"
-    assert derive_title_from_markdown(None, fallback="Untitled note") == "Untitled note"
+    assert derive_title_from_markdown("", fallback="Untitled") == "Untitled"
+    assert derive_title_from_markdown("   \n\n\t ", fallback="Untitled") == "Untitled"
+    assert derive_title_from_markdown(None, fallback="Untitled") == "Untitled"
 
 
 def test_title_truncates_on_a_word_boundary():

@@ -80,6 +80,7 @@ class TabState:
     # A Markdown file's front matter as written, every byte of it.
     front_matter: Optional[str] = None
     language_link: Optional[dict] = None  # private linkage; never public article tags
+    short_post: str = ""                # the short post the text went out as (its event)
 
 
 @dataclass(frozen=True)
@@ -193,6 +194,7 @@ def _parse_tab(raw) -> Optional[TabState]:
         details=details,
         front_matter=matter,
         language_link=raw.get("language_link") if isinstance(raw.get("language_link"), dict) else None,
+        short_post=raw.get("short_post") if isinstance(raw.get("short_post"), str) else "",
     )
 
 

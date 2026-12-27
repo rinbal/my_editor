@@ -24,13 +24,18 @@ class ArticlePublication:
     identifier: str
     published_at: int
     event_id: str
+    # When the version readers see went out, and its fingerprint
+    # (reach.fingerprint): "" in a record written before there was one.
+    version_at: int = 0
+    digest: str = ""
 
     def matches(self, author: str, identifier: str) -> bool:
         return self.author == author.lower() and self.identifier == identifier
 
     def encode(self) -> str:
         """One scalar for YAML, TOML, recovery and encrypted drafts."""
-        return json.dumps(asdict(self), separators=(",", ":"))
+        return json.dumps({key: value for key, value in asdict(self).items() if value},
+                          separators=(",", ":"))
 
     @classmethod
     def read(cls, value: object) -> Optional[ArticlePublication]:
@@ -48,6 +53,10 @@ class ArticlePublication:
             return None
         if type(record.published_at) is not int or not 0 < record.published_at <= 253402300799:
             return None  # positive Unix seconds through year 9999
+        if type(record.version_at) is not int or not 0 <= record.version_at <= 253402300799:
+            return None
+        if not isinstance(record.digest, str) or not re.fullmatch("[0-9a-f]{0,64}", record.digest):
+            return None
         return record
 
     @classmethod

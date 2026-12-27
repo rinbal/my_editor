@@ -561,7 +561,7 @@ class DecliningSigner(FakeSigner):
 
 @pytest.mark.parametrize("reason,words", [
     # Said as the signer's no: allowing it helps, waiting does not.
-    ("user declined", "Your signer app declined the request: allow it there and try again."),
+    ("user declined", "Your key app declined the request: allow it there and try again."),
     ("timed out waiting for signer", "silent words"),
     ("could not open it", "unreadable words"),
 ])

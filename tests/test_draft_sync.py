@@ -27,7 +27,7 @@ from typing import List
 from unittest.mock import MagicMock
 
 import pytest
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QObject, Signal
 
 from nostr.draft_store import DraftState, DraftStore
 from nostr.draft_sync import DraftSync
@@ -315,7 +315,7 @@ def test_per_call_failure_does_not_latch():
     assert sync._bunker_unsupported is False
     assert sync._store.get("x").state is DraftState.FAILED
     # Lessons 36: the row's words, never the signer's own.
-    assert sync._store.get("x").failure_reason == "Your signer app declined to open it"
+    assert sync._store.get("x").failure_reason == "Your key app declined to open it"
 
 
 def test_a_signer_error_on_one_draft_is_said_plainly_and_kept_for_the_log(caplog):
@@ -327,7 +327,7 @@ def test_a_signer_error_on_one_draft_is_said_plainly_and_kept_for_the_log(caplog
     sync._store.upsert_skeleton(_wrap(ident="x", event_id="e", ct="ct"))
     with caplog.at_level(logging.INFO, logger="nostr.draft_sync"):
         sync._on_decrypt_failure(sync._generation, "x", "e", "invalid padding at byte 12")
-    assert sync._store.get("x").failure_reason == "Your signer app couldn’t open it"
+    assert sync._store.get("x").failure_reason == "Your key app couldn’t open it"
     assert any("invalid padding at byte 12" in line for line in caplog.messages)
 
 
@@ -339,7 +339,7 @@ def test_a_signer_app_that_answered_with_an_error_is_said_once_by_its_cause():
     sync._read_relays = ["wss://r/"]
     sync._subscription = MagicMock()
     sync._on_bunker_unavailable(sync._generation, "user rejected the connection")
-    assert said == ["Your drafts can’t be opened yet. Your signer app declined the request: "
+    assert said == ["Your drafts can’t be opened yet. Your key app declined the request: "
                     "allow it there and try again."]
 
 
@@ -621,3 +621,64 @@ def test_a_newer_list_while_the_signer_is_pending_is_where_drafts_are_read():
     ready(MagicMock())
     (relays, _filters), = [call.args for call in pool.subscribe.call_args_list]
     assert relays[0] == "wss://new.example" and "wss://old.example" not in relays
+
+
+# --------------------------------------------------------------------------- #
+# Whether these are all the drafts there are                                  #
+# --------------------------------------------------------------------------- #
+
+class _Sub(QObject):
+    event = Signal(dict)
+    relay_eose = Signal(str)
+    relay_closed = Signal(str, str)
+    relay_failed = Signal(str, str)
+
+    def close(self):
+        pass
+
+
+def _telling_sync():
+    """A running sync of a few relays, and the subscriptions it opens."""
+    subs = []
+    sync, pool, _profile = _running_sync(FakeRelayDirectory(
+        {PK: _own_list(write=["wss://w.example"])}))
+    pool.subscribe.side_effect = lambda _relays, _filters: subs.append(_Sub()) or subs[-1]
+    sync._open_subscription()
+    return sync, subs
+
+
+def test_the_drafts_are_all_known_once_every_relay_told_or_refused():
+    sync, (sub,) = _telling_sync()
+    *others, last = sync._read_relays
+    for url in others:
+        sub.relay_eose.emit(url)
+    assert not sync._store.is_whole
+    sub.relay_failed.emit(last, "unreachable")
+    assert not sync._store.is_loading and not sync._store.is_whole, "it may hold more"
+    sub.relay_closed.emit(last, "blocked: only for its own app")
+    assert sync._store.is_whole
+
+
+def test_reading_anew_says_whether_it_has_every_draft_open():
+    sync, subs = _telling_sync()
+    said = []
+    sync.read_anew(said.append)
+    for url in sync._read_relays:
+        assert said == []
+        subs[-1].relay_eose.emit(url)
+    assert said == [True]
+
+    sync.read_anew(said.append)
+    sync._store.upsert_skeleton(_wrap(ident="new", event_id="e", ct="CT"))
+    for url in sync._read_relays:
+        subs[-1].relay_eose.emit(url)
+    assert said == [True], "one saved on another device is still being opened"
+    sync._store.set_failed("new", "declined")
+    assert said == [True, False]
+
+    sync.read_anew(said.append)
+    subs[-1].relay_failed.emit(sync._read_relays[0], "unreachable")
+    sync.read_anew(said.append)
+    sync.stop()                                     # another account
+    settle()
+    assert said == [True, False, False, False]

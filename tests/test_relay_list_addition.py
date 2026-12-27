@@ -130,7 +130,7 @@ def test_a_signer_that_says_no_is_said_as_that():
     jobs = []
     run(found(existing), jobs=jobs, client=FakeClient(fail="user rejected"))
     assert rla.outcome_message(rla.FAILED, jobs[0].write) == (
-        "Your relay list wasn’t changed. Your signer app declined the request: allow it there "
+        "Your relay list wasn’t changed. Your key app declined the request: allow it there "
         "and try again.")
 
 
@@ -169,7 +169,7 @@ def test_a_recommended_list_not_published_says_so_by_its_cause():
     outcomes, _client, _pool = publish(ABSENT, jobs=jobs, client=FakeClient(fail="user rejected"))
     assert outcomes == [rla.FAILED]
     assert rla.outcome_message(outcomes[0], jobs[0].write, not_done=jobs[0].NOT_DONE) == (
-        "Your relay list wasn’t published. Your signer app declined the request: allow it "
+        "Your relay list wasn’t published. Your key app declined the request: allow it "
         "there and try again.")
 
 

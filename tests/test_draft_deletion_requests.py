@@ -95,8 +95,8 @@ def test_a_draft_whose_slug_holds_a_key_is_said_to_go_by_one_request(asked):
     host = host_for(store_with((keyed, []), ("mine", [])))
     MainWindow._confirm_draft_deletion(host, [(keyed, 30023), ("mine", 30023)], [])
     message = asked[0]["message"]
-    assert "A blank-content replacement" in message       # for "mine"
-    assert "deleted by a request instead" in message      # for the keyed one
+    assert message.startswith("They are deleted on all your devices.")
+    assert "1 draft holds a secret key" in message        # the keyed one
     assert "expect 2 requests" in message                 # one each, no second request
     assert "second request" not in message
 

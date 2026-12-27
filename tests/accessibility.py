@@ -18,6 +18,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAccessible
 from PySide6.QtWidgets import QWidget
 
+from segmented_control import Segment
+
 _Role = QAccessible.Role
 
 # Roles a person operates; each needs a name of its own. Text a person only
@@ -63,6 +65,14 @@ def _describe(widget: QWidget) -> str:
     return " ".join(parts)
 
 
+def _by_arrow(widget: QWidget) -> bool:
+    """A segment of a control Tab reaches at the chosen one: the arrow keys
+    go on from there (segmented_control.py)."""
+    return isinstance(widget, Segment) and any(
+        segment.focusPolicy() & Qt.FocusPolicy.TabFocus
+        for segment in widget.parentWidget().findChildren(Segment))
+
+
 def out_of_tab_reach(root: QWidget) -> List[str]:
     """The controls of ``root`` shown now (on the page up) that Tab never
     reaches: a person on the keyboard could not get to them."""
@@ -75,6 +85,6 @@ def out_of_tab_reach(root: QWidget) -> List[str]:
         interface = QAccessible.queryAccessibleInterface(widget)
         if interface is None or interface.role() not in INTERACTIVE:
             continue
-        if not widget.focusPolicy() & Qt.FocusPolicy.TabFocus:
+        if not widget.focusPolicy() & Qt.FocusPolicy.TabFocus and not _by_arrow(widget):
             found.append(_describe(widget))
     return found

@@ -162,26 +162,12 @@ def test_no_post_shows_the_hint():
     assert not widget._header.isVisibleTo(widget)
 
 
-def test_the_header_names_the_source_and_the_date():
-    widget, _images, _opened = pane("x")
+def test_a_post_opened_before_the_pane_shows_keeps_to_its_column():
+    widget, _images, _opened = pane("One sentence that is long enough to wrap. " * 20)
     widget.show_post(POST)
-    assert widget._origin.text() == "Field notes"
-    assert widget._date.text().startswith("\u00b7  ")
-
-
-def test_a_long_source_name_elides_and_the_date_stays_whole():
-    """Review M2: the header was cut to "...Pressemitteilungen \u00b7 vo"."""
-    from dataclasses import replace
-    widget, _images, _opened = pane("x")
-    long = "Verbraucherzentrale Nordrhein-Westfalen Pressemitteilungen " * 2
-    widget.resize(420, 400)
+    widget.resize(786, 500)
     widget.show()
-    widget.show_post(replace(POST, source_title=long))
-    widget.layout().activate()
-    widget._header.layout().activate()
-    assert widget._origin.painted_text().endswith("\u2026")
-    assert widget._origin.toolTip() == long
-    assert widget._date.width() >= widget._date.sizeHint().width()
+    assert widget._preview.document().textWidth() == widget._preview.viewport().width()
     widget.hide()
 
 
@@ -190,7 +176,7 @@ def test_a_post_kept_only_in_part_says_so(tmp_path):
     from nostr.imports_controller import PARTIAL_POST
     from tests.imports_fakes import make_item
     from tests.outbox_fakes import settle
-    from tests.test_imports_window import controller_for
+    from tests.test_imports_tab import controller_for
     controller = controller_for(tmp_path)
     collection = controller.open_posts(kind="link", label="A link", items=[
         make_item("Long", guid="g", link="https://blog.example/long",
@@ -210,7 +196,7 @@ def test_a_teaser_shows_the_text_its_page_gives_as_the_draft_will(tmp_path):
     from nostr.imports_controller import READING_PAGE
     from tests.imports_fakes import make_item
     from tests.outbox_fakes import settle
-    from tests.test_imports_window import controller_for
+    from tests.test_imports_tab import controller_for
     controller = controller_for(tmp_path)
     page = ("<html><body><article>" + "".join(
         f"<p>Paragraph {i} of the whole post, with plenty of ordinary words in it.</p>"
@@ -239,7 +225,7 @@ def test_a_page_that_turns_the_reader_away_is_said_and_asked_again(tmp_path):
     from nostr.imports_controller import PAGE_UNREAD
     from tests.imports_fakes import make_item
     from tests.outbox_fakes import settle
-    from tests.test_imports_window import controller_for
+    from tests.test_imports_tab import controller_for
     controller = controller_for(tmp_path)
     link = "https://stacker.news/items/2"
     controller._fetcher.responses[link] = ("ok", "")
@@ -259,7 +245,7 @@ def test_a_page_that_turns_the_reader_away_is_said_and_asked_again(tmp_path):
 
 
 def test_another_post_never_shows_the_previous_body():
-    """Review L1: the header and Open Original switched at once while the
+    """Review L1: View Original switched at once while the
     body still showed the previous post until the new one was ready."""
     from dataclasses import replace
     widget, _images, _opened = pane("Body of post A.", hold=True)
@@ -291,7 +277,7 @@ def test_a_post_whose_text_is_gone_says_so(tmp_path):
     from nostr.imports_controller import TRIMMED_POST
     from tests.imports_fakes import make_item
     from tests.outbox_fakes import settle
-    from tests.test_imports_window import controller_for
+    from tests.test_imports_tab import controller_for
     controller = controller_for(tmp_path)
     feed = "https://blog.example/feed"
     controller.subscriptions.add_feed(feed, "Blog")
@@ -319,7 +305,7 @@ def test_binding_lets_go_of_old_text(tmp_path):
     from tests.outbox_fakes import settle
     from types import SimpleNamespace
 
-    from tests.test_imports_window import PK, controller_for
+    from tests.test_imports_tab import PK, controller_for
     controller = controller_for(tmp_path)
     feed = "https://blog.example/feed"
     controller.subscriptions.add_feed(feed, "Blog")

@@ -464,7 +464,7 @@ class ProfileWindow(AssistantWindow):
             return
         text = _("Saving your profile…")
         if not self._signs_locally:
-            text += " " + _("Your signer app may ask you to approve.")
+            text += " " + _("Your key app may ask you to approve.")
         self._saving_label.setText(text)
         self.show_page(SAVING, [])
         self._save(changes, self._on_saved)

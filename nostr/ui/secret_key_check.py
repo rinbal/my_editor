@@ -24,8 +24,8 @@ from ..publisher import without_secret_keys
 
 # A key in the link name (an article's identifier, its d tag): it is
 # published as it is, and is never rewritten.
-SLUG_HOLDS_A_KEY = N_("A secret key can’t be part of the link name, which is published as it "
-                      "is. Change the title or the link name.")
+SLUG_HOLDS_A_KEY = N_("A secret key can’t be part of the web address, which is published "
+                      "as it is. Change the title or the web address.")
 
 
 def slug_problem(slug: str) -> Optional[str]:

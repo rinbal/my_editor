@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Imports window's shared rules, as plain functions.
+"""The Import tab's shared rules, as plain functions.
 
 Which posts an action applies to (Mail's rule), which can be chosen,
 the one word for what became of a post, how a date reads, and the posts

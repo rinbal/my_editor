@@ -5,21 +5,20 @@
 A sheet on the window (window-modal: on macOS it slides down from the
 title bar), opened from the Drafts panel's action menu:
 
-    Draft Relays
-    Drafts are encrypted wherever they are kept. With relays chosen
-    here, drafts are saved only there. When you change this, your
-    drafts move with it. Apps that don't read this setting won't see
-    the drafts saved there.
+    Where Drafts Are Kept
+    Wherever they are kept, nobody but you can read them.
 
-    Drafts are saved only on these relays:
-    ┌──────────────────────────────────────┐
-    │ wss://relay.example                  │
-    └──────────────────────────────────────┘
-    (While none are chosen: "Drafts are kept on your usual relays:", and
-    the list shows those, dimmed and not selectable, as macOS shows the
-    DNS servers it got by itself; adding a relay takes their place.)
-                                   [Remove]
-    Add a relay: [ wss://            ] [Add]
+    (•) Automatic
+        Where your account already is. Right for almost everyone.
+    ( ) Only on relays I choose
+        For people who run or rent one.
+
+        Drafts are saved only on these relays:      (once that is chosen)
+        ┌──────────────────────────────────────┐
+        │ wss://relay.example                  │
+        └──────────────────────────────────────┘
+                                       [Remove]
+        Add a relay: [ wss://            ] [Add]
 
     Still looking for drafts on:          (only while there are such relays)
     These relays are no longer in the setting ...
@@ -28,15 +27,17 @@ title bar), opened from the Drafts panel's action menu:
     └──────────────────────────────────────┘
                                 [Stop Looking…]
 
-    [Use My Usual Relays]     [Cancel] [Save]
+                              [Cancel] [Save]
+
+While the second is chosen and no relay is added yet, the list shows the
+relays drafts are on now, dimmed and not selectable, as macOS shows the
+DNS servers it got by itself; adding a relay takes their place.
 
 It reads the account's list first (nostr/draft_relays.py), and edits
 only what it has just read: a list changed on another device in the
 meantime is not written over; the sheet reads it again and says so.
 Adding checks the address (``wss://``, or ``ws://`` on this computer).
-Use My Usual Relays empties the list, the way Restore Defaults resets a
-settings sheet, and the usual relays show again; nothing changes before
-Save.
+Automatic empties the list; nothing changes before Save.
 
 Save moves the drafts to where they go next ("Moving 12 drafts…", with
 progress), reads them back from the relays chosen (a relay that takes
@@ -47,7 +48,7 @@ stops it while the drafts are read or moved, and nothing changes; once
 the list itself is being saved, the change can't be called back. When a
 draft could not be moved, nothing is changed and the sheet says what to
 do. When a relay being left did not answer,
-Save Anyway (in place of Use My Usual Relays) changes the setting all
+Save Anyway changes the setting all
 the same, leaving the drafts kept only on the relays it named behind:
 for a relay that is gone for good. Any other relay being left must still
 answer. When one being left stops answering only after the list went
@@ -67,7 +68,7 @@ be shown any more", Cancel the default).
 
 Keys: Return in the address field adds it, elsewhere it saves; Delete or
 Backspace in the list removes the selected relay; Escape cancels. Once
-the list is read, it has the focus when it has relays, the address field
+the list is read, it has the focus when it has relays, the choice shown
 otherwise.
 
 Signals:
@@ -81,8 +82,8 @@ from typing import List, Optional, Sequence
 import shiboken6
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QPushButton, QRadioButton, QVBoxLayout, QWidget,
 )
 
 import logging
@@ -107,6 +108,9 @@ READ_FAILED = "read_failed"
 EDITING = "editing"
 SAVING = "saving"
 
+# What belongs to a choice starts under its words.
+CHOICE_INDENT = 24
+
 # Marks a usual relay shown in the list while no draft relays are chosen.
 _USUAL = Qt.ItemDataRole.UserRole + 1
 
@@ -123,7 +127,7 @@ class DraftRelaysSheet(AssistantWindow):
 
     def __init__(self, relays: PrivateDraftRelays, *, is_dark: bool = False,
                  parent: Optional[QWidget] = None) -> None:
-        super().__init__(_("Draft Relays"), is_dark=is_dark, min_width=480, parent=parent)
+        super().__init__(_("Where Drafts Are Kept"), is_dark=is_dark, min_width=480, parent=parent)
         self.setWindowModality(Qt.WindowModality.WindowModal)
         self._relays = relays
         # A move in the background may clear a relay still looked at.
@@ -160,12 +164,29 @@ class DraftRelaysSheet(AssistantWindow):
 
     def _build(self) -> None:
         widget, column = page(10)
-        column.addWidget(text_label(_("Draft Relays"), "title"))
+        column.addWidget(text_label(_("Where Drafts Are Kept"), "title"))
         column.addWidget(text_label(
-            _("Drafts are encrypted wherever they are kept. With relays chosen here, drafts "
-              "are saved only there. When you change this, your drafts move with it. Apps "
-              "that don’t read this setting won’t see the drafts saved there."), "muted"))
+            _("Wherever they are kept, nobody but you can read them."), "muted"))
 
+        self.automatic, self.own = QRadioButton(_("Automatic")), QRadioButton(
+            _("Only on relays I choose"))
+        group = QButtonGroup(self)
+        for choice, words in (
+                (self.automatic, _("Where your account already is. Right for almost everyone.")),
+                (self.own, _("For people who run or rent one."))):
+            group.addButton(choice)
+            choice.setAccessibleDescription(words)
+            said = text_label(words, "muted")
+            said.setContentsMargins(CHOICE_INDENT, 0, 0, 0)
+            column.addWidget(choice)
+            column.addWidget(said)
+        self.automatic.clicked.connect(self._use_usual_relays)
+        self.own.clicked.connect(self._field_to_start)
+
+        self._own_relays = QWidget()
+        sheet, column = column, QVBoxLayout(self._own_relays)
+        column.setContentsMargins(CHOICE_INDENT, 4, 0, 0)
+        column.setSpacing(sheet.spacing())
         self._summary = text_label("", "item_title")
         column.addWidget(self._summary)
         self._list = QListWidget()
@@ -201,6 +222,12 @@ class DraftRelaysSheet(AssistantWindow):
         add_row.addWidget(self._field, 1)
         add_row.addWidget(self._add)
         column.addLayout(add_row)
+        column.addWidget(text_label(
+            _("Your drafts move there when you save. Apps that don’t read this setting won’t "
+              "see them."), "muted"))
+        self._own_relays.hide()
+        sheet.addWidget(self._own_relays)
+        column = sheet
 
         self._error = text_label("", "error")
         self._error.hide()
@@ -265,7 +292,7 @@ class DraftRelaysSheet(AssistantWindow):
             return
         if relays is None:
             # Said once: what did not happen, its cause (lessons 36).
-            message = (_("Your signer app didn’t decrypt it: open it and try again.")
+            message = (_("Your key app didn’t open it: open the app and try again.")
                        if self._relays.last_failure == UNDECRYPTED
                        else _(failures.CHECK_CONNECTION))
             self._set_state(READ_FAILED, error=message,
@@ -278,9 +305,10 @@ class DraftRelaysSheet(AssistantWindow):
         self._show_relays_left_behind()
         self._set_state(EDITING, error=then_say, title=_(NOT_SAVED) if then_say else "")
         self._show_usual_relays()
-        # The list to work on when there is one, otherwise the field to
-        # start one.
-        (self._list if self.chosen() else self._field).setFocus()
+        (self.own if self._read else self.automatic).setChecked(True)
+        self._update()
+        # The list to work on when there is one, otherwise what is chosen.
+        (self._list if self.chosen() else self.automatic).setFocus()
 
     # -- editing ---------------------------------------------------------------
 
@@ -321,10 +349,16 @@ class DraftRelaysSheet(AssistantWindow):
         self._update()
 
     def _use_usual_relays(self) -> None:
-        """Like Restore Defaults: the form changes, Save makes it so."""
+        """Automatic is chosen: the form changes, Save makes it so."""
         self._list.clear()
         self._show_usual_relays()
         self._update()
+
+    def _field_to_start(self) -> None:
+        """Relays of one's own are chosen: the first one can be typed."""
+        self._update()
+        if not self.chosen():
+            self._field.setFocus()
 
     # -- the usual relays ------------------------------------------------------
 
@@ -441,7 +475,7 @@ class DraftRelaysSheet(AssistantWindow):
         elif step in (READING_DRAFTS, SAVING_LIST):
             self._busy_label.setText(
                 _("Reading your drafts…") if step == READING_DRAFTS
-                else _("Saving. Approve the request in your signer app if it asks…"))
+                else _("Saving. Approve the request in your key app if it asks…"))
             self._progress.setRange(0, 0)
         if step == SAVING_LIST:
             self._list_saving = True
@@ -491,9 +525,9 @@ class DraftRelaysSheet(AssistantWindow):
                       "Anyway to leave the older ones kept only there behind."),
                     ", ".join(move.unpaged))
         if move.unreadable:
-            return (_("Some relays being left didn’t give your drafts back: approve signing "
-                      "in to them if your signer app asks, then try again, or choose other "
-                      "relays."), ", ".join(move.unreadable))
+            return (_("Some relays being left didn’t give your drafts back: approve "
+                      "signing in to them if your key app asks, then try again, or choose "
+                      "other relays."), ", ".join(move.unreadable))
         if move.not_moved and move.refused:
             return (_("The relays your drafts would move to turned some of them down: choose "
                       "other relays and try again."), "")
@@ -549,6 +583,9 @@ class DraftRelaysSheet(AssistantWindow):
         # will be after Save (not as if it were so already).
         self._summary.setText(self._summary_text())
         self._summary.setVisible(known)
+        self.automatic.setEnabled(editing)
+        self.own.setEnabled(editing)
+        self._own_relays.setVisible(known and self.own.isChecked())
         self._list.setEnabled(editing)
         self._field.setEnabled(editing)
         self._add.setEnabled(editing and bool(self._field.text().strip()))
@@ -580,12 +617,9 @@ class DraftRelaysSheet(AssistantWindow):
             return [("cancel", _("Cancel"), NORMAL, self.reject, True),
                     ("retry", _("Try Again"), DEFAULT, self._read_list, True)]
         editing = self._state == EDITING
-        if self._offers_save_anyway():
-            leading = ("anyway", _("Save Anyway"), LEADING, self._save_anyway, True)
-        else:
-            leading = ("usual", _("Use My Usual Relays"), LEADING, self._use_usual_relays,
-                       editing and bool(self.chosen()))
-        return [leading,
+        anyway = ([("anyway", _("Save Anyway"), LEADING, self._save_anyway, True)]
+                  if self._offers_save_anyway() else [])
+        return [*anyway,
                 ("cancel", _("Cancel"), NORMAL, self.reject, self._can_cancel()),
                 ("save", _("Save"), DEFAULT, self._save, editing and self._changed())]
 

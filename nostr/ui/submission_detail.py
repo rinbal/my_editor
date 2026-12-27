@@ -162,8 +162,8 @@ class SubmissionDetail(QWidget):
         self.back = QToolButton()
         self.back.setObjectName("submission_back")
         self.back.installEventFilter(self)      # its focus ring, by how the focus came
-        self.back.setText("‹ " + _("Submissions"))
-        self.back.setAccessibleName(_("Back to Submissions"))
+        self.back.setText("‹ " + _("Submitted"))
+        self.back.setAccessibleName(_("Back to the List"))
         self.back.setAutoRaise(True)
         self.back.clicked.connect(self.back_requested)
         self.info_button = QToolButton()

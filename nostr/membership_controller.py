@@ -252,7 +252,7 @@ class MembershipController(QObject):
         return window if window is not None and window.isVisible() else None
 
     def open_window(self) -> None:
-        """Nostr > EINUNDZWANZIG Membership: join, pay, or see what's active.
+        """Publish > EINUNDZWANZIG Membership: join, pay, or see what's active.
 
         Not modal, so paying from a phone never locks the editor. Opening
         it signs nothing; the window asks the signer only when the person
@@ -329,7 +329,7 @@ class MembershipController(QObject):
 
     def _follow_identity(self) -> None:
         """An open window speaks for the active account, whichever way that
-        account arrived (the window's own Connect Signer, the Nostr menu,
+        account arrived (the window's own Connect Signer, the Publish menu,
         the account chip)."""
         window = self._visible_window()
         if window is None:

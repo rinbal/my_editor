@@ -39,7 +39,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytest import MonkeyPatch
 import theme
-from tests.test_imports_window import controller_for, fill, ImportsWindow
+from nostr.ui.imports_tab import ImportsTab
+from tests.test_imports_tab import controller_for, fill
 from tests.test_publish_sheets import article
 from tests.test_drafts_panel import healthy_store, make_profile
 from tests.test_media_library import FakeLoader, FakeStore, media
@@ -126,7 +127,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
         folder.mkdir()
         controller = controller_for(folder)
         fill(controller)
-        imports = ImportsWindow(controller, load_settings=lambda: {}, save_settings=lambda _: None)
+        imports = ImportsTab(controller)
         imports.apply_theme(dark)
         imports.resize(1180, 760)
         capture(imports, "imports", dark)
@@ -137,8 +138,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
                                 illustration(), "Ada Writer · 2 min read")
         capture(sheet, "publishing", dark)
         from tests.window_fixture import make_window
-        from nostr.ui.save_destination_dialog import SaveDestination
-        from main_window import DRAFTS_PANEL
+        from main_window import DRAFTS_PANEL, DraftBinding
         shell = make_window(folder / "workspace", patch, settings_values={"appearance": "dark" if dark else "light"})
         shell._set_theme(dark)
         editor = shell.current_editor()
@@ -146,7 +146,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
                        "<p>A quiet space to collect ideas, revise a paragraph, and keep something worth returning to.</p>")
         shell.tabs.setTabText(shell._editor_widget_index(editor), "Personal journal")
         draft = shell.new_tab()
-        draft._save_destination = SaveDestination.NOSTR_DRAFT
+        draft._draft_binding = DraftBinding(identifier="notes", inner_kind=1)
         draft.setPlainText("Notes for tomorrow")
         shell.tabs.setTabText(shell._editor_widget_index(draft), "Notes for tomorrow")
         shell.tabs.setCurrentIndex(shell._editor_widget_index(editor))
@@ -182,10 +182,8 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
         if args.extended:
             from tests.test_publish_sheets import note
             capture(note(folder, content="A small thought worth sharing. What did you notice today?", is_dark=dark), "publish-note", dark)
-            from nostr.ui.save_destination_dialog import SaveDestinationDialog
+            from nostr.ui.save_destination_dialog import SaveDestination, SaveDestinationDialog
             capture(SaveDestinationDialog(is_dark=dark, default=SaveDestination.NOSTR_DRAFT), "save-destination", dark)
-            from nostr.ui.stash_kind_dialog import StashKindDialog
-            capture(StashKindDialog(is_dark=dark), "save-draft", dark)
             from nostr.ui.profile_window import ProfileWindow
             from tests.test_profile_window import found
             profile = ProfileWindow(read=lambda done: done(found(display_name="Ada Writer", name="ada",
@@ -197,7 +195,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
             from nostr.ui.connect_dialog import ConnectDialog
             capture(ConnectDialog(FakePool(), ProfileStore(folder / "connect.json"), is_dark=dark), "connect", dark)
             from nostr.ui.account_windows import BackupAccountWindow, CreateAccountWindow, RestoreAccountWindow
-            capture(CreateAccountWindow(store=None, vault=None, connect_signer=lambda *args, **kw: None, is_dark=dark), "create-account", dark)
+            capture(CreateAccountWindow(store=None, vault=None, is_dark=dark), "create-account", dark)
             capture(RestoreAccountWindow(store=None, vault=None, is_dark=dark), "restore-account", dark)
             capture(BackupAccountWindow(secret=b"\x01" * 32, is_dark=dark), "backup-account", dark)
             from nostr.ui.cover_crop_dialog import CoverCropDialog
@@ -212,9 +210,8 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
             reader.apply_theme(dark)
             reader.set_image(illustration())
             capture(reader, "reader", dark)
-            from nostr.ui.imports_sheets import FollowSheet, FileSheet, LinkSheet
-            for name, cls in (("follow-source", FollowSheet), ("import-file", FileSheet), ("import-link", LinkSheet)):
-                capture(cls(controller, dark=dark), name, dark)
+            from nostr.ui.imports_sheets import ImportSheet
+            capture(ImportSheet(controller, dark=dark), "import-question", dark)
             from nostr.ui.imports_actions import OptionsPopover
             options = OptionsPopover()
             options.show_choices(copy=True, full=None, has_images=True)
@@ -245,7 +242,7 @@ with tempfile.TemporaryDirectory(prefix="night-violet-fixture-") as temp, Monkey
             capture(review, "review-images", dark)
             from nostr.ui.imports_source_settings import SourceSettingsSheet
             from nostr.imports.feed_list import source_key
-            from tests.test_imports_window import JOURNAL
+            from tests.test_imports_tab import JOURNAL
             capture(SourceSettingsSheet(controller, source_key(JOURNAL), dark=dark), "source-settings", dark)
             from nostr.ui.imports_activity import JobCard
             from tests.test_imports_progress import job, row

@@ -23,6 +23,7 @@ from editor_header import EditorHeader
 from ..article_details import ArticleDetails
 from ..blossom.store import MediaStore
 from .article_header import ArticleHeader
+from .cover_field import OwnCovers
 
 
 class ArticleHeaders(QObject):
@@ -43,7 +44,8 @@ class ArticleHeaders(QObject):
                  article_now: Callable[[object], Tuple[str, object]],
                  choose_cover: Callable[[object], None],
                  show_readiness: Callable[[object], None] = lambda ed: None,
-                 media_store: Optional[MediaStore] = None, is_dark: bool = False,
+                 media_store: Optional[MediaStore] = None,
+                 own_covers: Optional[OwnCovers] = None, is_dark: bool = False,
                  parent: Optional[QObject] = None) -> None:
         super().__init__(parent)
         self._wanted = wanted
@@ -53,6 +55,7 @@ class ArticleHeaders(QObject):
         self._choose_cover = choose_cover
         self._show_readiness = show_readiness
         self._media_store = media_store
+        self._own_covers = own_covers
         self._is_dark = is_dark
 
     @staticmethod
@@ -89,6 +92,22 @@ class ArticleHeaders(QObject):
             header.set_derived_title(title)
             header.show_readiness(result)
 
+    def show_public(self, ed, public: bool) -> None:
+        """Whether readers see ``ed``'s article as it is now."""
+        if ed is None:
+            return
+        ed._article_is_public = public
+        header = self.header_of(ed)
+        if header is not None:
+            header.show_public(public)
+
+    def show_own_cover(self, ed) -> None:
+        """A private cover came from the media servers, or did not: the
+        head of ``ed``'s article shows its own as it is now."""
+        header = self.header_of(ed)
+        if header is not None:
+            header.show_own()
+
     def set_dark(self, is_dark: bool, editors) -> None:
         self._is_dark = is_dark
         for ed in editors:
@@ -97,7 +116,9 @@ class ArticleHeaders(QObject):
                 header.set_dark(is_dark)
 
     def _make(self, ed) -> ArticleHeader:
-        header = ArticleHeader(media_store=self._media_store, is_dark=self._is_dark)
+        header = ArticleHeader(media_store=self._media_store, own_covers=self._own_covers,
+                               is_dark=self._is_dark)
+        header.show_public(getattr(ed, "_article_is_public", False))
         header.edited.connect(lambda title, summary, e=ed: self._set_details(
             e, self._details_of(e).with_changes(title=title, summary=summary)))
         header.cover_removed.connect(lambda e=ed: self._set_details(

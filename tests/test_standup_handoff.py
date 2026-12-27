@@ -73,13 +73,13 @@ NOT_SENT = Failure(failures.CHECK_CONNECTION, Step.SIGNING, title=words.NOT_SUBM
      ("Bild wird hochgeladen …", "Verschlüsselt, auf deinen Medienserver.")),
     (Progress(Step.UPLOADING, pictures=2),
      ("Bilder werden hochgeladen …", "Verschlüsselt, auf deinen Medienserver.")),
-    (Progress(Step.RECORDING), ("Warten auf deine Signer-App.", "Bestätige dort die Anfrage.")),
-    (Progress(Step.SIGNING), ("Warten auf deine Signer-App.", "Bestätige dort die Anfrage.")),
+    (Progress(Step.RECORDING), ("Warten auf deine Schlüssel-App.", "Bestätige dort die Anfrage.")),
+    (Progress(Step.SIGNING), ("Warten auf deine Schlüssel-App.", "Bestätige dort die Anfrage.")),
     (Progress(Step.SENDING), ("Wird an Einundzwanzig Magazin gesendet …", "")),
     (Progress(Step.CHECKING), ("Noch nicht bestätigt. Wird geprüft …",
                                "Du kannst das Fenster schließen, MyEditor prüft weiter.")),
     (Progress(Step.SUBMITTED), ("Eingereicht",
-                                "Antworten der Redaktion siehst du unter Einreichungen.")),
+                                "Antworten der Redaktion siehst du unter „Eingereicht“.")),
     (Progress(Step.FAILED, failure=NOT_SENT),
      ("Dein Artikel wurde nicht eingereicht",
       "Prüfe deine Internetverbindung und versuche es erneut.")),
@@ -232,9 +232,9 @@ def test_every_state_is_announced_once(view, monkeypatch):
     view.show_progress(Progress(Step.SIGNING))
     view.show_progress(Progress(Step.SUBMITTED))
     assert said == ["Uploading picture… Encrypted, to your media server.",
-                    "Waiting for your signer app. Confirm the request there.",
-                    "Submitted. The server confirmed receipt. "
-                    "You see the editorial team’s answers under Submissions."]
+                    "Waiting for your key app. Confirm the request there.",
+                    "Submitted. The server confirmed receipt. You see the editorial team’s "
+                    "answers under Submitted."]
 
 
 def test_the_bar_shows_only_while_pictures_upload(view):
@@ -546,7 +546,7 @@ def test_an_account_whose_key_is_kept_here_is_never_told_to_wait_for_a_signer_ap
     assert standup_handoff.message_words(signing, 0.0, signer_app=False) == (
         "Deine Nachricht wird gesendet …", "")
     assert standup_handoff.message_words(signing, 0.0) == (
-        "Warten auf deine Signer-App: Bestätige dort deine Nachricht.", "")
+        "Warten auf deine Schlüssel-App: Bestätige dort deine Nachricht.", "")
     view.set_work(title="T", cover=standup_handoff.QPixmap(), publication=PUBLICATION,
                   logo=standup_handoff.QPixmap(), signer_app=False)
     view.show_progress(Progress(Step.SIGNING))

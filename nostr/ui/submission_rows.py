@@ -7,8 +7,9 @@ of :mod:`.submissions_view`).
 Erledigt disclosure, or a submission (its cover, its title on up to two
 lines, one status word with what follows it, its age at the trailing
 edge, a dot when something is unread). :class:`Rows` is the list's
-model; a section's title cannot be selected, the disclosure and the
-submissions can. :class:`RowDelegate` draws them as the panel's other
+model; only submissions can be selected, and the disclosure is the
+panel's line of a section that opens (post_list.Fold, fold_lines.py).
+:class:`RowDelegate` draws them as the panel's other
 lists draw theirs (post_list.py): the same gutter, the same rounded
 selection, the keyboard's place while nothing is selected. Whose turn
 it is shows in the word's weight as well as its place; unread in a dot
@@ -21,7 +22,7 @@ from typing import List, NamedTuple, Optional
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QTextLayout, QTextOption,
+    QColor, QFont, QFontMetrics, QPainter, QPainterPath, QTextLayout, QTextOption,
 )
 from PySide6.QtWidgets import QAbstractItemView, QStyle, QStyledItemDelegate
 
@@ -31,7 +32,10 @@ from . import appearance
 from .drafts_common import (
     LIST_GUTTER, ROW_LINE_GAP, ROW_PAD_V, THEME_TOKENS, secondary_font, title_font,
 )
-from .post_list import SELECTION_INSET, SELECTION_RADIUS, section_font, section_height
+from .post_list import (
+    ROW_ROLE, SELECTION_INSET, SELECTION_RADIUS, Fold, fold_height, paint_fold,
+    paint_keyboard_place, paint_section_title, section_height,
+)
 from .submission_cover import cover_pixmap
 
 ITEM_ROLE = Qt.ItemDataRole.UserRole + 41
@@ -55,7 +59,7 @@ class Item(NamedTuple):
     turn: bool = False
     work: str = "article"
     cover: Optional[bytes] = None
-    open: bool = False          # the disclosure: whether Erledigt shows its rows
+    fold: Optional[Fold] = None     # the disclosure: Erledigt's line
     quiet: bool = False         # not sent, not confirmed: the title leans
     # ``rest`` without the sender's name, for a row too narrow for both
     # (RG-M3-b 12): the message itself is what is new.
@@ -63,6 +67,8 @@ class Item(NamedTuple):
 
     @property
     def spoken(self) -> str:
+        if self.fold is not None:
+            return self.fold.spoken
         if self.kind != "row":
             return self.title
         return ", ".join(part for part in (self.title, self.word, self.rest, self.age,
@@ -86,6 +92,8 @@ class Rows(QAbstractListModel):
         item = self.items[index.row()]
         if item.kind == "header":
             return Qt.ItemFlag.NoItemFlags
+        if item.kind == "done":
+            return Qt.ItemFlag.ItemIsEnabled
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -94,6 +102,8 @@ class Rows(QAbstractListModel):
         item = self.items[index.row()]
         if role == ITEM_ROLE:
             return item
+        if role == ROW_ROLE:
+            return item.fold
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
             return item.spoken
         return None
@@ -149,7 +159,7 @@ class RowDelegate(QStyledItemDelegate):
     def sizeHint(self, option, index) -> QSize:  # noqa: N802, Qt's name
         item = index.data(ITEM_ROLE)
         if isinstance(item, Item) and item.kind != "row":
-            return QSize(0, section_height() + (6 if item.kind == "done" else 0))
+            return QSize(0, section_height() if item.fold is None else fold_height(item.fold))
         return QSize(0, self.row_height())
 
     def paint(self, painter: QPainter, option, index: QModelIndex) -> None:
@@ -157,65 +167,31 @@ class RowDelegate(QStyledItemDelegate):
         if not isinstance(item, Item):
             return
         tokens = THEME_TOKENS[self._dark]
+        rect = option.rect
+        here = bool(option.state & QStyle.StateFlag.State_HasFocus)
+        if item.fold is not None:
+            paint_fold(painter, rect, item.fold, focused=here, dark=self._dark)
+            return
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rect = option.rect
         selected = bool(option.state & QStyle.StateFlag.State_Selected)
         focused = self._view.hasFocus()
-        if selected and item.kind != "header":
+        if selected:
             shape = QPainterPath()
             shape.addRoundedRect(QRectF(rect).adjusted(SELECTION_INSET, 0.5, -SELECTION_INSET,
                                                        -0.5), SELECTION_RADIUS, SELECTION_RADIUS)
             painter.fillPath(shape, appearance.gradient(self._dark, QRectF(rect)) if focused
                              else QColor(appearance.roles(self._dark).soft))
-        on_accent = selected and focused and item.kind != "header"
+        on_accent = selected and focused
         strong = QColor("#FFFFFF") if on_accent else QColor(tokens["row_fg"])
         muted = QColor("#FFFFFF") if on_accent else QColor(tokens["muted"])
         if item.kind == "row":
             self._paint_row(painter, rect, item, strong, muted, on_accent)
         else:
-            self._paint_section(painter, rect, item, muted)
-        if (option.state & QStyle.StateFlag.State_HasFocus) and not selected \
-                and item.kind != "header":
-            painter.setPen(QPen(QColor(tokens["accent"]), 1))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(QRectF(rect).adjusted(SELECTION_INSET + 0.5, 1.0,
-                                                          -SELECTION_INSET - 0.5, -1.0),
-                                    SELECTION_RADIUS, SELECTION_RADIUS)
+            paint_section_title(painter, rect, item.title, muted)
+        if here and not selected and item.kind != "header":
+            paint_keyboard_place(painter, rect, self._dark)
         painter.restore()
-
-    def _paint_section(self, painter, rect: QRect, item: Item, muted: QColor) -> None:
-        font = section_font()
-        metrics = QFontMetrics(font)
-        painter.setFont(font)
-        painter.setPen(muted)
-        box = QRect(rect.left() + LIST_GUTTER, rect.bottom() - metrics.height() - 2,
-                    max(0, rect.width() - 2 * LIST_GUTTER), metrics.height())
-        if item.kind == "done":
-            # The disclosure's chevron, drawn: one shape, turned down when
-            # it is open (the letters › and ⌄ differ in size and height).
-            arm = metrics.capHeight() * 0.36
-            x, y = box.left() + arm + 1.0, box.center().y() + 1.0
-            chevron = QPainterPath()
-            if item.open:
-                chevron.moveTo(x - arm, y - arm / 2)
-                chevron.lineTo(x, y + arm / 2)
-                chevron.lineTo(x + arm, y - arm / 2)
-            else:
-                chevron.moveTo(x - arm / 2, y - arm)
-                chevron.lineTo(x + arm / 2, y)
-                chevron.lineTo(x - arm / 2, y + arm)
-            pen = QPen(muted, 1.6)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            painter.setPen(pen)
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawPath(chevron)
-            painter.setPen(muted)
-            box.setLeft(box.left() + round(2 * arm) + 7)
-        painter.drawText(box, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-                         metrics.elidedText(item.title, Qt.TextElideMode.ElideRight,
-                                            box.width()))
 
     def _paint_row(self, painter, rect: QRect, item: Item, strong: QColor, muted: QColor,
                    on_accent: bool) -> None:

@@ -367,8 +367,8 @@ def test_the_window_says_once_who_can_see_its_files(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
     line = "Anyone with the link can see the files you add here."
     assert world.dialog._status.text() == line
-    assert world.dialog._empty_text.text() == (
-        "Images, videos, audio and files you add appear here. Anyone with the link can see them.")
+    assert world.dialog._empty_view.title.text() == "Your pictures and files live here"
+    assert world.dialog._empty_view.line.text() == "Ready to use in all your texts."
     world.dialog._say("“Garden.jpg” is no longer shared.")
     assert world.dialog._status.text() == "“Garden.jpg” is no longer shared."
     world.dialog._status_timer.timeout.emit()
@@ -415,35 +415,35 @@ def test_search_and_name_order(tmp_path, monkeypatch):
     assert names(world) == ["Mango.png"]
     world.dialog._search.setText("nothing like it")
     assert world.dialog._stack.currentWidget() is world.dialog._empty
-    assert world.dialog._empty_text.text() == "No items match “nothing like it”."
+    assert world.dialog._empty_view.title.text() == "No Results for “nothing like it”"
 
 
-def test_an_empty_library_says_one_sentence_and_offers_add(tmp_path, monkeypatch):
+def test_an_empty_library_says_little_and_offers_add(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
-    assert world.dialog._empty_text.text() == (
-        "Images, videos, audio and files you add appear here. Anyone with the link can see them.")
-    assert world.dialog._empty_button.text() == "Add…"
+    assert world.dialog._empty_view.title.text() == "Your pictures and files live here"
+    assert world.dialog._empty_view.line.text() == "Ready to use in all your texts."
+    assert world.dialog._empty_view.button.text() == "Add…"
 
 
 def test_a_loading_library_says_so(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
     world.store.fetch_started.emit()
-    assert world.dialog._empty_text.text() == "Loading…"
-    assert world.dialog._empty_button.isHidden()
+    assert world.dialog._empty_view.line.text() == "Loading…"
+    assert world.dialog._empty_view.button.isHidden()
 
 
 def test_a_library_that_could_not_be_listed_says_why_and_offers_try_again(tmp_path, monkeypatch):
     world = build(tmp_path, monkeypatch)
     world.store.fetch_error.emit("NETWORK_UNAVAILABLE")
-    assert world.dialog._empty_text.text() == (
+    assert world.dialog._empty_view.line.text() == (
         "Couldn’t reach your media servers: check your internet connection and try again.")
-    assert world.dialog._empty_button.text() == "Try Again"
-    world.dialog._empty_button.click()
+    assert world.dialog._empty_view.button.text() == "Try Again"
+    world.dialog._empty_view.button.click()
     assert ("fetch", True) in world.store.calls
 
     world = build(tmp_path, monkeypatch)
     world.store.fetch_error.emit("SIGNER_REJECTED")
-    assert "signer app" in world.dialog._empty_text.text()
+    assert "key app" in world.dialog._empty_view.line.text()
 
 
 def test_thumbnails_are_asked_for_as_tiles_come_into_view(tmp_path, monkeypatch):
@@ -758,8 +758,7 @@ def test_a_file_nobody_could_check_is_not_inserted_and_it_says_why(tmp_path, mon
     assert not world.dialog._insert_button.isEnabled()
     assert not world.dialog._pick_notice.isHidden()
     assert world.dialog._pick_notice_text.text() == (
-        "This image can’t be used until your signer app lets MyEditor check whether "
-        "it is private.")
+        "This image can’t be used until your key app lets MyEditor check whether it is private.")
     press(world.grid, Qt.Key.Key_Return)
     assert picked == []
     world.dialog._pick_notice_button.click()
@@ -1367,14 +1366,14 @@ def test_submission_files_are_apart_never_offered_and_deleting_one_warns(tmp_pat
     combo = world.dialog._filter_combo
     combo.setCurrentIndex(combo.findData("submission"))
     assert [(tile.key, tile.name) for tile in tiles(world)] == [
-        (sealed_sha, "Encrypted file of a submission")]
+        (sealed_sha, "Encrypted file")]
     select(world, sealed_sha)
     assert not world.dialog._can_insert() and world.dialog._link_of(tiles(world)[0]) == ""
     alert, shown = fake_alert(click="Cancel")
     monkeypatch.setattr(alerts, "Alert", alert)
     world.dialog._delete()
-    assert shown[0].message == ("The editorial team can no longer open this file of your "
-                                "submission. You can’t undo this action.")
+    assert shown[0].message == ("If it belongs to one of your drafts or submissions, that can "
+                                "no longer show it. You can’t undo this action.")
     picker = build(tmp_path, monkeypatch, store, pick=True)
     assert picker.dialog._filter_combo.findData("submission") == -1
     assert [tile.key for tile in tiles(picker)] == [picture_sha]      # never insertable
@@ -1428,8 +1427,8 @@ def test_on_another_computer_a_submission_file_is_told_before_it_is_offered(tmp_
     alert, shown = fake_alert(click="Cancel")
     monkeypatch.setattr(alerts, "Alert", alert)
     world.dialog._delete()
-    assert shown[-1].message == ("If this is a file of one of your submissions, the editorial "
-                                 "team can no longer open it. You can’t undo this action.")
+    assert shown[-1].message == ("If it belongs to one of your drafts or submissions, that can "
+                                 "no longer show it. You can’t undo this action.")
     nam.settle()
     QApplication.processEvents()                     # laid out again on the next turn
     # Eight bytes asked for, by range, once: then it is in its own group.
@@ -1437,7 +1436,7 @@ def test_on_another_computer_a_submission_file_is_told_before_it_is_offered(tmp_
     assert store.is_submission_file(sha) and tiles(world) == []
     combo = world.dialog._filter_combo
     combo.setCurrentIndex(combo.findData("submission"))
-    assert [(t.key, t.name) for t in tiles(world)] == [(sha, "Encrypted file of a submission")]
+    assert [(t.key, t.name) for t in tiles(world)] == [(sha, "Encrypted file")]
 
 
 def test_on_another_computer_a_plain_byte_stream_is_offered_once_told(tmp_path, monkeypatch):

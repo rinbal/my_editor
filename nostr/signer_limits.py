@@ -80,22 +80,22 @@ NAMED_CAPS: Mapping[str, int] = {"wss://relay.nip46.com": 65_536}
 # away from it, so it says which one. With the account's key also kept on
 # this computer, the words offer it (contract 12.5): signed or encrypted
 # with it here, the signer app's limit does not apply.
-_CONNECTION_SIGN = N_("The connection to your signer app carries only short messages: "
-                      "shorten this text or split it into parts.")
-_CONNECTION_SIGN_HERE = N_("The connection to your signer app carries only short messages: "
+_CONNECTION_SIGN = N_("The connection to your key app carries only short messages: shorten "
+                      "this text or split it into parts.")
+_CONNECTION_SIGN_HERE = N_("The connection to your key app carries only short messages: "
                            "shorten this text, or sign it with your key kept on this "
                            "computer.")
-_TOO_LONG_SIGN = N_("This is too long to be signed through your signer app: shorten it or "
+_TOO_LONG_SIGN = N_("This is too long to be signed through your key app: shorten it or "
                     "split it into parts.")
-_TOO_LONG_SIGN_HERE = N_("This is too long to be signed through your signer app: shorten it, "
+_TOO_LONG_SIGN_HERE = N_("This is too long to be signed through your key app: shorten it, "
                          "or sign it with your key kept on this computer.")
-_CONNECTION_DRAFT = N_("The connection to your signer app carries only short messages: "
-                       "split this draft into smaller ones or publish it directly.")
+_CONNECTION_DRAFT = N_("The connection to your key app carries only short messages: split "
+                       "this draft into smaller ones or publish it directly.")
 # Too long to encrypt there, or to be handed back once encrypted (its
 # quotes and line breaks escaped in the answer): either way, too long.
-_TOO_LONG_DRAFT_APP = N_("Your signer app can’t carry a draft this long: split it into "
+_TOO_LONG_DRAFT_APP = N_("Your key app can’t carry a draft this long: split it into "
                          "smaller drafts or publish it directly.")
-_DRAFT_HERE = N_("Your signer app can’t carry a draft this long: split it into smaller "
+_DRAFT_HERE = N_("Your key app can’t carry a draft this long: split it into smaller "
                  "drafts, or save it with your key kept on this computer.")
 _TOO_LONG_DRAFT = N_("This draft is too long to be encrypted: split it into smaller drafts "
                      "or publish it directly.")

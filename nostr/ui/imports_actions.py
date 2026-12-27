@@ -1,17 +1,18 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What the Imports window does with the posts chosen: the action bar
-under the list and its Options popover.
+"""What the Import tab does with the posts chosen: the action bar at its
+foot and its Options popover.
 
-    [Skip]  [Options...]  [Create 3 Drafts]
+    Options...                           [Skip]  [Add 3 as Drafts]
     Imported drafts you don't change are removed after 90 days. Your
     signer app may ask up to 6 times, twice for each draft and once for
     each image. Keep it open until this finishes.
 
 The actions apply to the checked posts, or to the open one when none is
-checked (Mail's rule, workspace.targets). Create is the prominent button
-at the trailing edge; the buttons wrap onto a second row rather than
-widen the list (flow_layout.py). The line under them says, before
+checked (Mail's rule, workspace.targets). Add as Drafts is the prominent
+button at the trailing edge, Options a quiet link at the leading one; the
+buttons wrap onto a second row rather than widen the tab
+(flow_layout.py). The line under them says, before
 anything is made, what will happen: how long an imported draft is kept
 (the owner's decision Q-11, said once, here) and, for a signer app, how
 often it may ask.
@@ -31,6 +32,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QVBoxLayout,
@@ -40,7 +42,7 @@ from PySide6.QtWidgets import (
 from i18n import _, ngettext
 import theme
 from . import appearance
-
+from .assistant import link_button
 from .flow_layout import FlowLayout
 
 EXPIRY_NOTE = _("Imported drafts you don't change are removed after 90 days.")
@@ -52,16 +54,16 @@ FULL_TEXT = "fetch_full_text"
 
 def create_label(count: int) -> str:
     if count <= 1:
-        return _("Create Draft")
-    return ngettext("Create {count} Draft", "Create {count} Drafts", count).format(count=count)
+        return _("Add as Draft")
+    return ngettext("Add {count} as Draft", "Add {count} as Drafts", count).format(count=count)
 
 
 def signer_note(prompts: int) -> str:
     if prompts <= 0:
         return ""
     # The glossary's words (docs/develop/translating.md): a signer app.
-    return ngettext("Your signer app may ask once. Keep it open until this finishes.",
-                    "Your signer app may ask up to {count} times, twice for each draft and "
+    return ngettext("Your key app may ask once. Keep it open until this finishes.",
+                    "Your key app may ask up to {count} times, twice for each draft and "
                     "once for each image. Keep it open until this finishes.",
                     prompts).format(count=prompts)
 
@@ -77,12 +79,12 @@ class _Note(QLabel):
 
 
 class ActionBar(QWidget):
-    """Skip, Options and Create, with what will happen under them.
+    """Options, Skip and Add as Drafts, with what will happen under them.
 
     Signals:
       skip_clicked()      Skip (or Restore, in the Skipped list)
       options_clicked()   Options...
-      create_clicked()    Create N Drafts
+      create_clicked()    Add N as Drafts
     """
 
     skip_clicked = Signal()
@@ -100,17 +102,19 @@ class ActionBar(QWidget):
         self.skip = QPushButton(_("Skip"))
         self.skip.setObjectName("imports_skip")
         self.skip.clicked.connect(self.skip_clicked)
-        self.options = QPushButton(_("Options…"))
-        self.options.setObjectName("imports_options")
+        self.options = link_button(_("Options…"), self.options_clicked)
         self.options.setToolTip(_("Copy images, fetch the full article"))
-        self.options.clicked.connect(self.options_clicked)
         self.create = QPushButton(create_label(1))
         self.create.setObjectName("imports_create")
         self.create.clicked.connect(self.create_clicked)
-        for button in (self.skip, self.options, self.create):
+        for button in (self.skip, self.create):
             button.setAutoDefault(False)
             self.row.addWidget(button)
-        column.addLayout(self.row)
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        row.addWidget(self.options)
+        row.addLayout(self.row, 1)
+        column.addLayout(row)
         self.note = _Note(EXPIRY_NOTE)
         column.addWidget(self.note)
 
@@ -167,7 +171,7 @@ class OptionsPopover(QFrame):
         column.addWidget(self.full)
         column.addWidget(_Note(_("Uses the whole article when the feed only has a summary."),
                                "imports_hint"))
-        self.mixed = _Note(_("These posts come from sources with different settings. What "
+        self.mixed = _Note(_("These posts come from websites with different settings. What "
                              "you choose here applies to all of them, this time."),
                            "imports_hint")
         column.addSpacing(4)

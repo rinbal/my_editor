@@ -86,13 +86,13 @@ def test_about_half_of_all_keys_are_no_public_key_and_a_real_one_passes():
 
 
 @pytest.mark.parametrize("reason, words", [
-    ("timed out waiting for signer", "Your signer app didn’t answer: open it and try again."),
+    ("timed out waiting for signer", "Your key app didn’t answer: open it and try again."),
     ("could not deliver request to any relay (x)",
-     "Your signer app didn’t answer: open it and try again."),
-    ("user rejected", "Your signer app declined the request: allow it there and try again."),
-    ("Unknown client", "Your signer app declined the request:"),
-    ("not allowed", "Your signer app declined the request:"),
-    ("unauthorized", "Your signer app declined the request:"),
+     "Your key app didn’t answer: open it and try again."),
+    ("user rejected", "Your key app declined the request: allow it there and try again."),
+    ("Unknown client", "Your key app declined the request:"),
+    ("not allowed", "Your key app declined the request:"),
+    ("unauthorized", "Your key app declined the request:"),
     ("secret did not match (possible spoof attempt)",
      "The answer was meant for another connection: try again."),
     ("", "The connection didn’t work: try again, or connect another way."),
@@ -107,15 +107,15 @@ def test_a_pairing_that_did_not_work_is_one_plain_sentence(reason, words):
 
 
 @pytest.mark.parametrize("reason, words", [
-    ("timed out waiting for signer", "Your signer app didn’t answer: open it and try again."),
+    ("timed out waiting for signer", "Your key app didn’t answer: open it and try again."),
     ("could not deliver request to any relay (wss://a: blocked)",
-     "Your signer app didn’t answer: open it and try again."),
-    ("not connected", "Your signer app didn’t answer: open it and try again."),
-    ("dropped from session pool", "Your signer app didn’t answer: open it and try again."),
-    ("user rejected", "Your signer app declined the request: allow it there and try again."),
-    ("Permission denied by user", "Your signer app declined the request:"),
-    ("invalid event: 42", "Your signer app ran into a problem: open it and try again."),
-    ("", "Your signer app ran into a problem:"),
+     "Your key app didn’t answer: open it and try again."),
+    ("not connected", "Your key app didn’t answer: open it and try again."),
+    ("dropped from session pool", "Your key app didn’t answer: open it and try again."),
+    ("user rejected", "Your key app declined the request: allow it there and try again."),
+    ("Permission denied by user", "Your key app declined the request:"),
+    ("invalid event: 42", "Your key app ran into a problem: open it and try again."),
+    ("", "Your key app ran into a problem:"),
 ])
 def test_a_request_the_signer_did_not_do_is_one_plain_sentence(reason, words):
     # Lessons 36 and 26: the cause and what to do, never the reason itself.

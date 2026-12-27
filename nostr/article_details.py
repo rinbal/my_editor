@@ -48,6 +48,7 @@ import front_matter
 
 from . import refs
 from .article_publication import PUBLICATION_FIELD, ArticlePublication
+from .reach import fingerprint
 from .content_language import language_from_tags, language_tags, is_language_tag, normalize_language
 from .multilingual import PRIVATE_LINK_TAG, is_translation_tag
 from .bech32 import encode_nprofile, encode_npub
@@ -163,8 +164,18 @@ class ArticleDetails:
         author = event["pubkey"]
         details = cls.from_tags(event["tags"], signer=author)
         first = first_published or details.published_at or event["created_at"]
-        publication = ArticlePublication(author, details.identifier, first, event["id"])
+        publication = ArticlePublication(
+            author, details.identifier, first, event["id"], int(event["created_at"]),
+            details.fingerprint(str(event.get("content") or "")))
         return replace(details, published_at=first, publication=publication)
+
+    def fingerprint(self, content: str) -> str:
+        """What readers see of the article with ``content`` as its text
+        (reach.fingerprint)."""
+        return fingerprint(content, title=self.title, summary=self.summary, image=self.image,
+                           hashtags=self.hashtags, language=self.language,
+                           people=[pubkey for pubkey, _hint in self.coauthors],
+                           shares=self.zaps)
 
     def publication_for(self, author: str, identifier: str) -> Optional[ArticlePublication]:
         if self.publication and self.publication.matches(author, identifier):

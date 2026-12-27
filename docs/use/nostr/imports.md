@@ -1,46 +1,51 @@
-# Imports
+# Import posts
 
-Imports bring posts from elsewhere into private Nostr drafts: your own blog, a website you follow, an export file or a single link. Nothing is published until you publish a draft yourself.
+Bring your blog along: posts from a website, an export file or a single link become private drafts. Nothing is published until you publish a draft yourself.
 
-Open **Nostr > Imports…** (**⇧⌘N** / **Ctrl+Shift+N**), or the **Imports** row at the top of the Drafts panel, which also says how many new posts wait.
+Choose **Publish > Import Posts…** (**⇧⌘N** / **Ctrl+Shift+N**). You don't need an account to look; MyEditor asks for your name when you add the first draft.
 
-## Add a source
+## Where are your posts?
 
-**Add** offers three ways:
+That is the one question. Type the address of your blog, or drop a file, and MyEditor finds out what it is:
 
-- **Follow a Website…**: paste an address. The site's home page or any article on it is enough; MyEditor finds the feed itself. Before anything is kept, it shows what it found: the site's name, how many posts there are and how new the newest is. While MyEditor is open, it checks the site for new posts, which appear in the **Inbox**. Posts that were already there wait in **Older Posts**.
-- **Import a File…**, or drop the file on the window: a WordPress, Ghost, Medium or Substack export, a feed file, a Markdown file, or a list of sources to follow (OPML).
-- **Import a Link…**: one post, thread, Nostr article or Markdown file, imported once.
+- **A website.** Its home page or any article on it is enough. MyEditor shows what it found, the name, how many posts and how new the newest is, and asks whether it is the right one. **Show new posts here too** keeps following it.
+- **A single post.** It opens at once. A thread, an article on Nostr or a Markdown file on the web works too.
+- **A file.** An export from WordPress, Ghost, Medium or Substack, a feed, a Markdown file, or a list of websites (OPML), dropped on the window or picked with **Choose File…**.
+
+**What Else Works** lists every kind of address, and how to get the export file from each service.
 
 ## Make drafts
 
-Check the posts you want, or open one, and click **Create Drafts** (it says how many, for example **Create 3 Drafts**; **⌘Return** / **Ctrl+Return**). **Options…** chooses whether pictures are copied to your media server, and whether the whole article is fetched when a feed gives only its start.
+The posts open in a tab of their own, beside your texts. The list is on the left; on the right you see how your draft will look.
+
+Check the posts you want, or open one, and click **Add as Draft** (it says how many, for example **Add 3 as Drafts**; **⌘Return** / **Ctrl+Return**). They arrive in the Drafts panel beside the tab, under **Imported**. **Options…** chooses whether pictures are copied to your media server, and whether the whole article is fetched when the website gives only its start.
 
 Each draft keeps the post's title, summary, cover, hashtags and original date, and ends with a line naming where it was first published. Pictures, videos and code blocks come along as the post shows them; buttons, forms and tracking pixels stay behind.
 
-**Skip** (or **Delete**) sets posts aside. **Undo** brings them back, and so does **Restore** in the Skipped list.
+**Skip** (or **Delete**) sets posts aside. **Undo** brings them back, and so does **Restore** in the **Skipped** list, which the name above the posts opens.
 
-Importing again never overwrites a draft: a post that already has a draft, an article, or was deleted, is left alone.
+If MyEditor is closed before an import is done, **Import Posts…** leads back to it: a line above the posts says how many are still to come, and **Resume** goes on.
 
-## Each source's settings
+Importing again never overwrites a draft: a post that already has a draft, an article, or was deleted, is left alone. An imported draft you never change is removed after 90 days; once you change and save it, it stays.
 
-Choose **Source Settings…** in a source's menu (the button beside it, or a right-click):
+## Your websites
 
-- Its name and address, and when it was last checked.
-- **Check for new posts automatically**. When it is off, the source is read only when you open it or choose **Check Now**.
-- Its defaults for new drafts: copy pictures, and fetch the whole article.
-- **Unsubscribe…** removes the source and its waiting posts. Drafts made from it stay.
+The websites you follow stand in the sidebar under **Websites**, below your folders. A number says how many new posts wait; click the website to see them. **Add Website…** adds another.
 
-**Add > Export Sources…** writes every source to an OPML file, which other feed readers import.
+While MyEditor is open, it looks for new posts. Right-click a website, or use the **…** menu above its posts:
 
-## New posts on the app icon
+- **Check Now** looks at once.
+- **Settings…** has its name, **Check for new posts automatically**, and what new drafts from it start with: pictures copied, the full article fetched.
+- **Stop Following…** removes the website and its waiting posts. Drafts made from it stay.
 
-**Nostr > Show New Posts on the App Icon** puts the number of waiting posts on MyEditor's icon, in the Dock, on the taskbar, or in a Linux launcher that shows counts. It is off until you turn it on. There are no other notifications.
+**Export List of Websites…** in the **…** menu above the posts writes all of them to an OPML file, which other feed readers import.
 
-## Shared with EINUNDZWANZIG STANDUP
+**Settings > Show their number on the app icon** puts the number of new posts on MyEditor's icon, in the Dock, on the taskbar, or in a Linux launcher that shows counts. It is off until you turn it on. There are no other notifications.
 
-Your list of sources is kept on your relays, encrypted to yourself, and is the same list EINUNDZWANZIG STANDUP uses. A source you follow in one app shows up in the other. Changes made in both are merged, so neither app overwrites the other.
+## The same list in EINUNDZWANZIG STANDUP
 
-## Kept on this computer
+Your list of websites is kept with your account, encrypted, so only you can read it. It is the same list EINUNDZWANZIG STANDUP uses: a website you follow in one app shows up in the other. Changes made in both are merged, so neither app overwrites the other.
 
-The Inbox is kept on this computer only, for your account. A waiting post keeps its text for 90 days at most, a skipped or imported one for 30 days. After that MyEditor keeps only its title and link, enough never to offer it as new again; **Open Original** reads it on its site.
+## What stays on this computer
+
+Waiting posts are kept on this computer only, for your account. A waiting post keeps its text for 90 days at most, a skipped or imported one for 30 days. After that MyEditor keeps only its title and link, enough never to offer it as new again; **View Original** reads it on its website. What you look at without an account is gone when you close the tab.

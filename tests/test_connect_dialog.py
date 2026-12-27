@@ -45,7 +45,7 @@ from nostr.ui import connect_dialog  # noqa: E402
 from nostr.ui.connect_dialog import ConnectDialog, bunker46_address  # noqa: E402
 
 PK = "ab" * 32
-NOT_CONNECTED = "Your signer app wasn’t connected"
+NOT_CONNECTED = "Your key app wasn’t connected"
 # A connection address whose key is a public key (the curve's generator).
 PASTED = "bunker://" + "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798" \
     + "?relay=wss://relay.example&secret=x"
@@ -200,14 +200,14 @@ def test_one_page_opens_on_the_code_for_a_phone_with_no_way_off(tmp_path):
     assert dialog.findChildren(QTabWidget) == []
     # Headed as the window is named, as on the chosen design.
     assert dialog.findChild(QLabel, "title").text() == dialog.windowTitle() == \
-        "Connect Signer App"
+        "Sign In with Your Phone"
     assert pool.subscriptions and not dialog._qr_label.pixmap().isNull()
     shown = shown_words(dialog)
     assert "Scan with your phone" in shown
     assert "Open Amber, Primal or Amethyst and scan the code." in shown
-    assert "Connect with Bunker46" in shown and "Open Signer App on This Computer" in shown
+    assert "Sign In with Bunker46" in shown and "Open App on This Computer" in shown
     labels = {button.text() for button in dialog.findChildren(QPushButton)}
-    assert "Create an Account" not in labels and "Restore from Backup" not in labels
+    assert "Set Up a New Account" not in labels and "Open a Backup File" not in labels
     dialog.reject()
     assert pool.subscriptions[0].closed and dialog._client is None
 
@@ -215,7 +215,7 @@ def test_one_page_opens_on_the_code_for_a_phone_with_no_way_off(tmp_path):
 def test_the_alternatives_are_offered_from_connect_signer(tmp_path):
     dialog = dialog_for(tmp_path)
     labels = {button.text() for button in dialog.findChildren(QPushButton)}
-    assert {"Create an Account", "Restore from Backup"} <= labels
+    assert {"Set Up a New Account", "Open a Backup File"} <= labels
 
 
 def test_a_paired_dialog_closes_its_channels_too(tmp_path):
@@ -236,7 +236,7 @@ def test_the_primary_words_are_the_persons_not_the_protocols(tmp_path):
     for jargon in ("uri", "pubkey", "hex", "nip", "relay", "nostrconnect", "qr", "kind"):
         assert not re.search(rf"\b{jargon}", shown), jargon
     assert not re.search(r"bunker(?!46)", shown)
-    assert dialog.windowTitle() == "Connect Signer App"
+    assert dialog.windowTitle() == "Sign In with Your Phone"
     # The facts are the help button's, in its tooltip and read with it:
     # the protocol by its NIP (as the canvas words it), the relays the
     # code meets on, and the other form an address takes (RG-M2r2b 16).
@@ -333,11 +333,10 @@ def test_open_signer_app_hands_the_link_to_the_system_and_waits(tmp_path, opened
     dialog._open_here_btn.click()
     link, = opened
     # Never waited for on the GUI thread: said while the system answers.
-    assert dialog._status.text() == "Opening your signer app…"
+    assert dialog._status.text() == "Opening your key app…"
     opened.done(app_links.OPENED)
     assert link == dialog._qr_uri and link.startswith("nostrconnect://")
-    assert dialog._status.text() == ("Waiting for your signer app. Approve the connection "
-                                     "there.")
+    assert dialog._status.text() == ("Waiting for your key app. Approve the connection there.")
     assert not dialog._renew_timer.isActive()               # the app has this code
     assert dialog._client._nc_timer.interval() == connect_dialog._APP_WAIT_S * 1000
     assert dialog._open_here_btn.isEnabled()                # open it again
@@ -353,8 +352,7 @@ def test_with_no_signer_app_on_this_computer_one_line_says_so(tmp_path, opened):
     dialog = dialog_for(tmp_path)
     dialog._open_here_btn.click()
     assert len(opened) == 1
-    assert dialog._status.text() == ("No signer app for connection links is set up on this "
-                                     "computer.")
+    assert dialog._status.text() == ("No key app for connection links is set up on this computer.")
     assert dialog._status.objectName() == "muted"
     assert dialog._renew_timer.isActive() and dialog._client in dialog._listeners
     dialog.reject()
@@ -446,7 +444,7 @@ def test_details_are_collapsed_and_hold_the_link_and_the_connection_address(tmp_
     assert dialog.details_toggle.arrowType() == Qt.ArrowType.DownArrow
     dialog._copy_btn.click()
     assert copied == [dialog._qr_uri]
-    assert dialog._status.text() == "Link copied. Paste it in your signer app."
+    assert dialog._status.text() == "Link copied. Paste it in your key app."
     dialog.details_toggle.setChecked(False)
     assert not dialog.details.isVisibleTo(dialog)
     dialog.reject()
@@ -513,7 +511,7 @@ def test_a_pasted_connection_address_connects_and_a_failure_brings_the_code_back
     failed("timed out waiting for signer")
     assert dialog._status.objectName() == "error"
     assert dialog.status_shown == (NOT_CONNECTED,
-                                   "Your signer app didn’t answer: open it and try again.")
+                                   "Your key app didn’t answer: open it and try again.")
     assert dialog._client in dialog._listeners and not pool.subscriptions[-1].closed
     assert dialog._paste_btn.isEnabled()
     dialog.reject()
@@ -525,7 +523,7 @@ def test_the_two_buttons_side_by_side_keep_their_whole_words(tmp_path):
     # The style sheet's small minimum width let the layout cut "Signer-App
     # auf diesem Computer öffnen" (P1 screenshots, German).
     dialog = dialog_for(tmp_path)
-    dialog._open_here_btn.setText("Signer-App auf diesem Computer öffnen, recht lang")
+    dialog._open_here_btn.setText("App auf diesem Computer öffnen, recht lang")
     dialog.show()
     for button in (dialog._bunker46_btn, dialog._open_here_btn):
         assert button.minimumWidth() == button.sizeHint().width() > 102
@@ -543,12 +541,12 @@ def test_in_german_what_the_dialog_is_doing_reads_as_a_state_not_an_order(tmp_pa
         opened.answer = None
         dialog = dialog_for(tmp_path)
         dialog._open_here_btn.click()
-        assert dialog._status.text() == "Gleich öffnet sich deine Signer-App …"
+        assert dialog._status.text() == "Gleich öffnet sich deine Schlüssel-App …"
         opened.done(app_links.OPENED)
-        assert dialog._status.text() == "Warten auf deine Signer-App. Bestätige die Verbindung dort."
+        assert dialog._status.text() == "Warten auf deine Schlüssel-App. Bestätige die Verbindung dort."
         dialog._open_here_btn.click()
         opened.done(app_links.UNKNOWN)
-        assert dialog._status.text().startswith("Warten auf deine Signer-App. Wenn sie sich nicht")
+        assert dialog._status.text().startswith("Warten auf deine Schlüssel-App. Wenn sie sich nicht")
         paste(dialog)
         assert dialog._code_note.text() == ("Die Verbindung mit der eingefügten Adresse wird "
                                             "hergestellt.")
@@ -596,11 +594,11 @@ def test_opening_an_app_lets_a_pasted_address_go_and_its_late_answer_touches_not
     dialog._open_here_btn.click()
     waiting = dialog._client
     assert waiting is not pasted and waiting in dialog._listeners
-    assert dialog._status.text() == "Waiting for your signer app. Approve the connection there."
+    assert dialog._status.text() == "Waiting for your key app. Approve the connection there."
     failed("timed out waiting for signer")                      # 90 s later
     assert dialog._client is waiting and waiting in dialog._listeners
     assert not pool.subscriptions[-1].closed and not dialog._renew_timer.isActive()
-    assert dialog._status.text() == "Waiting for your signer app. Approve the connection there."
+    assert dialog._status.text() == "Waiting for your key app. Approve the connection there."
     got = []
     dialog.profile_connected.connect(got.append)
     succeeded(PK)                                               # nor does a late yes
@@ -628,7 +626,7 @@ def test_an_answer_after_the_window_closed_touches_nothing(tmp_path, opened):
     dialog.reject()
     opened.done(app_links.NO_APP)
     assert dialog._client is None and dialog._listeners == []
-    assert dialog._status.text() == "Opening your signer app…"
+    assert dialog._status.text() == "Opening your key app…"
 
 
 def test_only_the_last_opening_is_answered(tmp_path, opened):
@@ -639,9 +637,9 @@ def test_only_the_last_opening_is_answered(tmp_path, opened):
     dialog._open_here_btn.click()                               # opened again
     second, waiting = opened.done, dialog._client
     first(app_links.NO_APP)                                     # the first one's answer
-    assert dialog._client is waiting and dialog._status.text() == "Opening your signer app…"
+    assert dialog._client is waiting and dialog._status.text() == "Opening your key app…"
     second(app_links.OPENED)
-    assert dialog._status.text() == "Waiting for your signer app. Approve the connection there."
+    assert dialog._status.text() == "Waiting for your key app. Approve the connection there."
     dialog.reject()
 
 
@@ -652,8 +650,8 @@ def test_when_the_system_cannot_tell_it_says_so_and_the_code_is_there(tmp_path, 
     opened.answer = app_links.UNKNOWN
     dialog = dialog_for(tmp_path)
     dialog._open_here_btn.click()
-    assert dialog._status.text() == ("Waiting for your signer app. If it didn’t open, scan the "
-                                     "code with your phone instead.")
+    assert dialog._status.text() == ("Waiting for your key app. If it didn’t open, scan "
+                                     "the code with your phone instead.")
     assert dialog._status.objectName() == "muted"
     assert dark_modules(dialog) and dialog._qr_uri == opened[0]
     assert dialog._client._nc_timer.interval() == connect_dialog._APP_WAIT_S * 1000
@@ -675,12 +673,12 @@ def test_a_browser_that_does_not_open_brings_the_code_back(tmp_path, opened):
 # -- plain words, the answer in the tooltip (RG-M2r2b 6) --------------------
 
 @pytest.mark.parametrize("reason, words", [
-    ("timed out waiting for signer", "Your signer app didn’t answer"),
+    ("timed out waiting for signer", "Your key app didn’t answer"),
     ("could not deliver request to any relay (wss://a: blocked)",
-     "Your signer app didn’t answer"),
-    ("user rejected", "Your signer app declined the request"),
-    ("Unknown client", "Your signer app declined the request"),
-    ("permission denied", "Your signer app declined the request"),
+     "Your key app didn’t answer"),
+    ("user rejected", "Your key app declined the request"),
+    ("Unknown client", "Your key app declined the request"),
+    ("permission denied", "Your key app declined the request"),
     ("secret did not match (possible spoof attempt)",
      "The answer was meant for another connection"),
     ("invalid: 42", "The connection didn’t work"),
@@ -765,12 +763,12 @@ def test_a_listening_code_that_failed_is_one_title_one_sentence_and_try_again(tm
     said.clear()
     phone.answer_key(error="user rejected")
     turn()
-    assert dialog.status_shown == (NOT_CONNECTED, "Your signer app declined the request: "
-                                   "allow it there and try again.")
+    assert dialog.status_shown == (NOT_CONNECTED, "Your key app declined the request: "
+                                                  "allow it there and try again.")
     assert dialog._status.text().startswith(f"<b>{NOT_CONNECTED}</b><br>")
     assert not dialog._regen_btn.isHidden() and dialog._regen_btn.text() == "Try Again"
     assert dialog._code_note.isHidden() and not dialog._code_note.text()
-    assert said == [f"{NOT_CONNECTED}. Your signer app declined the request: allow it "
+    assert said == [f"{NOT_CONNECTED}. Your key app declined the request: allow it "
                     "there and try again."]
     dialog._regen_btn.click()                        # Try Again: a new code, the words gone
     assert dialog.status_shown == ("", "") and dialog._regen_btn.isHidden()
@@ -874,9 +872,9 @@ def test_closing_mid_handshake_with_codes_in_grace_leaves_nothing_listening(tmp_
 
 @pytest.mark.parametrize("older", [False, True], ids=["the code shown", "a code in grace"])
 @pytest.mark.parametrize("answer, words", [
-    ({"error": "user rejected"}, "Your signer app declined the request: allow it there and "
+    ({"error": "user rejected"}, "Your key app declined the request: allow it there and "
                                  "try again."),
-    ({"timeout": True}, "Your signer app didn’t answer: open it and try again."),
+    ({"timeout": True}, "Your key app didn’t answer: open it and try again."),
 ], ids=["declined", "silent"])
 def test_a_code_answered_that_then_fails_is_said_once_with_try_again(tmp_path, monkeypatch,
                                                                     older, answer, words):
@@ -944,8 +942,9 @@ def test_a_way_whose_reply_could_not_be_read_says_so_when_it_fails(tmp_path, mon
     assert dialog.status_shown[0] == ""              # nothing said while it waits
     phone.client._on_timeout(request)
     turn()
-    assert dialog.status_shown == (NOT_CONNECTED, "Your signer app answered in a form MyEditor "
-                                   "can’t read: an update of the signer app may help.")
+    assert dialog.status_shown == (NOT_CONNECTED, "Your key app answered in a form "
+                                                  "MyEditor can’t read: an update of the "
+                                                  "key app may help.")
     assert len(said) == 1
     dialog.reject()
 
@@ -962,7 +961,7 @@ def test_an_approval_at_an_address_not_safe_ends_the_way_and_is_said_once(tmp_pa
     said.clear()
     phone.send({"id": phone.request(), "result": "auth_url", "error": "javascript:alert(1)"})
     turn()
-    words = ("Your signer app asked for approval at an address that can’t be opened safely: "
+    words = ("Your key app asked for approval at an address that can’t be opened safely: "
              "check its settings and try again.")
     assert dialog.status_shown == (NOT_CONNECTED, words) and said == [f"{NOT_CONNECTED}. {words}"]
     assert opened == [] and phone.client._pending == {} and dialog._client is None

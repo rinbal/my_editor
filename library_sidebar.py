@@ -19,6 +19,10 @@ place inside the app:
     > Projects           3
       + Add Folder…               another folder of this computer
 
+    Websites
+      Kitchen Paper      2        a website followed, its new posts
+      + Add Website…
+
 Two levels at most, as Apple's guidelines ask of a sidebar; deeper
 folders are reached through the file list beside it. Which kinds of
 file show is the file list's question (its All, Notes, Media, Documents
@@ -33,6 +37,12 @@ copied. A right click offers what can be done to a folder; the top
 level adds Remove from Sidebar, which only forgets the folder here and
 leaves it on the disk. Nothing critical sits at the bottom edge: with no
 folder yet, the sidebar says so at the top and offers Add Folder there.
+
+Under the folders stand the websites the person follows, once there is
+one (nostr/ui/imports_websites.py gives them, ``set_websites``). They are
+no places of files: a click opens the posts of one in a tab
+(``website_chosen``), and the file list goes on showing the folder it
+shows. The one whose tab is in front is marked, in place of the folder.
 
 The band at its top is level with the window's toolbar and holds the
 layout control while the sidebar is the window's first column
@@ -61,7 +71,9 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette, QPen
+from PySide6.QtGui import (
+    QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPalette, QPen, QPixmap,
+)
 from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
@@ -83,14 +95,14 @@ import library_actions
 import theme
 import window_grid
 from default_apps import computer_label, reveal_label
-from i18n import _
+from i18n import _, ngettext
 from library_set import LibrarySet
 
-HEADER, LIBRARY, FOLDER, ACTION = "header", "library", "folder", "action"
-# The rows across every folder; an ACTION row's key.
+HEADER, LIBRARY, FOLDER, ACTION, WEBSITE = "header", "library", "folder", "action", "website"
+# The rows across every folder; the ACTION rows' keys.
 RECENTS, ALL_FILES = "recents", "all"
 SECTIONS = (RECENTS, ALL_FILES)
-ADD_FOLDER = "add_folder"
+ADD_FOLDER, ADD_WEBSITE = "add_folder", "add_website"
 NOTES, MEDIA, DOCUMENTS = "notes", "media", "documents"
 
 # The kinds the file list's filter lets through under each of its words
@@ -114,14 +126,17 @@ DISCLOSURE = 10
 class Row:
     """One row of the sidebar."""
 
-    kind: str                  # HEADER | LIBRARY | FOLDER
-    key: str                   # a section's name, or a folder's path
+    kind: str                  # HEADER | LIBRARY | FOLDER | ACTION | WEBSITE
+    key: str                   # a section's name, a folder's path, a website's key
     title: str
     glyph: str = ""
     count: Optional[int] = None
     level: int = 1             # a folder: 1 for a sidebar folder, 2 for its subfolder
     expandable: bool = False
     expanded: bool = False
+    failed: bool = False       # a website: its last check failed
+    paused: bool = False       # a website: it is not checked any more
+    tooltip: str = ""
 
     @property
     def selectable(self) -> bool:
@@ -173,7 +188,7 @@ class SidebarModel(QAbstractListModel):
         row = self.row(index.row())
         if row is None or row.kind == HEADER:
             return Qt.ItemFlag.NoItemFlags
-        if row.kind == ACTION:
+        if row.kind in (ACTION, WEBSITE):
             return Qt.ItemFlag.ItemIsEnabled
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
 
@@ -185,8 +200,8 @@ class SidebarModel(QAbstractListModel):
             return row.title
         if role == RowRole:
             return row
-        if role == Qt.ItemDataRole.ToolTipRole and row.kind == FOLDER:
-            return row.key
+        if role == Qt.ItemDataRole.ToolTipRole and row.kind in (FOLDER, WEBSITE):
+            return row.tooltip or row.key
         if role == Qt.ItemDataRole.AccessibleTextRole:
             return accessible_text(row)
         return None
@@ -197,6 +212,15 @@ def accessible_text(row: Row) -> str:
     holds, and whether its subfolders show, as one text a translation
     may order as its language does."""
     name, count = row.title, row.count
+    if row.kind == WEBSITE:
+        says = [name]
+        if count:
+            says.append(ngettext("{n} new post", "{n} new posts", count).format(n=count))
+        if row.failed:
+            says.append(_("couldn't be checked"))
+        elif row.paused:
+            says.append(_("not checked automatically"))
+        return ", ".join(says)
     if not row.expandable:
         return _("{name}, {count}").format(name=name, count=count) if count else name
     if row.expanded:
@@ -209,9 +233,9 @@ def accessible_text(row: Row) -> str:
 
 
 class SidebarDelegate(QStyledItemDelegate):
-    """Paints the rows as the Imports window's sidebar does: a glyph in
-    the accent colour, the title, a quiet count; a disclosure triangle
-    before a folder with subfolders."""
+    """Paints the rows: a glyph in the accent colour (a website: its own
+    icon), the title, a quiet count; a disclosure triangle before a folder
+    with subfolders."""
 
     def __init__(self, sidebar: "LibrarySidebar") -> None:
         super().__init__(sidebar)
@@ -247,10 +271,7 @@ class SidebarDelegate(QStyledItemDelegate):
         if row.kind == ACTION:
             # A quiet offer after the folders, not one of them. The keys
             # reach it: a ring says where they are.
-            if view.hasFocus() and view.currentIndex() == index:
-                painter.setPen(QPen(QColor(theme.focus_ring_color(dark)), 2))
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                painter.drawRoundedRect(QRectF(rect.adjusted(7, 2, -7, -2)), 6, 6)
+            self._paint_ring(painter, rect, index, dark)
             muted = palette.color(QPalette.ColorRole.PlaceholderText)
             side = ICON - 4
             format_icons.paint(row.glyph, painter,
@@ -265,10 +286,16 @@ class SidebarDelegate(QStyledItemDelegate):
             painter.restore()
             return
         # The place chosen stays marked while the keys stand on Add
-        # Folder…, quietly: the keys are not on it then.
+        # Folder…, quietly: the keys are not on it then. One row is marked
+        # at a time: the website whose tab is in front, else the place.
         current = bool(option.state & QStyle.StateFlag.State_Selected)
-        selected = current or (row.kind, row.key) == self._sidebar.chosen()
-        focused = view.hasFocus() and current
+        website = self._sidebar.shown_website()
+        if row.kind == WEBSITE:
+            selected, focused = row.key == website, False
+        else:
+            focused = view.hasFocus() and current
+            selected = focused or not website and (
+                current or (row.kind, row.key) == self._sidebar.chosen())
         text_color = palette.color(QPalette.ColorRole.Text)
         muted = palette.color(QPalette.ColorRole.PlaceholderText)
         accent = theme.list_selection_color(dark)
@@ -282,6 +309,8 @@ class SidebarDelegate(QStyledItemDelegate):
             painter.drawRoundedRect(QRectF(rect.adjusted(6, 1, -6, -1)), 6, 6)
             if focused:
                 text_color = muted = icon_color = QColor("#FFFFFF")
+        if row.kind == WEBSITE:
+            self._paint_ring(painter, rect, index, dark)
         if row.kind == FOLDER and self._sidebar.drop_target() == row.key:
             painter.setPen(QPen(accent, 2))
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -294,15 +323,28 @@ class SidebarDelegate(QStyledItemDelegate):
         icon_rect = QRectF(rect.left() + indent, rect.center().y() - ICON / 2 + 1, ICON, ICON)
         if row.kind == FOLDER:
             library_actions.paint_folder(painter, icon_rect, icon_color)
+        elif row.kind == WEBSITE:
+            dpr = view.devicePixelRatioF()
+            painter.drawPixmap(icon_rect.topLeft(),
+                               self._sidebar.website_icon(row.key, ICON, dpr))
+            if row.paused:
+                text_color = muted
         else:
             format_icons.paint(row.glyph, painter, icon_rect, icon_color)
 
         font = QFont(option.font)
         trailing = "" if row.count is None or row.count == 0 else str(row.count)
         trailing_width = QFontMetrics(font).horizontalAdvance(trailing) + 4 if trailing else 0
+        if row.failed:
+            # Told apart by its shape, and in words for a screen reader and
+            # in the tooltip, which says why and when the next try is.
+            alert = QRectF(rect.right() - 14 - trailing_width - ICON, icon_rect.top(),
+                           ICON, ICON)
+            format_icons.paint("alert", painter, alert, muted)
         text_left = int(icon_rect.right()) + 9
         text_rect = QRect(text_left, rect.top(),
-                          max(0, rect.right() - 14 - trailing_width - 6 - text_left), rect.height())
+                          max(0, rect.right() - 14 - trailing_width - 6 - text_left
+                              - (ICON + 4 if row.failed else 0)), rect.height())
         painter.setFont(font)
         painter.setPen(text_color)
         title = QFontMetrics(font).elidedText(row.title, Qt.TextElideMode.ElideMiddle,
@@ -315,6 +357,14 @@ class SidebarDelegate(QStyledItemDelegate):
                                    trailing_width, rect.height()),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, trailing)
         painter.restore()
+
+
+    def _paint_ring(self, painter: QPainter, rect: QRect, index, dark: bool) -> None:
+        view = self._sidebar.view
+        if view.hasFocus() and view.currentIndex() == index:
+            painter.setPen(QPen(QColor(theme.focus_ring_color(dark)), 2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(QRectF(rect.adjusted(7, 2, -7, -2)), 6, 6)
 
 
 def _paint_disclosure(painter: QPainter, rect: QRectF, color: QColor, expanded: bool) -> None:
@@ -396,6 +446,8 @@ class LibrarySidebar(QWidget):
                                              "folder" (its path)
       activated(str kind, str path)          Return on a row
       add_folder_requested()                 Add Folder… (host picks one)
+      website_chosen(str key)                a click or Return on a website
+      add_website_requested()                Add Website…
       note_created(str path)                 New Note made a note
       status_message(str)                    a quiet word after a change
     """
@@ -407,6 +459,8 @@ class LibrarySidebar(QWidget):
     selection_changed = Signal(str, str)
     activated = Signal(str, str)
     add_folder_requested = Signal()
+    website_chosen = Signal(str)
+    add_website_requested = Signal()
     note_created = Signal(str)
     status_message = Signal(str)
 
@@ -420,6 +474,11 @@ class LibrarySidebar(QWidget):
         self._collapsed: Set[str] = set()
         self._chosen: Tuple[str, str] = ("", "")
         self._drop_target: Optional[str] = None
+        # The websites, their icons and menus: the host gives them.
+        self._websites: List[Row] = []
+        self._shown_website = ""
+        self.website_icon: Callable[[str, int, float], QPixmap] = lambda *_args: QPixmap()
+        self.fill_website_menu: Callable[[QMenu, str], None] = lambda *_args: None
 
         self.setObjectName("library_sidebar")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
@@ -559,6 +618,22 @@ class LibrarySidebar(QWidget):
             return False
         return self._choose(LIBRARY, kind, announce)
 
+    def set_websites(self, rows: List[Row]) -> None:
+        """The websites to show under the folders; none, no section."""
+        if rows != self._websites:
+            self._websites = list(rows)
+            self.rebuild()
+
+    def shown_website(self) -> str:
+        """The website whose posts are in front, by its key."""
+        return self._shown_website
+
+    def show_website(self, key: str) -> None:
+        """Mark the website whose posts are in front ("" for none)."""
+        if key != self._shown_website:
+            self._shown_website = key
+            self.view.viewport().update()
+
     def drop_target(self) -> Optional[str]:
         """The folder a drag is over now, highlighted."""
         return self._drop_target
@@ -593,7 +668,7 @@ class LibrarySidebar(QWidget):
         """Read the folders and counts again and keep the choice."""
         self._rebuild_timer.stop()
         roots = self.library.roots()
-        self.stack.setCurrentWidget(self.view if roots else self.empty)
+        self.stack.setCurrentWidget(self.view if roots or self._websites else self.empty)
         counts = self.library.counts()
         direct = self._folder_counts()
 
@@ -601,10 +676,10 @@ class LibrarySidebar(QWidget):
         rows = [
             Row(LIBRARY, RECENTS, _("Recents"), "clock", min(RECENTS_LIMIT, files) or None),
             Row(LIBRARY, ALL_FILES, _("All Files"), "pages", files),
-            # The folders are this computer's own: named as its system
-            # names what is kept on it (default_apps.computer_label).
-            Row(HEADER, "folders", computer_label()),
-        ]
+        ] if roots else []
+        # The folders are this computer's own: named as its system names
+        # what is kept on it (default_apps.computer_label).
+        rows.append(Row(HEADER, "folders", computer_label()))
         for root in roots:
             subs = self.library.subfolders(root)
             expanded = bool(subs) and root not in self._collapsed
@@ -615,6 +690,9 @@ class LibrarySidebar(QWidget):
                     rows.append(Row(FOLDER, sub, os.path.basename(sub), count=direct.get(sub, 0),
                                     level=2))
         rows.append(Row(ACTION, ADD_FOLDER, _("Add Folder…"), "plus"))
+        if self._websites:
+            rows += [Row(HEADER, "websites", _("Websites")), *self._websites,
+                     Row(ACTION, ADD_WEBSITE, _("Add Website…"), "plus")]
         self.model_.set_rows(rows)
         self._restore()
 
@@ -715,10 +793,10 @@ class LibrarySidebar(QWidget):
         key = event.key()
         if row is None:
             return False
-        if row.kind == ACTION:
-            # Add Folder…, with the keys a button takes.
+        if row.kind in (ACTION, WEBSITE):
+            # With the keys a button takes.
             if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-                self.add_folder_requested.emit()
+                self._act(row)
                 return True
             return False
         if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -736,13 +814,21 @@ class LibrarySidebar(QWidget):
                 return True
         return False
 
+    def _act(self, row: Row) -> None:
+        if row.kind == WEBSITE:
+            self.website_chosen.emit(row.key)
+        elif row.key == ADD_WEBSITE:
+            self.add_website_requested.emit()
+        else:
+            self.add_folder_requested.emit()
+
     def _press(self, pos: QPoint) -> bool:
-        """A click on a disclosure triangle opens or closes the folder;
-        one on Add Folder… asks for a folder."""
+        """A click on a disclosure triangle opens or closes the folder; one
+        on a website opens its posts; one on Add Folder… asks for one."""
         index = self.view.indexAt(pos)
         row = self.model_.row(index.row())
-        if row is not None and row.kind == ACTION:
-            self.add_folder_requested.emit()
+        if row is not None and row.kind in (ACTION, WEBSITE):
+            self._act(row)
             return True
         if row is None or not row.expandable:
             return False
@@ -758,6 +844,9 @@ class LibrarySidebar(QWidget):
         """The context menu for ``row`` (None or a header: the empty part
         of the sidebar)."""
         menu = QMenu(self)
+        if row is not None and row.kind == WEBSITE:
+            self.fill_website_menu(menu, row.key)
+            return menu
         if row is None or row.kind != FOLDER:
             add = menu.addAction(_("Add Folder…"))
             add.setObjectName("add_folder")

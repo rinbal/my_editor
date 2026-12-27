@@ -525,7 +525,7 @@ dialog, published = publish_note(eve, "This note has nowhere to go", timeout_ms=
 rep.check("no relay accepts: the dialog stays open and says so once, with its cause "
           "(lessons 36)",
           not published.fired and dialog._status.shown == (
-              "Your note wasn’t published", "Check your internet connection and try again."),
+              "Your short post wasn’t published", "Check your internet connection and try again."),
           str(dialog._status.shown))
 rep.check("no relay is named in what is shown, only in the tooltip",
           "ws://" not in dialog._status.text() and DEAD_1 in dialog._status.toolTip(),

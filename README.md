@@ -32,7 +32,7 @@
 - **Lock a note with a password.** It is encrypted in place, in an open format that opens without MyEditor too.
 - **Do science.** Equations in TeX between dollar signs, set as you read, and [LaTeX documents](docs/use/latex.md) made into a PDF with one click, all on your computer.
 - **Save, print and export** to HTML, PDF, RTF and R Markdown. HTML and PDF files carry their pictures inside.
-- **Publish to Nostr, if you like.** Send a note or an article to the open Nostr network, keep encrypted drafts across devices, and manage your media. It stays out of sight until you choose it.
+- **Publish, if you like.** Your text is private until you publish it, as an article or a short post, on the open Nostr network that belongs to no company. Bring your blog along, and keep private drafts on all your devices. It stays out of sight until you choose it.
 
 ## A closer look
 

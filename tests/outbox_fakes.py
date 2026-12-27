@@ -42,6 +42,7 @@ class Profile:
     def __init__(self, pubkey: str = PK):
         self.user_pubkey = pubkey
         self.bunker_relays = []
+        self.is_local = False
 
 
 class FakeClient:

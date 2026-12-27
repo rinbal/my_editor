@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from main_window import MainWindow
+from tests.media_fakes import NoDraftSaves
 
 
 @pytest.fixture(scope="module")
@@ -383,6 +384,7 @@ def _quitting_host(added, saves=()):
         tabs=SimpleNamespace(count=lambda: 0, widget=lambda i: None),
         _media_store=SimpleNamespace(added_uploads=lambda: list(added)),
         _media_saver=SimpleNamespace(pending=lambda: list(saves)),
+        _draft_saves=NoDraftSaves(),
     )
     for name in ("_uploading", "_still_uploading", "_what_leaving_does", "_may_leave_uploads",
                  "_save_question_words", "_editor_from_widget", "_library_uploads",

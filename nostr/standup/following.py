@@ -94,12 +94,12 @@ TOO_LONG = "too long"
 REFUSED = frozenset({SOMEONE_ELSES, TOO_LONG})
 # 12.4, Before the writer's work goes out: the canonical words both apps
 # say (S3-DECISIONS; "Beitrag", since audio goes this way too).
-SOMEONE_ELSES_WORDS = N_("Another person’s work already stands under this link name. So "
+SOMEONE_ELSES_WORDS = N_("Another person’s work already stands under this web address. So "
                          "that it stays, nothing is published.")
 # Q1 without the key here (the web's N1, tooLongElsewhere): the text is
 # the accepted version's, never shortened.
-TOO_LONG_WORDS = N_("Your signer app doesn’t sign texts this long. Sign in with another "
-                    "signer app, or write to the editorial team.")
+TOO_LONG_WORDS = N_("Your key app doesn’t sign texts this long. Sign in with another key "
+                    "app, or write to the editorial team.")
 # By state: the row's word, the detail's sentence and quieter line, and
 # its one action.
 PUBLISHING_WORDS = {
@@ -109,7 +109,7 @@ PUBLISHING_WORDS = {
     UNREPORTED: (N_("Published"), N_("“{title}” is public."),
                  N_("{publication} hasn’t learned of it yet."), Action.REPORT),
     NOT_LISTED: (N_("Published"), N_("“{title}” is public, but {publication} already lists "
-                                     "another work under this link name."), "", Action.ASK),
+                                     "another work under this web address."), "", Action.ASK),
     SOMEONE_ELSES: (N_("Not published"), SOMEONE_ELSES_WORDS, "", Action.ASK),
     TOO_LONG: (N_("Not published"), TOO_LONG_WORDS, "", Action.ASK),
 }

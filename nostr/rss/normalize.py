@@ -21,7 +21,7 @@ from typing import Iterable, List, Optional, Tuple
 
 from markdownify import ATX, markdownify as _markdownify
 
-from .clean import APPEARED_FIRST, clean_html, code_language
+from .clean import APPEARED_FIRST, clean_html, code_language, one_line
 from .dtag import derive_identifier
 from .markdown import escape, unescape, without_code_blocks
 from .parser import FeedItem
@@ -110,7 +110,8 @@ _SUMMARY_CHARS = 280
 # or a label ("TEIL 00"), not the opening sentence.
 _KICKER_CHARS = 25
 _SPACE = re.compile(r"\s+")
-_TAG = re.compile(r"<[^>]+>")
+# A tag, and all of a script or a style: their text is not the page's.
+_TAG = re.compile(r"<(script|style)\b.*?(?:</\1\s*>|\Z)|<[^>]+>", re.IGNORECASE | re.DOTALL)
 _SPACE_BEFORE_MARK = re.compile(r"\s+([.,;:!?)])")
 _EMAIL = re.compile(r"^[^@\s()<>]+@[^@\s()<>]+\.[^@\s()<>]+$")
 _EMAIL_WITH_NAME = re.compile(r"^\S+@\S+\s*\((.+)\)$")
@@ -147,7 +148,7 @@ def _merge_hashtags(
 
 def plain_text(html_text: Optional[str]) -> str:
     """HTML as the words it shows, on one line."""
-    return _SPACE.sub(" ", html.unescape(_TAG.sub(" ", html_text or ""))).strip()
+    return one_line(html.unescape(_TAG.sub(" ", html_text or "")))
 
 
 def author_name(raw: Optional[str]) -> str:

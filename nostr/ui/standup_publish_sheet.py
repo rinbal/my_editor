@@ -60,7 +60,7 @@ BY_YOU_WITH = N_("By you with {names}")
 ASK_PREFIX = N_("A short question about publishing: ")
 # Offered under TOO_LONG_HERE, which says how: with the key kept on this
 # computer. The button says what the person gets, in plain words.
-SIGN_HERE = N_("Publish Without the Signer App")
+SIGN_HERE = N_("Publish Without the Key App")
 
 
 class PublishSheet(QDialog):
@@ -144,7 +144,7 @@ class PublishSheet(QDialog):
         self.status.setFocusPolicy(Qt.FocusPolicy.ClickFocus)   # it takes the focus
         root.addWidget(self.status)
         self.signing_as = self._label(
-            _("Publishing as {name}").format(name=account_name) if account_name else "")
+            _("Under the name {name}").format(name=account_name) if account_name else "")
         self.signing_as.setVisible(bool(account_name))
         root.addWidget(self.signing_as)
         buttons = QDialogButtonBox()

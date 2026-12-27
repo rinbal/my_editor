@@ -442,6 +442,34 @@ def _draw_lock(painter: QPainter, ink: QColor) -> None:
     painter.drawRoundedRect(QRectF(3.5, 8, 11, 8), 1.6, 1.6)
 
 
+def _draw_globe(painter: QPainter, ink: QColor) -> None:
+    """The world: everyone can read it."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QPointF(9, 9), 6.7, 6.7)
+    painter.drawLine(QPointF(2.3, 9), QPointF(15.7, 9))
+    meridian = QPainterPath(QPointF(9, 2.3))
+    meridian.cubicTo(QPointF(13.1, 5.6), QPointF(13.1, 12.4), QPointF(9, 15.7))
+    meridian.cubicTo(QPointF(4.9, 12.4), QPointF(4.9, 5.6), QPointF(9, 2.3))
+    painter.drawPath(meridian)
+
+
+def _draw_team(painter: QPainter, ink: QColor) -> None:
+    """Two people, one behind the other: an editorial team."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawEllipse(QPointF(6.6, 6), 2.5, 2.5)
+    front = QPainterPath(QPointF(1.9, 14.6))
+    front.cubicTo(QPointF(2.2, 11.7), QPointF(4.1, 10.2), QPointF(6.6, 10.2))
+    front.cubicTo(QPointF(9.1, 10.2), QPointF(11, 11.7), QPointF(11.3, 14.6))
+    painter.drawPath(front)
+    behind = QPainterPath(QPointF(11.4, 3.8))
+    behind.cubicTo(QPointF(14.1, 4), QPointF(14.1, 8), QPointF(11.4, 8.2))
+    behind.moveTo(QPointF(13.2, 10.5))
+    behind.cubicTo(QPointF(14.9, 11), QPointF(15.9, 12.4), QPointF(16.1, 14.6))
+    painter.drawPath(behind)
+
+
 def _draw_video(painter: QPainter, ink: QColor) -> None:
     """A frame of film with a play triangle."""
     painter.setPen(_pen(ink, 1.4))
@@ -592,6 +620,29 @@ def _draw_archive(painter: QPainter, ink: QColor) -> None:
         painter.drawLine(QPointF(7.5, y), QPointF(10.5, y))
 
 
+def _draw_tray(painter: QPainter, ink: QColor) -> None:
+    """An arrow into a tray: what is brought in from elsewhere."""
+    painter.setPen(_pen(ink, 1.5))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    tray = QPainterPath(QPointF(2.6, 9.8))
+    tray.lineTo(2.6, 13.6)
+    tray.quadTo(2.6, 15.4, 4.4, 15.4)
+    tray.lineTo(13.6, 15.4)
+    tray.quadTo(15.4, 15.4, 15.4, 13.6)
+    tray.lineTo(15.4, 9.8)
+    painter.drawPath(tray)
+    painter.drawLine(QPointF(9, 2.4), QPointF(9, 11))
+    arrow = QPainterPath(QPointF(5.8, 8))
+    arrow.lineTo(9, 11.2)
+    arrow.lineTo(12.2, 8)
+    painter.drawPath(arrow)
+
+
+def tray(color: QColor) -> QIcon:
+    """The import: an arrow into a tray."""
+    return _icon(_draw_tray, color)
+
+
 def _draw_book(painter: QPainter, ink: QColor) -> None:
     painter.setPen(_pen(ink, 1.4))
     painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -647,6 +698,29 @@ def _draw_at(painter: QPainter, ink: QColor) -> None:
     painter.setFont(font)
     painter.setPen(ink)
     painter.drawText(QRectF(0, -0.5, SIZE, SIZE), Qt.AlignmentFlag.AlignCenter, "@")
+
+
+def _draw_computer(painter: QPainter, ink: QColor) -> None:
+    """A laptop: this computer."""
+    painter.setPen(_pen(ink, 1.4))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(QRectF(3.5, 4, 11, 7.5), 1.2, 1.2)
+    painter.drawLine(QPointF(1.8, 14), QPointF(16.2, 14))
+
+
+def _draw_devices(painter: QPainter, ink: QColor) -> None:
+    """A laptop and a phone: all your devices."""
+    painter.setPen(_pen(ink, 1.4))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    screen = QPainterPath()
+    screen.moveTo(QPointF(8.6, 11))
+    screen.lineTo(QPointF(3, 11))
+    screen.lineTo(QPointF(3, 3.8))
+    screen.lineTo(QPointF(14, 3.8))
+    screen.lineTo(QPointF(14, 5.2))
+    painter.drawPath(screen)
+    painter.drawLine(QPointF(1.6, 13.8), QPointF(8.6, 13.8))
+    painter.drawRoundedRect(QRectF(11, 7, 5, 8), 1.2, 1.2)
 
 
 def _draw_ellipsis(painter: QPainter, ink: QColor) -> None:
@@ -726,13 +800,15 @@ _GLYPHS = {"layout_folders": _draw_layout_folders, "layout_files": _draw_layout_
            "layout_text": _draw_layout_text, "plus": _draw_plus,
            "reveal": _draw_folder_open,
            "search": _draw_search, "pages": _draw_pages, "lock": _draw_lock,
+           "globe": _draw_globe, "team": _draw_team,
            "video": _draw_video, "audio": _draw_audio, "document": _draw_document,
            "alert": _draw_alert, "article": _draw_article, "note": _draw_note,
            "curation": _draw_curation, "clock": _draw_clock, "text": _draw_text,
            "spreadsheet": _draw_spreadsheet, "presentation": _draw_presentation,
-           "archive": _draw_archive, "book": _draw_book, "relay": _draw_relay,
+           "archive": _draw_archive, "tray": _draw_tray, "book": _draw_book,
+           "relay": _draw_relay,
            "photo": _draw_photo, "at": _draw_at, "ellipsis": _draw_ellipsis,
-           "info": _draw_info}
+           "info": _draw_info, "computer": _draw_computer, "devices": _draw_devices}
 
 
 def paint(name: str, painter: QPainter, rect: QRectF, color: QColor) -> None:

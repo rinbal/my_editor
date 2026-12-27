@@ -181,6 +181,19 @@ def test_the_row_gives_room_to_a_widget_put_at_its_start_later():
     assert settled() == before
 
 
+def test_the_first_tab_stays_whole_when_the_row_becomes_narrower():
+    """As when the window says who can read a text and offers Publish
+    beside the row: the tabs that fit start at its beginning."""
+    tabs, bar = row(["Welcome", "Untitled"])
+    tabs.setCurrentIndex(1)
+    more = QWidget()
+    more.setFixedWidth(170)
+    tabs.cornerWidget(Qt.Corner.TopRightCorner).layout().addWidget(more)
+    for _turn in range(4):
+        QApplication.processEvents()
+    assert bar.tabRect(0).left() == 0 and bar.tabRect(1).right() < bar.width()
+
+
 def test_a_waiting_document_has_no_close_button_in_the_row():
     tabs, bar = row([f"Note {number}.md" for number in range(1, 15)])
     first, fits = bar.in_row()

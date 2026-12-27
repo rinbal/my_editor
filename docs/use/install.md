@@ -150,9 +150,9 @@ Windows uninstallers do. When you remove MyEditor from **Settings > Apps** on
 Windows, the uninstaller asks the same question at the end. An install for all
 users of a Windows computer leaves everyone's settings alone.
 
-> If you saved the private key of a Nostr account in MyEditor, it is part of
-> these settings, so back it up first with **Back Up Account** in the
-> **Nostr** menu. The question warns you when this applies.
+> If the key of your account is kept on this computer, it is part of these
+> settings, so back it up first with **Publish > Account > Back Up
+> Account…**. The question warns you when this applies.
 
 When MyEditor can't remove itself (for example a Mac copy that was never moved
 out of the disk image), it tells you the few steps to do it by hand, and

@@ -27,7 +27,8 @@ Return in the title goes to the summary, Return in the summary to the
 text; Up on the text's first line comes back here (EditorHeader). The
 cover is chosen the way Article Details chooses it (``cover_requested``
 opens its picker) and shows the media library's copy of a library
-picture; an address typed is never downloaded to show it
+picture, or the picture of a cover that is still private (OwnCovers); an
+address typed is never downloaded to show it
 (cover_field.library_picture_hash). Under the summary, the Publication
 Check's verdict in one quiet line; it opens Article Details, where the
 check is in full (``readiness_requested``).
@@ -50,7 +51,8 @@ from i18n import _
 from . import appearance
 
 from ..blossom.store import MediaStore
-from .cover_field import library_picture_hash
+from picture_names import parse_asset_key
+from .cover_field import OwnCovers, library_picture_hash
 from .readiness_view import headline_line, verdict_symbol
 from .thumbnail_loader import ThumbnailLoader
 
@@ -202,12 +204,14 @@ class ArticleHeader(HeaderWidget):
     cover_removed = Signal()
     readiness_requested = Signal()     # the verdict's line: Article Details, at it
 
-    def __init__(self, *, media_store: Optional[MediaStore] = None, is_dark: bool = False,
+    def __init__(self, *, media_store: Optional[MediaStore] = None,
+                 own_covers: Optional[OwnCovers] = None, is_dark: bool = False,
                  parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.setObjectName("article_header")
         self.setAccessibleName(_("Article"))
         self._media_store = media_store
+        self._own_covers = own_covers
         self._dark = is_dark
         self._filling = False
         # The cover shown; None until the first is, so that one is applied.
@@ -287,6 +291,7 @@ class ArticleHeader(HeaderWidget):
         self.readiness.clicked.connect(self.readiness_requested)
         self.readiness.hide()
         self._readiness_result = None
+        self._public = False
         column.addWidget(self.readiness, 0, Qt.AlignmentFlag.AlignLeft)
 
         self._rule = QFrame(self)
@@ -335,13 +340,20 @@ class ArticleHeader(HeaderWidget):
         """The Publication Check's verdict (nostr.readiness.Result) in a
         line, or none."""
         self._readiness_result = result
-        if result is None:
+        if result is None or (self._public and result.ready):
             self.readiness.hide()
             return
         self.readiness.setText(headline_line(result))
         self.readiness.setAccessibleName(headline_line(result))
         self.readiness.setIcon(QIcon(verdict_symbol(result.ready, self._dark, self.devicePixelRatioF())))
         self.readiness.show()
+
+    def show_public(self, public: bool) -> None:
+        """Readers see the article as it is now: it is not said to be
+        ready to publish then."""
+        if public != self._public:
+            self._public = public
+            self.show_readiness(self._readiness_result)
 
     def set_derived_title(self, title: str) -> None:
         """The title the article publishes with while none is typed (its
@@ -388,12 +400,20 @@ class ArticleHeader(HeaderWidget):
         self.add_cover.setVisible(not cover)
         sha = library_picture_hash(self._media_store, cover) if self._loader else ""
         self._cover_hash = sha
-        if sha:
+        if parse_asset_key(cover) is not None:
+            self.show_own()
+        elif sha:
             self.banner.set_picture(QPixmap())
             self._loader.load(sha, cover)
         elif cover:
             self.banner.set_picture(QPixmap(), _("Cover from the web"))
         self._show_hover_actions()
+
+    def show_own(self) -> None:
+        """Show the picture of a private cover, or why it is not here."""
+        if parse_asset_key(self._cover or "") is not None:
+            self.banner.set_picture(*(self._own_covers.picture(self._cover)
+                                      if self._own_covers is not None else (QPixmap(),)))
 
     def _on_picture(self, sha: str, _path: str, picture: QPixmap) -> None:
         if sha.lower() == self._cover_hash and not picture.isNull():

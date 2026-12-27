@@ -17,10 +17,10 @@ import pytest
 
 from nostr.imports.feed_list import source_key
 from nostr.imports.inbox_store import OLDER_POSTS, View
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_tab import ImportsTab
 from tests.imports_fakes import make_item
 from tests.outbox_fakes import settle
-from tests.test_imports_window import NOW, controller_for
+from tests.test_imports_tab import NOW, controller_for
 from tests.widget_lifetime import delete_new_windows
 
 POSTS = 2_000
@@ -38,16 +38,15 @@ def _windows_deleted():
 def window(tmp_path):
     controller = controller_for(tmp_path)
     controller.subscriptions.add_feed(FEED, "An archive")
-    for start in range(0, POSTS, 500):      # an answer keeps its newest 500
-        controller.inbox.ingest(source_key(FEED), [
-            make_item(f"Post {n}", guid=f"g{n}", published_at=NOW - 86400 - n)
-            for n in range(start, start + 500)])       # all Older Posts
+    controller.inbox.ingest(source_key(FEED), [
+        make_item(f"Post {n}", guid=f"g{n}", published_at=NOW - 86400 - n)
+        for n in range(POSTS)])             # all Older Posts
     controller._announce()
-    win = ImportsWindow(controller, load_settings=lambda: {},
+    win = ImportsTab(controller, load_settings=lambda: {},
                         save_settings=lambda value: None)
     win.show()
     settle()
-    win.show_view("list", OLDER_POSTS)
+    win.show_place("list", OLDER_POSTS)
     model = win.posts.model_
     while model.canFetchMore():
         model.fetchMore()
@@ -127,6 +126,7 @@ def test_progress_reads_no_stored_posts(tmp_path):
         for n in range(2000)])
     (light,) = controller.inbox.jobs(payloads=False)
     assert all(row.snapshot is None and row.signed_event is None for row in light.rows)
+    light.status, controller.runner._job = "running", light
     started = time.perf_counter()
     busy, failed = controller.posts_in_progress()
     controller.activity()

@@ -470,10 +470,14 @@ def _block_kind(block, image_target) -> _Block:
     return _paragraph_block(block, image_target)
 
 
-def code_text(block) -> str:
+def code_text(block, *, described: bool = True) -> str:
     """A line of a code block as it is written: a line break in it a new
-    line, a picture not at all."""
-    return block.text().replace(LINE_SEPARATOR, "\n").replace(OBJECT_REPLACEMENT, "")
+    line, and a picture or a film, which code cannot hold, by its
+    description (not ``described``: not at all)."""
+    return "".join(
+        text.replace(OBJECT_REPLACEMENT, str(fmt.property(QTextFormat.Property.ImageAltText) or "")
+                     if described and fmt.isImageFormat() else "")
+        for text, fmt in iter_block_runs(block)).replace(LINE_SEPARATOR, "\n")
 
 
 def document_blocks(doc, image_target: Optional[ImageTarget] = None) -> List[_Block]:

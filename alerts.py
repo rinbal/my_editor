@@ -41,7 +41,7 @@ confirm_destructive). They all build the dialog through the module-level
 import sys
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -178,6 +178,12 @@ class Alert(QDialog):
             [w for w in (self._details_toggle, self.details_view, self.checkbox)
              if w is not None] + self.ordered_buttons)
         start_on_default(next(b for role, b in made if role == DEFAULT))
+
+    def sizeHint(self) -> QSize:
+        """As tall as its words need at its width: Qt works the height out
+        at the width the words would like, which cut a long message off."""
+        width = self.maximumWidth()             # setFixedWidth
+        return QSize(width, self.layout().totalHeightForWidth(width))
 
     def apply_theme(self, dark: bool) -> None:
         if self._nostr:

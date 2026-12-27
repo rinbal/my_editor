@@ -18,7 +18,7 @@ What must hold:
   article says so instead of empty fields. Every control has a name.
 
   The command is Nostr's (D-1): in the View menu only while an account is
-  in use, always in the Nostr menu; the panel goes with the account. On a
+  in use; the panel goes with the account. On a
   Mac it answers Option-Command-I, as Pages' inspector does; elsewhere no
   convention gives it a key.
 """
@@ -148,11 +148,7 @@ def in_view_menu():
     w.m_view.aboutToShow.emit()
     return w.act_article_details.isVisible()
 panel = w._article_details_panel
-from PySide6.QtWidgets import QMenu
-nostr_menu = next(menu for menu in w.menuBar().findChildren(QMenu)
-                  if menu.title() == "&Nostr")
 r = {"view_without": in_view_menu(),
-     "in_nostr_menu": w.act_article_details in nostr_menu.actions(),
      "enabled_without": w.act_article_details.isEnabled(),
      "keys": w.act_article_details.shortcut().toString(),
      "mac": sys.platform == "darwin"}
@@ -188,7 +184,7 @@ print("RESULT " + json.dumps(r))
 def test_the_inspector_in_the_window(tmp_path):
     r = run_window_script(SCRIPT, tmp_path)
     assert r["view_without"] is False and r["view_with"] is True              # D-1
-    assert r["enabled_without"] is False and r["in_nostr_menu"] is True
+    assert r["enabled_without"] is False
     # Pages' inspector key; elsewhere LibreOffice's key for its sidebar.
     assert r["keys"] == ("Ctrl+Alt+I" if r["mac"] else "Ctrl+F5")
     assert r["shown"] is True and 260 <= r["width"] <= 420
@@ -228,14 +224,14 @@ def test_a_hashtag_holding_a_comma_is_shown_and_handed_back_whole():
 
 
 @pytest.mark.parametrize("held, note, why", [
-    (Held.STORED, "A submitted article keeps its link name.",
-     "The publication knows this article by its link name."),
-    (Held.NOTHING, "This article keeps its link name for sending it to the publication.",
-     "Its submission is made from its link name"),
-    (Held.MAYBE, "This article keeps its link name for sending it to the publication.",
-     "Its submission is made from its link name"),
-    (Held.OTHER, "This article keeps its link name for sending it to the publication.",
-     "Its submission is made from its link name"),
+    (Held.STORED, "A submitted article keeps its web address.",
+     "The publication knows this article by its web address."),
+    (Held.NOTHING, "This article keeps its web address for sending it to the publication.",
+     "Its submission is made from its web address"),
+    (Held.MAYBE, "This article keeps its web address for sending it to the publication.",
+     "Its submission is made from its web address"),
+    (Held.OTHER, "This article keeps its web address for sending it to the publication.",
+     "Its submission is made from its web address"),
 ], ids=["stored", "nothing", "maybe", "other"])
 @pytest.mark.parametrize("fixed", [False, True], ids=["new", "saved"])
 def test_a_link_name_kept_for_a_submission_says_what_is_held(held, note, why, fixed):
@@ -257,7 +253,7 @@ def test_every_held_value_has_its_link_name_words():
     from nostr.standup.progress import HELD_WORDS
     assert set(HELD_WORDS) == set(Held)
     assert {HELD_WORDS[h].link_name for h in Held if h is not Held.STORED} == {
-        "This article keeps its link name for sending it to the publication."}
+        "This article keeps its web address for sending it to the publication."}
 
 
 def test_a_link_name_being_checked_is_read_only_and_says_so():

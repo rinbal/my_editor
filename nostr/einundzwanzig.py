@@ -124,8 +124,7 @@ class MemberService:
 MEMBER_SERVICES: Tuple[MemberService, ...] = (
     MemberService(
         "relay", _("Members’ relay"),
-        _("Publish to EINUNDZWANZIG’s own relay, which carries your notes and "
-          "articles to readers."), in_app=True),
+        _("Publish to EINUNDZWANZIG’s own relay, which carries your posts to readers."), in_app=True),
     MemberService(
         "address", _("Nostr address"),
         _("A verified name like you@{domain} that people can recognize and "

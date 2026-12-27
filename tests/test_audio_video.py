@@ -855,7 +855,9 @@ w._upload_choice = lambda: "now"                    # Settings: Upload Right Awa
 w._upload_limit = lambda: 10**9
 ed = w.new_tab()
 w._add_media_file(ed, song)
-r = {"checks while uploading": list(w._preview_content(ed, "article").checks)}
+shown = w._preview_content(ed, "article")
+r = {"checks while uploading": list(shown.checks),
+     "player while uploading": w._draft_media.play_card(shown.text)[2]}
 url = f"https://cdn.example/{sha}"
 w._media_store.upload_status.emit(f"myeditor-asset:{sha}", "uploading")
 w._media_store.upload_finished.emit(f"myeditor-asset:{sha}", MediaFile(
@@ -871,11 +873,11 @@ print("RESULT " + json.dumps(r))
 """
 
 
-def test_the_preview_shows_the_file_as_readers_do_and_says_while_it_uploads(tmp_path):
+def test_the_preview_shows_the_file_as_readers_do_while_it_uploads_too(tmp_path):
     song = tmp_path / "song.mp3"
     song.write_bytes(BODY)
     r = run_window_script(PREVIEW_SCRIPT, tmp_path, str(song), SHA)
-    assert any("not on your media servers yet" in check for check in r["checks while uploading"])
+    assert r["checks while uploading"] == [] and r["player while uploading"] == "song.mp3"
     assert r["name"] == "song.mp3"
     assert r["document preview"] == f"{URL}.mp3"
 

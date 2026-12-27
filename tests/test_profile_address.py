@@ -118,7 +118,7 @@ def test_a_signer_that_says_no_changes_nothing():
     assert outcomes == [pa.FAILED] and pool.published == []
     # Lessons 36: what did not happen, then the one sentence of its cause.
     assert pa.outcome_message(pa.FAILED, jobs[0].write) == (
-        "Your profile wasn’t changed. Your signer app declined the request: allow it there "
+        "Your profile wasn’t changed. Your key app declined the request: allow it there "
         "and try again.")
 
 

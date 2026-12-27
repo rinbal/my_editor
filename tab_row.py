@@ -728,6 +728,9 @@ class DocumentTabBar(QTabBar):
         QTimer.singleShot(0, self, self._arrange_if_changed)
 
     def resizeEvent(self, event) -> None:
+        # The widths first: Qt scrolls a row that seems too long for its
+        # new width, and leaves it scrolled once the tabs fit again.
+        self._arrange_if_changed()
         super().resizeEvent(event)
         QTimer.singleShot(0, self, self._arrange_if_changed)
 
@@ -971,7 +974,8 @@ class DocumentTabBar(QTabBar):
         metrics = QFontMetrics(font)
         whole = self.name(index)
         name, ending = self.name_parts(index)
-        icon_room = 20 if mark is not None else 0
+        icon = mark[2] if mark is not None else self.tabIcon(index)
+        icon_room = 0 if icon.isNull() else 20
         ending_width = metrics.horizontalAdvance(ending) if ending else 0
         room = max(0, int(words.width()) - icon_room - ending_width)
         if ending and room < metrics.horizontalAdvance("\u2026") * 3:
@@ -980,8 +984,8 @@ class DocumentTabBar(QTabBar):
         shown = metrics.elidedText(name, Qt.TextElideMode.ElideRight, room)
         width = icon_room + metrics.horizontalAdvance(shown) + ending_width
         x = words.left() + max(0.0, (words.width() - width) / 2)
-        if mark is not None:
-            mark[2].paint(painter, int(x), int(words.center().y() - 7), 14, 14)
+        if icon_room:
+            icon.paint(painter, int(x), int(words.center().y() - 7), 14, 14)
             x += icon_room
         flags = int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         painter.setPen(mark[3] if mark is not None else colors.ink if current else colors.quiet)

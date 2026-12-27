@@ -81,6 +81,7 @@ def capture_editor_tab(ed) -> Optional[TabState]:
         details=identity.get("details"),
         front_matter=identity.get("front_matter"),
         language_link=identity.get("language_link"),
+        short_post=identity.get("short_post", ""),
     )
 
 
@@ -251,6 +252,7 @@ def resume_tab(window, tab: TabState, *, draft_type):
                      None if from_file else tab.front_matter,
                      record.get("newline") if record is not None else None,
                      draft_type=draft_type, language_link=tab.language_link)
+    window._reach.restore(ed, tab.short_post)
     index = _tab_index(window, ed)
     if index >= 0:
         window.tabs.setTabText(index, window._compose_tab_title(ed))

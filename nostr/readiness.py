@@ -48,11 +48,11 @@ NO_LINK_NAME = "slug.missing"
 COVER_LOCAL = "cover.local"
 _OWN_SENTENCES = {
     SECRET_KEY: N_("The article contains a secret key. Remove it before publishing."),
-    NO_LINK_NAME: N_("Give the article a link name before publishing."),
+    NO_LINK_NAME: N_("Give the article a web address before publishing."),
     COVER_LOCAL: N_("The cover's address only opens on this network. Use a web address "
                     "readers can open."),
 }
-_OWN_GROUPS = {"secret": N_("Secret keys"), "link": N_("Link name")}
+_OWN_GROUPS = {"secret": N_("Secret keys"), "link": N_("Web address")}
 
 
 @dataclass(frozen=True)

@@ -71,6 +71,8 @@ class ERROR_CODES:
     # No server could list the person's files, for a reason of its own
     # (not the connection, not the signer, not a refusal of the account).
     LIST_FAILED = "LIST_FAILED"
+    # A file of a draft that none of its servers holds any more.
+    FILE_GONE = "FILE_GONE"
 
 
 # One sentence per code: what happened, then what to do about it
@@ -92,20 +94,19 @@ _FRIENDLY = {
     # Only a mis-wired request reaches this, never the person's doing.
     ERROR_CODES.HOST_MISMATCH: _(_TRY_AGAIN),
     ERROR_CODES.SIGNER_REJECTED: _(
-        "Your signer app didn’t approve the request: check it and try again."
+        "Your key app didn’t approve the request: check it and try again."
     ),
     ERROR_CODES.SIGNER_SILENT: _(
-        "Your signer app didn’t answer: open it, make sure it’s running, and try again."
+        "Your key app didn’t answer: open it, make sure it’s running, and try again."
     ),
     ERROR_CODES.UPLOAD_FAILED: _(_TRY_AGAIN),
     ERROR_CODES.NETWORK_UNAVAILABLE: _(
         "Couldn’t reach your media server: check your internet connection and try again."
     ),
     ERROR_CODES.SIGNER_IDENTITY_MISMATCH: _(
-        "Your signer app answered for another account, so nothing was sent: switch it and try "
-        "again."
+        "Your key app answered for another account, so nothing was sent: switch it and try again."
     ),
-    ERROR_CODES.NO_SIGNER: _("No signer app is connected: connect it, then try again."),
+    ERROR_CODES.NO_SIGNER: _("No key app is connected: connect it, then try again."),
     ERROR_CODES.FILE_UNREADABLE: _(
         "This file couldn’t be read: check that it is still there and try again."),
     ERROR_CODES.FILE_TOO_LARGE: _(
@@ -140,13 +141,17 @@ _FRIENDLY = {
     ERROR_CODES.LIST_FAILED: _(
         "Your media servers didn’t list your files: try again later."
     ),
+    ERROR_CODES.FILE_GONE: _(
+        "This file isn’t on your media servers any more: delete it from the text and insert "
+        "it again."
+    ),
 }
 
 _FALLBACK = _("Something went wrong with that media request, and nothing was lost: try again.")
 
 # The signer's own words, for the importer's record of what it copied.
 # The person reads the code's sentence above instead.
-_SIGNER_REJECTED = N_("Your signer app declined the request to the media server: {reason}")
+_SIGNER_REJECTED = N_("Your key app declined the request to the media server: {reason}")
 
 
 def signing_failure_code(reason) -> str:

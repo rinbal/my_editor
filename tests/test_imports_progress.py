@@ -15,15 +15,15 @@ import pytest
 
 from nostr.imports.inbox_store import Job, JobRow
 from nostr.ui.imports_activity import (
-    activity_line,
     counts_text,
     finished_text,
     progress_text,
     stage_text,
     status_text,
 )
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_tab import ImportsTab
 from tests.accessibility import unnamed_controls
+from tests.imports_fakes import make_item
 from tests.outbox_fakes import settle
 from tests.test_imports_create import Jobs, make_controller
 from tests.widget_lifetime import delete_new_windows
@@ -46,8 +46,9 @@ def setup(tmp_path, jobs):
     controller = make_controller(tmp_path, jobs)
     shown = []
     stops = []
-    win = ImportsWindow(controller, show_drafts=lambda: shown.append(True),
-                        confirm=lambda **asked: stops.append(asked) or win.allow_stop)
+    win = ImportsTab(controller,
+                     confirm=lambda **asked: stops.append(asked) or win.allow_stop)
+    win.drafts_requested.connect(lambda: shown.append(True))
     win.allow_stop = True
     win.resize(1180, 760)
     win.show()
@@ -202,7 +203,7 @@ class TestTheCard:
         settle()
         assert controller.activity() is None
         assert controller.posts_in_progress() == (set(), set())
-        win.sidebar.select("list", "imported")
+        win.show_place("list", "imported")
         settle()
         row = next(r for r in range(model.rowCount()) if model.post(r).d_tag == failing.d_tag)
         assert model.word_for(model.post(row)) == ""            # Imported, said by the list
@@ -215,6 +216,67 @@ class TestTheCard:
         win._show_job_card()
         assert unnamed_controls(win.job_card) == []
         assert unnamed_controls(win) == []
+
+
+class TestAnImportThatWaits:
+    def test_its_posts_are_ordinary_and_one_line_says_what_is_left(self, setup):
+        win, controller, jobs, _shown, _stops = setup
+        hold_all(win, jobs)
+        titles = start_two(win)
+        controller.pause_import()
+        jobs.held.pop(0).play("ok")
+        settle()
+        assert win.banner.label.text() == "1 of 2 posts is still to come."
+        model = win.posts.model_
+        (left,) = [r for r in range(model.rowCount()) if model.post(r).title in titles]
+        assert model.word_for(model.post(left)) == ""           # not Importing
+        model.set_checked(left, True)
+        assert len(model.checked()) == 1
+        other = ImportsTab(controller)
+        other.say_unfinished()
+        controller.stop_import(controller.import_to_finish().id)
+        assert other.banner.isHidden() and win.banner.isHidden()
+
+    def test_going_on_from_the_line(self, setup):
+        win, controller, jobs, _shown, _stops = setup
+        hold_all(win, jobs)
+        start_two(win)
+        controller.pause_import()
+        jobs.held.pop(0).play("ok")
+        settle()
+        win.banner.action.click()
+        assert controller.activity().status == "running" and win.banner.isHidden()
+        jobs.held.pop(0).play("ok")
+        settle()
+        assert win.banner.label.text() == "Import finished. 2 drafts created."
+
+    def test_after_a_restart_the_posts_of_a_file_are_there_again(self, tmp_path, jobs):
+        controller = make_controller(tmp_path, jobs)
+        items = [make_item(title, guid=title) for title in ("One", "Two", "Three")]
+        opened = controller.open_posts(kind="file", label="blog.xml", items=items)
+        jobs.script = {"Two": "hold"}
+        controller.create_drafts(opened.posts(), label="blog.xml")
+        settle()
+        person = controller._profile
+        controller.shutdown()
+        controller.account_changed(None)
+        controller.account_changed(person)
+        settle()
+        win = ImportsTab(controller)
+        win.show_unfinished()
+        assert win.list_title.title() == "blog.xml"
+        model = win.posts.model_
+        assert [model.post(r).title for r in range(model.rowCount())] == ["Two", "Three"]
+        assert model.selectable_count() == 2 and model.checked() == []
+        assert win.banner.label.text() == "2 of 3 posts are still to come."
+        assert controller.activity().status == "paused"         # nothing starts unasked
+        # Imported another way meanwhile, there is nothing left to go on with.
+        jobs.script = {}
+        controller.create_drafts(controller.collections("file")[0].posts(), label="blog.xml")
+        settle()
+        assert controller.import_to_finish() is None and controller.activity() is None
+        controller.account_changed(None)
+        settle()
 
 
 def job(status="running", rows=(), error=""):
@@ -232,9 +294,7 @@ def test_the_words():
     assert status_text(running) == "Creating drafts"
     assert counts_text(running) == "1 created, 1 was already there"
     assert stage_text(running) == "Copying the images of “A post”…"
-    assert activity_line(running) == "Creating drafts, 2 of 3"
     paused = job("paused", rows=[row("done"), row("pending")], error="The account changed.")
-    assert activity_line(paused) == "Import paused, 1 of 2"
     assert stage_text(paused) == ""
     partial = job("partial", rows=[row("done"), row("failed"), row("failed")])
     assert status_text(partial) == "Some posts weren't imported"
@@ -243,48 +303,8 @@ def test_the_words():
                                       "and choose Try Again.")
     assert status_text(job("partial", rows=[row("failed")])) == "Your post wasn't imported"
     assert status_text(job("partial", rows=[row("failed")] * 2)) == "Your posts weren't imported"
-    assert activity_line(None) == ""
     done = job("completed", rows=[row("done"), row("existing"), row("existing")])
     assert finished_text(done) == ("Import finished. 1 draft created. 2 were already there.")
-
-
-def test_the_drafts_panel_row_follows_the_import(setup):
-    """The Drafts panel's Imports row (D-2) says what the Imports window's
-    toolbar says, and its Pause and Resume act on the same import."""
-    from types import SimpleNamespace
-    from main_window import MainWindow
-    from nostr.ui.drafts_panel import DraftsPanel
-    win, controller, jobs, _shown, _stops = setup
-    panel = DraftsPanel(is_dark=True)
-    panel.pause_import.connect(controller.pause_import)
-    host = SimpleNamespace(_imports=controller, _drafts_panel=panel)
-    host._resume_import = lambda: MainWindow._resume_import(host)
-    panel.resume_import.connect(host._resume_import)
-    MainWindow._update_imports_row(host)
-    row = panel._imports_row
-    assert not row.isHidden()
-    assert row.button.count_text() == f"{controller.counts().inbox} new"
-    assert row._activity_line.isHidden()
-    hold_all(win, jobs)
-    start_two(win)
-    MainWindow._update_imports_row(host)
-    assert row.activity.text() == "Creating drafts, 0 of 2"
-    assert row.action.text() == "Pause"
-    row.action.click()
-    jobs.held.pop(0).play("ok")
-    settle()
-    MainWindow._update_imports_row(host)
-    assert row.activity.text() == "Import paused, 1 of 2"
-    assert row.action.text() == "Resume"
-    row.action.click()
-    settle()
-    jobs.held.pop(0).play("ok")
-    settle()
-    MainWindow._update_imports_row(host)
-    assert row._activity_line.isHidden()
-    controller.read_only = True
-    MainWindow._update_imports_row(host)
-    assert row.action.isHidden()
 
 
 def test_an_ellipsis_stays_with_its_word():

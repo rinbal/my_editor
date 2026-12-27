@@ -1041,13 +1041,13 @@ def _stopping(*progresses):
      "Your submission to Einundzwanzig Magazin stopped when the account changed, before "
      "anything was sent."),
     ((Progress(Step.SENDING, sent=True, held=Held.MAYBE),),
-     "Your submission to Einundzwanzig Magazin stopped when the account changed, before the "
-     "server confirmed it: open Submit to a Publication with that account to see whether it "
-     "arrived."),
+     "Your submission to Einundzwanzig Magazin stopped when the account changed, before "
+     "the server confirmed it: open Send to an Editorial Team with that account to see "
+     "whether it arrived."),
     ((Progress(Step.CHECKING, sent=True, held=Held.MAYBE),),
-     "Your submission to Einundzwanzig Magazin stopped when the account changed, before the "
-     "server confirmed it: open Submit to a Publication with that account to see whether it "
-     "arrived."),
+     "Your submission to Einundzwanzig Magazin stopped when the account changed, before "
+     "the server confirmed it: open Send to an Editorial Team with that account to see "
+     "whether it arrived."),
     ((Progress(Step.REUPLOADING, sent=True, held=Held.STORED),),
      "Your submission to Einundzwanzig Magazin is in, but a picture was still being uploaded "
      "when the account changed."),
@@ -1069,9 +1069,9 @@ def _stopping(*progresses):
     ((Progress(Step.SUBMITTED, sent=True, held=Held.STORED, message=MessageStatus.FAILED),),
      None),                                          # said when it failed
     ((Progress(Step.UPLOADING), Progress(Step.SENDING, sent=True, held=Held.MAYBE)),
-     "Your submission to Einundzwanzig Magazin stopped when the account changed, before the "
-     "server confirmed it: open Submit to a Publication with that account to see whether it "
-     "arrived. 1 other submission stopped as well."),
+     "Your submission to Einundzwanzig Magazin stopped when the account changed, before "
+     "the server confirmed it: open Send to an Editorial Team with that account to see "
+     "whether it arrived. 1 other submission stopped as well."),
     ((Progress(Step.SUBMITTED, sent=True, held=Held.STORED), Progress(Step.FAILED)), None),
 ], ids=["uploading", "signing", "sending", "checking", "pictures", "stored re-signing",
         "refused re-signing", "message", "message signing", "message failed", "two", "none"])
@@ -1185,7 +1185,7 @@ def test_in_the_background_the_status_bar_says_that_the_signer_app_waits(german)
     writer.status.connect(said.append)
     run.progress = Progress(Step.SIGNING)
     writer.in_background(run)
-    assert said == ["Warten auf deine Signer-App. Bestätige dort die Anfrage."]
+    assert said == ["Warten auf deine Schlüssel-App. Bestätige dort die Anfrage."]
     run.changed.emit(Progress(Step.SENDING, sent=True))
     assert len(said) == 1                           # nothing new to say while it is sent
     # A key kept on this computer has no signer app to wait for.
@@ -1203,22 +1203,23 @@ def test_in_the_background_the_first_message_says_why_the_signer_asks_and_when_i
     writer.status.connect(said.append)
     writer.in_background(run)
     run.changed.emit(Progress(Step.SUBMITTED, message=MessageStatus.SIGNING))
-    assert said[-1] == ("Your submission to Einundzwanzig Magazin is in. Confirm your message "
-                        "to the editorial team in your signer app.")
+    assert said[-1] == ("Your submission to Einundzwanzig Magazin is in. Confirm your "
+                        "message to the editorial team in your key app.")
     run.changed.emit(Progress(Step.SUBMITTED, message=MessageStatus.SENDING))
     run.changed.emit(Progress(Step.SUBMITTED, message=MessageStatus.FAILED,
                               message_failure=Failure(words.SERVER_TROUBLE, Step.SUBMITTED,
                                                       title=words.MESSAGE_NOT_SENT)))
-    assert said[-1] == ("Your message to the editorial team of Einundzwanzig Magazin wasn’t "
-                        "sent: open Submit to a Publication for this text to send it again.")
+    assert said[-1] == ("Your message to the editorial team of Einundzwanzig Magazin "
+                        "wasn’t sent: open Send to an Editorial Team for this text to send "
+                        "it again.")
     # One the server may hold is never said not to be sent (RG-M2r3 7).
     run.changed.emit(Progress(Step.SUBMITTED, message=MessageStatus.FAILED,
                               message_failure=Failure(words.MESSAGE_MAYBE_ARRIVED,
                                                       Step.SUBMITTED,
                                                       title=words.MESSAGE_NOT_CONFIRMED)))
-    assert said[-1] == ("Your message to the editorial team of Einundzwanzig Magazin may not "
-                        "have arrived: open Submit to a Publication for this text before you "
-                        "send it again.")
+    assert said[-1] == ("Your message to the editorial team of Einundzwanzig Magazin may "
+                        "not have arrived: open Send to an Editorial Team for this text "
+                        "before you send it again.")
     run.changed.emit(Progress(Step.SUBMITTED, message=MessageStatus.SENT))
     assert said[-1] == "Submitted. In the inbox of Einundzwanzig Magazin."
     assert all(a != b for a, b in zip(said, said[1:]))  # a change is said once

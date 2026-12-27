@@ -52,8 +52,8 @@ from nostr.profiles import Profile, ProfileStore  # noqa: E402
 from nostr.ui import account_windows as aw  # noqa: E402
 from nostr.ui import assistant  # noqa: E402
 from nostr.ui.account_windows import (  # noqa: E402
-    AMBER_CONNECT, AMBER_GET, AMBER_IMPORT, BACKUP, CHOOSE, DONE, NAME, OPEN, PASSWORD,
-    SETUP, STEP_PROFILE, STEP_RELAYS, CreateAccountWindow, RestoreAccountWindow,
+    BACKUP, NAME, OPEN, PASSWORD, PUBLISH, SETUP, STEP_PROFILE, STEP_RELAYS,
+    CreateAccountWindow, RestoreAccountWindow,
 )
 
 SK = bytes.fromhex("1f" * 32)
@@ -182,87 +182,93 @@ def test_the_backup_file_is_private_from_the_first_byte(tmp_path):
     assert stat.S_IMODE(os.stat(fresh).st_mode) == 0o600
 
 
-# -- Create Account ------------------------------------------------------------------
+# -- Set Up Account ------------------------------------------------------------------
 
-def make_create(tmp_path, *, paired=None, vault=None):
+def make_create(tmp_path, *, vault=None, purpose=""):
     store = ProfileStore(tmp_path / "profiles.json")
     vault = vault or KeyVault(tmp_path / "keys.json")
     files = Files(tmp_path)
-    pairings = []
-
-    def connect_signer(on_profile, parent=None):
-        pairings.append(parent)
-        on_profile(paired)
-
-    win = CreateAccountWindow(store=store, vault=vault, connect_signer=connect_signer,
+    win = CreateAccountWindow(store=store, vault=vault, purpose=purpose,
                               generate=lambda: SK, choose_path=files.choose,
                               write_file=files.write, is_dark=False)
-    win.pairings = pairings
     ready = []
-    win.account_ready.connect(lambda p, n, r: ready.append((p, n, r)))
+    win.account_ready.connect(lambda p, n: ready.append((p, n)))
     return win, store, vault, files, ready
 
 
-def to_choose(win):
+def to_backup(win, name="Satoshi"):
+    win._name_edit.setText(name)
     win.buttons["continue"].click()
-    win.backup_form.copy_private_key()
-    win.buttons["continue"].click()
-    assert win.page == CHOOSE
+    assert win.page == BACKUP
 
 
-def test_the_key_is_made_only_after_the_first_step(tmp_path):
+def test_an_account_begins_with_a_name_and_the_key_is_made_after_it(tmp_path):
     win, *_ = make_create(tmp_path)
     assert win.page == NAME and win.pubkey == ""
-    win._name_edit.setText("Satoshi")
-    win.buttons["continue"].click()
-    assert win.page == BACKUP and win.pubkey == PK
+    assert not win.buttons["continue"].isEnabled()
+    win._name_edit.setText("   ")
+    assert not win.buttons["continue"].isEnabled()
+    to_backup(win)
+    assert win.pubkey == PK
 
 
-def test_only_the_public_key_is_ever_shown(tmp_path):
+def test_the_question_says_what_the_name_is_wanted_for(tmp_path):
+    win, *_ = make_create(tmp_path, purpose=PUBLISH)
+    assert "publish under" in all_text(win)
     win, *_ = make_create(tmp_path)
-    win.buttons["continue"].click()
+    assert "write under" in all_text(win)
+
+
+def test_no_key_is_ever_shown_while_an_account_is_made(tmp_path):
+    win, *_ = make_create(tmp_path)
+    to_backup(win)
     text = all_text(win)
     assert NSEC not in text and SK.hex() not in text
-    assert bech32.encode_npub(PK)[:12] in text
 
 
-def test_continue_waits_for_a_backup_or_an_explicit_skip(tmp_path, alerts):
-    win, *_ = make_create(tmp_path)
-    win.buttons["continue"].click()
-    assert not win.buttons["continue"].isEnabled()
+def test_who_has_an_account_says_so_and_makes_none(tmp_path):
+    win, store, _vault, _files, ready = make_create(tmp_path)
+    said = []
+    win.have_account.connect(lambda: said.append(True))
+    win.buttons["have"].click()
+    assert said == [True] and ready == [] and store.get(PK) is None and not win.isVisible()
+
+
+def test_going_on_without_a_backup_needs_a_second_yes(tmp_path, alerts):
+    win, _store, _vault, _files, ready = make_create(tmp_path)
+    to_backup(win)
     alerts.append(False)                      # "Save a Backup"
-    win.buttons["skip"].click()
-    assert win.page == BACKUP
+    win.buttons["later"].click()
+    assert win.page == BACKUP and ready == []
     alerts.append(True)                       # "Continue Without Backup"
-    win.buttons["skip"].click()
-    assert win.page == CHOOSE
+    win.buttons["later"].click()
+    assert len(ready) == 1
 
 
 def test_a_protected_backup_file_needs_a_good_password(tmp_path):
     win, _store, _vault, files, _ready = make_create(tmp_path)
-    win.buttons["continue"].click()
+    to_backup(win)
     win.backup_form.password.setText("short")
     win.backup_form.confirm.setText("short")
-    assert not win.backup_form.save_button.isEnabled()
+    assert not win.buttons["save"].isEnabled()
     win.backup_form.password.setText("correct horse")
     win.backup_form.confirm.setText("correct horse")
-    win.backup_form.save_button.click()
+    win.buttons["save"].click()
     settle()
     assert files.opens_with("correct horse") == SK
-    assert win.buttons["continue"].isEnabled()
-    assert win.buttons["skip"].isHidden()
+    assert set(win.buttons) == {"back", "continue"}
 
 
 def test_protecting_the_backup_happens_off_the_ui_thread(tmp_path):
     win, _store, _vault, files, _ready = make_create(tmp_path)
-    win.buttons["continue"].click()
+    to_backup(win)
     form = win.backup_form
     form.password.setText("correct horse")
     form.confirm.setText("correct horse")
-    form.save_button.click()
+    win.buttons["save"].click()
     # Back on the UI thread at once: nothing written yet, nothing to click twice.
-    assert form.saving and not form.save_button.isEnabled()
-    assert "Saving" in form.note.text() and not win.buttons["continue"].isEnabled()
+    assert form.saving and not win.buttons["save"].isEnabled()
+    assert "Saving" in form.note.text()
     settle()
     assert not form.saving and files.written and "Backup saved" in form.note.text()
 
@@ -273,25 +279,29 @@ def test_a_backup_that_cant_be_written_is_explained_in_words(tmp_path):
     def refuse(path, text):
         raise PermissionError(13, "Permission denied", path)
     win.backup_form._write_file = refuse
-    win.buttons["continue"].click()
+    to_backup(win)
     win.backup_form.password.setText("correct horse")
     win.backup_form.confirm.setText("correct horse")
-    win.backup_form.save_button.click()
+    win.buttons["save"].click()
     settle()
     note = win.backup_form.note.text()
     assert "couldn’t be saved" in note and "Errno" not in note
-    assert not win.buttons["continue"].isEnabled()
+    assert "continue" not in win.buttons and win.buttons["save"].isEnabled()
 
 
-def test_an_unprotected_backup_needs_a_second_yes(tmp_path, alerts):
+def test_the_less_safe_ways_wait_behind_more_ways(tmp_path, alerts):
     win, _store, _vault, files, _ready = make_create(tmp_path)
-    win.buttons["continue"].click()
+    to_backup(win)
+    form = win.backup_form
+    assert form._plain_link.parentWidget().isHidden()
+    form.more.setChecked(True)
+    assert not form._plain_link.parentWidget().isHidden()
     alerts.append(False)
-    win.backup_form.save_plain()
+    form.save_plain()
     settle()
     assert files.written == []
     alerts.append(True)
-    win.backup_form.save_plain()
+    form.save_plain()
     settle()
     assert NSEC in files.written[0][1]
 
@@ -300,7 +310,7 @@ def test_copying_the_key_counts_as_a_backup_and_leaves_the_clipboard_later(
         tmp_path, qt_app, monkeypatch):
     monkeypatch.setattr(assistant, "SECRET_CLIPBOARD_SECONDS", 0)
     win, *_ = make_create(tmp_path)
-    win.buttons["continue"].click()
+    to_backup(win)
     win.backup_form.copy_private_key()
     assert qt_app.clipboard().text() == NSEC
     assert win.buttons["continue"].isEnabled()
@@ -324,141 +334,39 @@ def test_return_in_a_backup_password_saves_and_never_closes_the_window(tmp_path)
     win.close()
 
 
-def test_keeping_the_key_here_stores_it_and_signs_in_locally(tmp_path):
+def test_a_new_account_keeps_its_key_here_and_closes_the_window(tmp_path):
     win, store, vault, _files, ready = make_create(tmp_path)
-    win._name_edit.setText("Satoshi")
-    to_choose(win)
-    win.buttons["continue"].click()           # "Keep the key on this computer"
+    win.show()
+    to_backup(win)
+    win.backup_form.copy_private_key()
+    win.buttons["continue"].click()
     assert vault.load(PK) == SK
     profile = store.get(PK)
     assert profile.is_local and profile.display_name == "Satoshi"
-    assert win.page == SETUP
-    (got, name, report), = ready
+    (got, name), = ready
     assert got.user_pubkey == PK and name == "Satoshi"
-    report.step.emit(STEP_RELAYS, "done", "")
-    report.step.emit(STEP_PROFILE, "done", "")
-    report.finished.emit(True, "")
-    assert win.page == DONE and "Satoshi is ready" in win._done_text.text()
-
-
-def test_the_steps_are_shown_in_the_order_the_work_runs(tmp_path):
-    win, *_ = make_create(tmp_path)
-    to_choose(win)
-    win.buttons["continue"].click()
-    rows = win._steps._rows
-    assert rows[STEP_RELAYS]["number"] < rows[STEP_PROFILE]["number"]
-    assert win._steps.state(STEP_RELAYS) == "active"
-    assert win._steps.state(STEP_PROFILE) == "pending"
-    restore = RestoreAccountWindow(store=ProfileStore(tmp_path / "p2.json"),
-                                   vault=KeyVault(tmp_path / "k2.json"))
-    rows = restore._steps._rows
-    assert rows[STEP_RELAYS]["number"] < rows[STEP_PROFILE]["number"]
-
-
-def test_the_window_can_be_closed_while_the_account_is_set_up(tmp_path):
-    win, *_ = make_create(tmp_path)
-    to_choose(win)
-    win.buttons["continue"].click()
-    assert set(win.buttons) == {"close"}
-    assert "keeps going" in win._setup_note.text()
+    assert not win.isVisible()
 
 
 def test_a_key_that_cant_be_saved_is_explained(tmp_path):
     win, store, _vault, _files, ready = make_create(tmp_path,
                                                     vault=BrokenVault(tmp_path / "k.json"))
-    to_choose(win)
+    to_backup(win)
+    win.backup_form.copy_private_key()
     win.buttons["continue"].click()
-    assert win.page == CHOOSE and not win._choose_error.isHidden()
-    assert "couldn’t be saved" in win._choose_error.text() and "Errno" not in all_text(win)
+    assert win.page == BACKUP and not win._error.isHidden()
+    assert "couldn’t be saved" in win._error.text() and "Errno" not in all_text(win)
     assert ready == [] and store.get(PK) is None
 
 
-def test_a_failed_setup_can_be_tried_again_or_finished_later(tmp_path):
-    win, _store, _vault, _files, ready = make_create(tmp_path)
-    to_choose(win)
-    win.buttons["continue"].click()
-    report = ready[0][2]
-    retried = []
-    report.retry = lambda: retried.append(True)
-    report.step.emit(STEP_RELAYS, "error", "")
-    report.finished.emit(False, "The servers your posts go to turned it down: try again later.")
-    assert set(win.buttons) == {"later", "retry"}
-    # Lessons 36: what did not happen, the one sentence, said once; what
-    # finishing later does is behind the button's tooltip.
-    assert win._setup_note.text() == ("<b>Your account isn’t published yet</b><br>The servers "
-                                      "your posts go to turned it down: try again later.")
-    assert win._setup_note.accessibleName() == (
-        "Your account isn’t published yet. The servers your posts go to turned it down: try "
-        "again later.")
-    assert "next time you open" in win.buttons["later"].toolTip()
-    assert win.buttons["retry"].isDefault()
-    win.buttons["retry"].click()
-    assert retried == [True] and set(win.buttons) == {"close"}
-    assert win._steps.state(STEP_RELAYS) == "active"
-    assert win._setup_note.text() == "You can close this window. MyEditor keeps going in the " \
-                                     "background."
-    assert win._setup_note.textFormat() == Qt.PlainText and not win._setup_note.accessibleName()
-    report.retry = None
-    report.step.emit(STEP_RELAYS, "done", "")
-    report.step.emit(STEP_PROFILE, "error", "")
-    report.finished.emit(False, "")
-    assert set(win.buttons) == {"later"}
-    assert win._setup_note.text() == ("<b>Your name isn’t published yet</b><br>Check your "
-                                      "internet connection and try again.")
-
-
-def test_the_amber_path_never_keeps_the_key_here(tmp_path, monkeypatch):
-    codes = []
-    real = aw.make_qr_pixmap
-    monkeypatch.setattr(aw, "make_qr_pixmap",
-                        lambda text, **kw: codes.append(text) or real(text, **kw))
-    paired = Profile(user_pubkey=PK, bunker_pubkey="b" * 64,
-                     bunker_relays=["wss://relay.nsec.app"], local_secret_hex="c" * 64)
-    win, store, vault, _files, ready = make_create(tmp_path, paired=paired)
-    win._name_edit.setText("Satoshi")
-    to_choose(win)
-    win._choice_amber.setChecked(True)
-    win.buttons["continue"].click()
-    assert win.page == AMBER_GET
-    win.buttons["continue"].click()
-    assert win.page == AMBER_IMPORT
-    assert win._qr.isHidden()                 # only on request
-    win._qr_button.click()
-    assert not win._qr.isHidden()
-    assert codes == [NSEC]                    # exactly as Amber imports it, lowercase
-    win.buttons["continue"].click()
-    assert win.page == AMBER_CONNECT and win._qr.pixmap().isNull()
-    win.buttons["connect"].click()
-    assert win.pairings == [win]              # the pairing opens over this window
-    assert vault.load(PK) is None
-    assert not store.get(PK).is_local and store.get(PK).display_name == "Satoshi"
-    assert win.page == SETUP and ready
-
-
-def test_amber_signing_as_someone_else_leaves_that_account_as_it_was(tmp_path):
-    other = "ee" * 32
-    win, store, _vault, _files, ready = make_create(tmp_path, paired=Profile(
-        user_pubkey=other, bunker_pubkey="d" * 64, bunker_relays=["wss://new.example"],
-        local_secret_hex="f" * 64))
-    # The person already uses that account here, with its own signer pairing.
-    store.upsert(Profile(user_pubkey=other, bunker_pubkey="b" * 64,
-                         bunker_relays=["wss://old.example"], local_secret_hex="c" * 64,
-                         display_name="Already here"))
-    to_choose(win)
-    win._choice_amber.setChecked(True)
-    win.buttons["continue"].click()
-    win.buttons["continue"].click()
-    win.buttons["continue"].click()
-    win.buttons["connect"].click()
-    assert win.page == AMBER_CONNECT
-    assert "different account" in win._connect_error.text()
-    kept = ProfileStore(tmp_path / "profiles.json").get(other)
-    assert kept is not None and kept.display_name == "Already here"
-    assert kept.bunker_pubkey == "b" * 64 and ready == []
-    assert store.get(PK) is None
-
-
 # -- Restore Account -----------------------------------------------------------------
+
+def test_the_steps_of_a_restore_are_shown_in_the_order_the_work_runs(tmp_path):
+    restore = RestoreAccountWindow(store=ProfileStore(tmp_path / "p2.json"),
+                                   vault=KeyVault(tmp_path / "k2.json"))
+    rows = restore._steps._rows
+    assert rows[STEP_RELAYS]["number"] < rows[STEP_PROFILE]["number"]
+
 
 def make_restore(tmp_path, file_text=None, *, vault=None):
     store = ProfileStore(tmp_path / "profiles.json")

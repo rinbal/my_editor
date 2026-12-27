@@ -28,6 +28,9 @@ full text), so each fix below helps every source at once:
 :func:`first_image` finds a post's picture the same way, for a cover:
 the real one behind a lazy placeholder, never a pixel or an avatar.
 
+:func:`one_line` cleans what a website calls itself, its posts and its
+authors.
+
 :func:`code_language` tells ``markdownify`` the language of a code
 block, so the fence keeps it (```` ```python ````).
 
@@ -87,6 +90,13 @@ _PLAYERS = ("youtube.com", "youtube-nocookie.com", "player.vimeo.com",
 _YOUTUBE_ID = re.compile(r"^/(?:embed|v)/([A-Za-z0-9_-]{6,})")
 _VIMEO_ID = re.compile(r"^/video/(\d+)")
 
+# Characters nobody sees that change how the text around them looks: control
+# characters, and those that turn the direction of all that follows (a name
+# with one in it was shown backwards, and so were the words after it). The
+# single left-to-right and right-to-left marks stay: Hebrew and Arabic titles
+# need them, and they turn nothing.
+_UNSEEN = re.compile("[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f\u202a-\u202e\u2066-\u2069\ufeff]")
+
 # "The post <a>X</a> appeared first on <a>Blog</a>.": Yoast SEO's feed
 # line in its translations (the current and the earlier wording), and
 # All in One SEO's.
@@ -105,6 +115,13 @@ APPEARED_FIRST = re.compile(r"(?:%s)\b" % "|".join(_APPEARED_FIRST_FORMS),
 # Where a code block names its language: "language-" (CommonMark,
 # Prism, highlight.js), "lang-", GitHub's "highlight-source-".
 _LANGUAGE_PREFIXES = ("language-", "lang-", "highlight-source-")
+
+
+def one_line(text: Optional[str]) -> str:
+    """A name or a title from outside as one line of text: every white
+    space (a line break too) a single space, and no character that changes
+    how the text around it looks."""
+    return " ".join(_UNSEEN.sub("", text or "").split())
 
 
 def clean_html(html: str, *, base_url: Optional[str] = None) -> str:

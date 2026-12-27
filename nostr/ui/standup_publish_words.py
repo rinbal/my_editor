@@ -16,7 +16,7 @@ from ..standup.following import TOO_LONG_WORDS as TOO_LONG_ELSEWHERE
 
 BUSY = N_("Publishing…")
 BUSY_DETAIL = N_("First the pictures go up to your media server.")
-BUSY_SIGNING = N_("Waiting for your signer app.")
+BUSY_SIGNING = N_("Waiting for your key app.")
 DONE = N_("Published.")
 NOT_PUBLISHED = N_("Not published")
 # Under NOT_PUBLISHED, which says what did not happen: one sentence each,
@@ -28,15 +28,15 @@ PICTURE_NOT_UP = N_("A picture couldn’t be put on your media server: check you
 NOT_THE_SAME = N_("The submission changed in the meantime, so nothing was published.")
 # No relay answered the read of its address, or this server's read
 # failed (12.4, RG-B5-d): the words both apps say, under NOT_PUBLISHED.
-NOT_CHECKED = N_("Whether a work already stands under this link name couldn’t be checked "
+NOT_CHECKED = N_("Whether a work already stands under this web address couldn’t be checked "
                  "just now. Try again in a moment.")
 # Q1, too long for the signer app (the web's N1, tooLongLocal and
 # tooLongElsewhere): the text is the accepted version's, never shortened.
-TOO_LONG_HERE = N_("Your signer app doesn’t sign texts this long. It works with the key on "
+TOO_LONG_HERE = N_("Your key app doesn’t sign texts this long. It works with the key on "
                    "this computer.")
 # Right before the signer app is asked to delete the encrypted copies
 # (RG-M4-b 12): one quiet line in the done state.
-CLEANUP_ASKS = N_("Your signer app asks once more in a moment: with it, MyEditor deletes the "
+CLEANUP_ASKS = N_("Your key app asks once more in a moment: with it, MyEditor deletes the "
                   "private copies of your article.")
 NOT_PUBLISHABLE = N_("This version can’t be published as it is. Ask the editorial team "
                      "in the conversation.")

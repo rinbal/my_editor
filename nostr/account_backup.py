@@ -89,7 +89,7 @@ def backup_text(secret_key: bytes, *, password: Optional[str],
         warning = _("This file is not protected by a password. Anyone who reads "
                     "it can use your account. Keep it somewhere only you can reach.")
     return "\n".join([
-        _("MyEditor Nostr account backup"),
+        _("MyEditor account backup (Nostr)"),
         _("Saved {date}").format(date=day),
         "",
         _("Public key (share it freely):"),
@@ -100,8 +100,9 @@ def backup_text(secret_key: bytes, *, password: Optional[str],
         "",
         warning,
         "",
-        _("To restore: in MyEditor, choose Nostr > Restore Account and open this file."),
-        _("Other Nostr apps can import this key too."),
+        _("To restore: in MyEditor, choose Publish > Set Up Account, then I Already Have "
+          "an Account, and open this file."),
+        _("Other apps for Nostr can import this key too."),
         _("Nobody can reset this key for you. Without it, the account can't be recovered."),
         "",
     ])

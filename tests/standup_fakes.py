@@ -1512,8 +1512,7 @@ class FakeStandupServer:
     def _check_new(self, pub: "Publication", body: dict, writer: str) -> None:
         """backend core/editorial_intake.py _check_new (fde04a3)."""
         if pub.paused or not pub.open:
-            raise _Refused(403, "paused", message="Die Publikation nimmt gerade keine "
-                                                  "Einreichungen an.")
+            raise _Refused(403, "paused", message="Die Publikation nimmt gerade keine Einreichungen an.")
         if body["revision"] != 1:
             raise _Refused(409, "stale_revision", {"revision": 0})
         latest, still_open = self._work_round(pub.address, writer, body["coordinate_hash"])

@@ -93,7 +93,7 @@ def test_a_command_needs_a_known_group(window):
 
 def test_finding_commands_by_words(window):
     registry = CommandRegistry(window)
-    registry.add(Command("nostr.publish_note", "Publish as Note…", commands.NOSTR, nostr=True,
+    registry.add(Command("nostr.publish_note", "Publish as Short Post…", commands.NOSTR, nostr=True,
                          keywords=("post",)), triggered=lambda: None)
     registry.add(Command("file.print", "Print…", commands.FILE), triggered=lambda: None)
     assert [c.id for c in registry.find("post", nostr=True)] == ["nostr.publish_note"]
@@ -192,8 +192,11 @@ def test_every_menu_item_is_a_registered_command(main_window_commands):
     # Print Preview is offered only where the platform has one; moving
     # between tabs and panes is done by key (the Keyboard Shortcuts window
     # lists them; a Mac's Window menu has Show Next and Previous Tab).
+    # The Insert menu lists what needs an account only while one is in use
+    # (_fill_insert_menu).
     keyboard_only = {c.id for c in win.commands.commands(commands.NAVIGATION)}
-    assert registered - shown <= {"file.print_preview"} | keyboard_only
+    with_an_account = {a.objectName() for a in win._insert_nostr_actions}
+    assert registered - shown <= {"file.print_preview"} | keyboard_only | with_an_account
 
 
 def test_the_menus_build_their_actions_through_the_registry():
@@ -231,9 +234,8 @@ def test_the_nostr_commands_that_need_an_account_are_marked(main_window_commands
     assert {"nostr.publish_note", "nostr.publish_article", "nostr.drafts",
             "nostr.media_library", "nostr.insert_image", "nostr.sign_out",
             "nostr.backup_account", "nostr.imports"} <= marked
-    # How a person starts using Nostr is never hidden behind Nostr.
-    assert not marked & {"nostr.connect", "nostr.create_account", "nostr.restore_account",
-                         "nostr.membership"}
+    # The way to an account is never hidden behind one.
+    assert not marked & {"nostr.create_account", "nostr.membership"}
 
 
 def test_menu_titles_follow_title_case_and_no_em_dashes(main_window_commands):
@@ -460,16 +462,17 @@ def test_the_welcome_page_names_the_keys_the_platform_way(fresh_window):
 
 def test_the_welcome_page_says_where_publishing_lives_and_sells_no_local_colors():
     """The first page names the writing keys and, in one line of the same
-    list, where publishing starts (the Nostr menu, the one way in), with
-    nothing of Nostr to click and none of its words (review, decision 2:
-    a 50-word paragraph about signer apps, Drafts and Imports was the most
-    Nostr anyone saw before choosing it). Colors stay in local files and
+    list, where publishing starts (the Publish menu), with nothing to click
+    and the network's name nowhere (review, decision 2: a 50-word paragraph
+    about key apps, Drafts and Imports was the most anyone saw of it before
+    choosing it). Colors stay in local files and
     are not advertised."""
     from welcome import welcome_html
     page = welcome_html()
     assert "View &gt; Appearance" in page or "View > Appearance" in page
-    nostr = [line for line in page.splitlines() if "Nostr" in line]
-    assert nostr == ["        <li>Nostr menu - publish your writing, when you want to</li>"]
+    assert "Nostr" not in page
+    publish = [line for line in page.splitlines() if "Publish" in line]
+    assert publish == ["        <li>Publish menu - show your writing to others, or bring in your blog, when you want to</li>"]
     assert "signer" not in page and "Drafts" not in page and "Imports" not in page
     assert "<a " not in page                       # nothing to click: the menu is the door
     assert "Colors" not in page and "color:" not in page

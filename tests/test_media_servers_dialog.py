@@ -144,7 +144,7 @@ def test_make_primary_moves_a_server_to_the_top(tmp_path):
 def test_the_accounts_own_servers_are_offered_and_added_on_the_click(tmp_path):
     dialog, settings, changes = sheet(tmp_path, suggestions=[C])
     assert not dialog.suggestions.isHidden()
-    assert dialog.suggestion_text.text() == "Your Nostr account also lists c.example."
+    assert dialog.suggestion_text.text() == "Your account also lists c.example."
     assert settings.configured_servers == [A, B]
     dialog.suggestion_button.click()
     assert settings.configured_servers == [A, B, C]
@@ -160,7 +160,7 @@ def test_the_accounts_servers_are_shown_by_the_same_rule_as_typed_ones(tmp_path)
         tmp_path, servers=(A, B, "https://xn--bcher-kva.de"),
         suggestions=[f"https://{lookalike}", "https://bücher.de", "https://straße.de"])
     assert dialog.suggestion_text.text() == (
-        f"Your Nostr account also lists {_ascii(lookalike)}, straße.de.")
+        f"Your account also lists {_ascii(lookalike)}, straße.de.")
     dialog.suggestion_button.click()
     assert settings.configured_servers == [A, B, "https://xn--bcher-kva.de",
                                            f"https://{_ascii(lookalike)}",

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Imports window's list of posts.
+"""The Import tab's list of posts.
 
 Each row shows what is needed to decide whether a post is worth
 importing, the way a mail list shows a message:
@@ -97,17 +97,20 @@ class PostListModel(QAbstractListModel):
         self._busy: Set[str] = set()
         self._failed: Set[str] = set()
         self._hidden_word = ""
+        self.names_source = True
 
     # -- what is shown ---------------------------------------------------------
 
     def show(self, fetch: Fetch, *, paged: bool, page_size: int = 50,
-             hidden_word: str = "") -> None:
+             hidden_word: str = "", names_source: bool = True) -> None:
         """Show a new list: its first page now, more as it scrolls.
         ``hidden_word`` is the state word the list itself already says
-        (every post in Skipped is skipped)."""
+        (every post in Skipped is skipped); ``names_source`` whether each
+        post says its website, which the list of one website does not."""
         self.beginResetModel()
         self._fetch, self._paged, self._page_size = fetch, paged, page_size
         self._hidden_word = hidden_word
+        self.names_source = names_source
         self._posts = list(fetch(None))
         self._more = paged and len(self._posts) >= page_size
         self._checked.clear()
@@ -201,7 +204,8 @@ class PostListModel(QAbstractListModel):
             return (Qt.CheckState.Checked if post.key in self._checked
                     else Qt.CheckState.Unchecked)
         if role == Qt.ItemDataRole.AccessibleTextRole:
-            parts = [post.title or _("Untitled"), post.source_title,
+            parts = [post.title or _("Untitled"),
+                     post.source_title if self.names_source else "",
                      date_text(post.published_at or post.found_at)]
             word = self.word_for(post)
             if word:
@@ -406,15 +410,19 @@ class PostDelegate(QStyledItemDelegate):
         y += title_metrics.lineSpacing() + 3
 
         # Source, date and the figures.
-        avatar = 14
-        icon_for = self._view.icon_for
-        image = icon_for(post.source_key, post.source_url) if icon_for is not None else None
-        painter.drawPixmap(QRect(left, y + (small_metrics.lineSpacing() - avatar) // 2,
-                                 avatar, avatar),
-                           source_avatar(post.source_title, post.source_url or post.source_key,
-                                         avatar, dark=is_dark(palette),
-                                         dpr=self._view.devicePixelRatioF(), image=image))
-        parts = [post.source_title, date_text(post.published_at or post.found_at)]
+        parts, start = [date_text(post.published_at or post.found_at)], 0
+        if model.names_source:
+            avatar = 14
+            icon_for = self._view.icon_for
+            image = icon_for(post.source_key, post.source_url) if icon_for is not None else None
+            painter.drawPixmap(QRect(left, y + (small_metrics.lineSpacing() - avatar) // 2,
+                                     avatar, avatar),
+                               source_avatar(post.source_title,
+                                             post.source_url or post.source_key,
+                                             avatar, dark=is_dark(palette),
+                                             dpr=self._view.devicePixelRatioF(), image=image))
+            parts.insert(0, post.source_title)
+            start = avatar + 6
         if post.read_minutes:
             parts.append(ngettext("{n} min", "{n} min", post.read_minutes).format(
                 n=post.read_minutes))
@@ -424,11 +432,11 @@ class PostDelegate(QStyledItemDelegate):
         meta = "  ·  ".join(p for p in parts if p)
         painter.setFont(small)
         painter.setPen(muted)
-        painter.drawText(QRect(left + avatar + 6, y, width - avatar - 6,
+        painter.drawText(QRect(left + start, y, width - start,
                                small_metrics.lineSpacing()),
                          Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                          small_metrics.elidedText(meta, Qt.TextElideMode.ElideRight,
-                                                  width - avatar - 6))
+                                                  width - start))
         y += small_metrics.lineSpacing() + 4
 
         # Two lines of the excerpt.

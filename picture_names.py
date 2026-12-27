@@ -4,10 +4,36 @@
 
 photo_group uses these in documents; the Publication Check (nostr/readiness)
 uses them on the Markdown that is published, so the "No ALT" chip and the
-check never disagree about which picture has no description.
+check never disagree about which picture has no description. The name the
+app gives a file of its own (an asset's key) is here too, for the parts
+that read a text for it without Qt.
 """
 
 import posixpath
+import re
+from typing import Optional
+
+# How a document names a file this app keeps for it: this, and the
+# sha256 of the file's bytes (nostr/media/assets.py, "Asset keys").
+ASSET_SCHEME = "myeditor-asset"
+ASSET_KEY = re.compile(re.escape(ASSET_SCHEME) + r":([0-9a-f]{64})")
+
+
+def asset_key(sha256: str) -> str:
+    """The in-document name for the blob with this hash."""
+    return f"{ASSET_SCHEME}:{(sha256 or '').lower()}"
+
+
+def parse_asset_key(name: str) -> Optional[str]:
+    """The sha256 inside ``name``, or None when it is not an asset key.
+
+    Full match only. Every resolve path calls this before it builds a
+    path or looks anything up, which is what makes a hostile document
+    name such as ``myeditor-asset:../../etc/passwd`` inert.
+    """
+    match = ASSET_KEY.fullmatch(name) if isinstance(name, str) else None
+    return match.group(1) if match else None
+
 
 # A picture's address ending in this asks for a picture as wide as the page.
 WIDE_SUFFIX = "#wide"

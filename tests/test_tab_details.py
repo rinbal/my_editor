@@ -12,7 +12,6 @@ import re
 import sys
 from types import SimpleNamespace
 
-import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -199,6 +198,7 @@ def test_restored_details_the_file_holds_too_stay_as_the_file_writes_them():
 
 STASH_SCRIPT = r"""
 import json, os, sys
+from types import SimpleNamespace
 sys.path.insert(0, sys.argv[1])
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtWidgets import QApplication
@@ -208,17 +208,18 @@ import main_window
 w = main_window.MainWindow()
 w.show()
 ed = w.open_path(sys.argv[2])
-r = {"suggested": list(w._stash_defaults_for(ed, None))}
+choice = w._draft_choice(ed, SimpleNamespace(user_pubkey="a1" * 32))
+r = {"saved_as": [choice.kind.name, choice.title, choice.identifier, choice.summary]}
 ed.document().setModified(False)
 w.close()
 print("RESULT " + json.dumps(r))
 """
 
 
-def test_save_as_draft_first_suggests_the_files_details(tmp_path):
+def test_a_file_saved_as_a_draft_takes_its_details_along(tmp_path):
     """B2: right after opening, it suggested the file's name for the title
     and the slug, and no summary, and the next save wrote them."""
     path = tmp_path / "plain.md"
     path.write_text(SOURCE, encoding="utf-8")
     r = run_window_script(STASH_SCRIPT, tmp_path, str(path))
-    assert r["suggested"][:3] == ["FM Title", "fm-slug", "FM summary"]
+    assert r["saved_as"] == ["ARTICLE", "FM Title", "fm-slug", "FM summary"]

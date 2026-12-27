@@ -40,6 +40,7 @@ import workspace  # noqa: E402
 import workspace_restore  # noqa: E402
 from editor import HtmlEditor  # noqa: E402
 from nostr.article_details import ArticleDetails, hashtags_from  # noqa: E402
+from tests.media_fakes import NoDraftMedia  # noqa: E402
 
 PK = "ab" * 32
 DRAFT_TAGS = [["d", "my-post"], ["title", "From the draft"], ["summary", "Drafted"],
@@ -98,20 +99,24 @@ def test_setting_what_the_tab_has_changes_nothing():
 def test_saving_the_draft_again_takes_the_tabs_title_and_details():
     from main_window import MainWindow
     window, ed = window_with_draft(), bound_editor()
+    ed.insertPlainText("The text.")
     window._set_article_details(ed, OWN)
     sent = []
-    window._profile_store = types.SimpleNamespace(default=lambda: types.SimpleNamespace(
-        user_pubkey=PK))
-    window._after_uploads = lambda _ed, then, draft=False: then()
-    window._save_draft = lambda *args: MainWindow._save_draft(window, *args)
+    profile = types.SimpleNamespace(user_pubkey=PK)
+    window._profile_store = types.SimpleNamespace(default=lambda: profile)
     window._publish_text = lambda _ed, _flavor: "The text."
+    window._publish_payload = lambda _ed, _flavor, keep_local: ("The text.", [])
+    window._draft_media = NoDraftMedia()
+    window._cover_sent = lambda _ed, image: image
+    window._is_article = types.MethodType(MainWindow._is_article, window)
+    choice = MainWindow._draft_choice(window, ed, profile)
+    assert (choice.identifier, choice.title, choice.summary) == (
+        "my-post", "Set in the tab", "Own summary")
     window._build_inner_for_choice = lambda profile, choice, content, details: (
         MainWindow._build_inner_for_choice(window, profile, choice, content, details=details))
-    window._fire_draft_publish_job = lambda _ed, _p, choice, inner: sent.append((choice, inner))
-    MainWindow._restash_with_binding(window, ed, ed._draft_binding)
-    choice, inner = sent[0]
-    assert choice.title == "Set in the tab" and choice.summary == "Own summary"
-    tags = inner["tags"]
+    window._fire_draft_publish_job = lambda _ed, _p, _choice, inner: sent.append(inner)
+    MainWindow._save_draft(window, ed, profile, choice)
+    tags = sent[0]["tags"]
     assert ["image", "https://cdn.example/cover.jpg"] in tags and ["t", "nostr"] in tags
 
 
@@ -301,7 +306,7 @@ def test_publication_survives_draft_sync_and_recovery_but_never_becomes_a_public
     from nostr.article_publication import PUBLICATION_FIELD, ArticlePublication
     from nostr.draft_store import DraftStore
     from nostr.drafts import parse_inner_event, serialize_inner_event
-    from nostr.ui.stash_kind_dialog import StashChoice, StashKind
+    from nostr.draft_choice import StashChoice, StashKind
 
     window, ed = window_with_draft(), bound_editor()
     ed._draft_binding.profile_pubkey = PK

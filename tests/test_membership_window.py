@@ -377,7 +377,7 @@ def test_without_a_price_the_fee_stays_as_the_association_states_it():
 def test_without_a_signer_the_way_on_is_connecting_one():
     win = window(pubkey=None)
     asked = recorder(win.connect_requested)
-    assert default_button(win).text() == "Connect Signer App…"
+    assert default_button(win).text() == "Connect Key App…"
     default_button(win).click()
     assert asked == [()]
 
@@ -519,7 +519,7 @@ def test_continue_asks_the_signer_and_says_so():
     win = window(api)
     win.buttons["continue"].click()
     assert win.page == WORKING
-    assert "signer app" in win._working_title.text()
+    assert "key app" in win._working_title.text()
     assert api.names()[-1] == "me"
 
 
@@ -619,7 +619,7 @@ def test_other_failures_are_explained_in_plain_words(alerts):
     assert win.page == OVERVIEW
     shown, = alerts
     assert shown["title"] == "Your membership couldn’t be checked"
-    assert shown["message"] == "Your signer app didn’t answer: open it and try again."
+    assert shown["message"] == "Your key app didn’t answer: open it and try again."
     assert shown["details"] == "signer_unreachable: timed out"
     for word in ("NIP", "401", "bolt11", "kind", "timed out"):
         assert word not in shown["title"] + shown["message"]
@@ -841,7 +841,7 @@ def test_closing_the_window_stops_checking():
 def test_a_relay_list_with_the_members_relay_is_said_to_have_it():
     win = window(known_member=True, relay_listed=True)
     row = win._relay_row
-    assert row.detail_label.text() == ("Readers find your notes and articles at "
+    assert row.detail_label.text() == ("Readers find your posts at "
                                        "nostr.einundzwanzig.space.")
     assert status_of(row) == "In your relay list"
     assert row.status_label.text() == "✓ In your relay list"   # the mark, never alone
@@ -865,7 +865,7 @@ def test_adding_the_relay_is_asked_of_the_window_and_then_said_to_be_done():
 def test_a_signer_account_is_told_where_to_look():
     win = window(FakeApi(), known_member=True)
     win._relay_row.button.click()
-    assert "signer app" in win._relay_row.note_label.text()
+    assert "key app" in win._relay_row.note_label.text()
     local = window(FakeApi(), known_member=True, signs_locally=True)
     local._relay_row.button.click()
     assert "signer" not in local._relay_row.note_label.text().lower()
@@ -1033,7 +1033,7 @@ def test_saying_yes_shows_the_address_and_then_says_it_is_there(questions):
     row = win._address_row
     assert shown == [("hal@einundzwanzig.space",)]
     assert "Updating your profile" in row.note_label.text()
-    assert "signer app" in row.note_label.text()
+    assert "key app" in row.note_label.text()
     assert not row.button.isEnabled()
     win.set_profile_address_result("Your profile shows it now.", done=True)
     assert status_of(row) == "On your profile" and button_of(row) == ""

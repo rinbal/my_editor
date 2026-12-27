@@ -47,7 +47,7 @@ from nostr.outbox.policy import LookupState  # noqa: E402
 from nostr.profiles import ProfileStore  # noqa: E402
 from nostr.ui import account_windows as aw  # noqa: E402
 from nostr.ui.account_windows import (  # noqa: E402
-    DONE, SETUP, STEP_PROFILE, STEP_RELAYS, SetupReport, local_profile,
+    STEP_PROFILE, STEP_RELAYS, SetupReport, local_profile,
 )
 from tests.outbox_fakes import ABSENT, NOW, FakePool, FakeQuery, found, signed  # noqa: E402
 from tests.test_local_keys import FakeRemote, remote_profile  # noqa: E402
@@ -170,56 +170,38 @@ def test_the_relays_a_paired_signer_moved_to_are_kept_with_the_account(tmp_path)
         "wss://moved.example"]
 
 
-def test_a_failed_setup_can_be_tried_again_until_it_succeeds(tmp_path, alerts, slot_errors):
+def test_a_new_account_is_ready_at_once_and_finishes_when_the_network_can(
+        tmp_path, alerts, slot_errors):
     s = Setup(tmp_path)
     s.relays.refuse = Everything()            # offline
     win = s.controller.create_account()
     win._name_edit.setText("Satoshi")
     win.buttons["continue"].click()
     win.backup_form.copy_private_key()
+    pubkey = win.pubkey
     win.buttons["continue"].click()
-    win.buttons["continue"].click()           # keep the key on this computer
     settle()
-    assert win.page == SETUP and set(win.buttons) == {"later", "retry"}
-    assert s.store.get(win.pubkey).setup_pending
-    assert [p.user_pubkey for p in s.activated] == [win.pubkey]
+    # The account is in use and the window gone; nothing asks anything.
+    assert [p.user_pubkey for p in s.activated] == [pubkey]
+    assert not shiboken6.isValid(win) or not win.isVisible()
+    assert s.store.get(pubkey).setup_pending and alerts.asked == []
+    assert "finishes setting it up later" in s.statuses[-1]
 
-    win.buttons["retry"].click()              # still offline
+    s.relays.refuse = set()                   # back online, at its next use
+    s.controller.profile_activated(s.store.get(pubkey))
     settle()
-    assert set(win.buttons) == {"later", "retry"}
-
-    s.relays.refuse = set()                   # back online
-    win.buttons["retry"].click()
-    settle()
-    assert win.page == DONE and slot_errors == []
-    assert not s.store.get(win.pubkey).setup_pending
+    assert slot_errors == [] and not s.store.get(pubkey).setup_pending
     assert s.kinds_published()[-2:] == [10002, 0]
-    win.reject()
 
 
 def test_activating_the_new_account_does_not_start_a_second_setup(tmp_path, alerts):
     s = Setup(tmp_path)
     s.controller.activate.connect(s.controller.profile_activated)   # as the main window
-    profile = s.local_account()
-    report = SetupReport()
-    s.controller._account_ready(profile, "Satoshi", report, created=True)
+    s.controller._account_created(s.local_account(), "Satoshi")
     settle()
     assert s.kinds_published() == [10002, 0]
     assert not s.store.get(PK).setup_pending
-
-
-def test_closing_the_window_mid_setup_lets_the_work_finish(tmp_path, alerts, slot_errors):
-    s = Setup(tmp_path)
-    profile = s.local_account()
-    window = QWidget()
-    report = SetupReport(window)
-    s.controller._account_ready(profile, "Satoshi", report, created=True)
-    delete_now(window)                        # closed before the relays answered
-    settle()
-    assert slot_errors == [] and s.kinds_published() == [10002, 0]
-    assert not s.store.get(PK).setup_pending
-    assert any("set up" in text for text in s.statuses)
-    assert s.controller._setups == {}
+    assert s.statuses[-1] == "Your account is ready." and s.controller._setups == {}
 
 
 def test_a_setup_left_for_later_finishes_when_the_account_is_next_used(tmp_path, alerts):
@@ -273,13 +255,13 @@ def test_a_restore_that_finds_nothing_offers_a_relay_list_once(tmp_path, alerts)
     steps, finished = [], []
     report.step.connect(lambda key, state, detail: steps.append((key, state, detail)))
     report.finished.connect(lambda ok, msg: finished.append(ok))
-    s.controller._account_ready(profile, "", report, created=False)
+    s.controller._account_restored(profile, "", report)
     settle()
     assert (STEP_RELAYS, "done", "None yet.") in steps
     assert (STEP_PROFILE, "done", "No public profile found.") in steps
     assert [key for key, state, _d in steps if state == "active"] == [STEP_RELAYS, STEP_PROFILE]
     assert finished == [True] and s.relays.published == []
-    assert [a["title"] for a in alerts.asked] == ["Tell Nostr apps where your posts are?"]
+    assert [a["title"] for a in alerts.asked] == ["Tell apps for Nostr where your posts are?"]
     s.controller.offer_relay_list(profile)    # declined: not asked again
     assert len(alerts.asked) == 1
 
@@ -343,7 +325,7 @@ def test_a_restore_no_relay_answered_reads_again_quietly_then_says_so_in_place(
     steps, finished = [], []
     report.step.connect(lambda key, state, detail: steps.append((key, state, detail)))
     report.finished.connect(lambda ok, msg: finished.append(ok))
-    s.controller._account_ready(profile, "", report, created=False)
+    s.controller._account_restored(profile, "", report)
     settle()
     # Lessons 36 and 30: read again quietly, then one line in place, never
     # "not found", and no alert; the account is restored either way.
@@ -370,7 +352,7 @@ def test_a_restore_read_that_answers_on_a_quiet_try_says_what_it_found(tmp_path,
     report = SetupReport()
     steps = []
     report.step.connect(lambda key, state, detail: steps.append((key, state, detail)))
-    s.controller._account_ready(profile, "", report, created=False)
+    s.controller._account_restored(profile, "", report)
     settle()
     assert s.waits == [2_000] and (STEP_RELAYS, "done", "None yet.") in steps
 
@@ -385,7 +367,7 @@ def test_a_restored_name_is_learned_and_a_strange_profile_is_survived(tmp_path, 
     report = SetupReport()
     finished = []
     report.finished.connect(lambda ok, msg: finished.append(ok))
-    s.controller._account_ready(profile, "", report, created=False)
+    s.controller._account_restored(profile, "", report)
     settle()
     assert finished == [True] and s.store.get(PK).display_name == "Satoshi"
     assert changed and alerts.asked == []
@@ -394,7 +376,7 @@ def test_a_restored_name_is_learned_and_a_strange_profile_is_survived(tmp_path, 
     s.query.answers[0] = found(odd)
     report = SetupReport()
     report.finished.connect(lambda ok, msg: finished.append(ok))
-    s.controller._account_ready(profile, "", report, created=False)
+    s.controller._account_restored(profile, "", report)
     settle()
     assert finished == [True, True]
 
@@ -482,7 +464,7 @@ def test_backing_up_a_local_account_without_its_key_says_what_to_do(tmp_path, al
     s.store.upsert(profile)
     assert s.controller.backup_account() is None
     message = alerts.asked[0]["message"]
-    assert "signer app" not in message and "restore" in message
+    assert "key app" not in message and "restore" in message
 
 
 class FakeConnectDialog(QDialog):

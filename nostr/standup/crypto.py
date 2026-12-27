@@ -18,7 +18,9 @@
 What opens anything (an envelope, a wrap, a media file, a submission key
 in a wrap) is private to this module and nostr/standup/opening.py, which
 calls it only for a revision it verified (12.4): nothing else may open on
-the strength of what a server serves (RG-M1 12).
+the strength of what a server serves (RG-M1 12). The one other is
+nostr/media/draft_copies.py, for the files of the author's own drafts:
+what it opens a file with comes from the draft, encrypted to its author.
 
 AES-GCM is the ``cryptography`` package's, as in nostr/media/filecrypto.py.
 Pure: no Qt, no network. Errors are :class:`StandupCryptoError` (a

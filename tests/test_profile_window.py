@@ -255,7 +255,7 @@ def test_a_failed_save_keeps_what_was_typed():
      "The servers your posts go to turned it down: try again later."),
     (outbox_writer.WriteOutcome(outbox_writer.FAILED, cause=outbox_writer.CAUSE_SIGNER,
                                 reason="user rejected"),
-     "Your signer app declined the request: allow it there and try again."),
+     "Your key app declined the request: allow it there and try again."),
 ])
 def test_a_failed_save_is_said_once_by_its_cause_and_try_again_saves_again(
         monkeypatch, outcome, sentence):
@@ -287,7 +287,7 @@ def test_a_signer_account_is_told_to_look_at_the_signer():
     net.reads[0](found(name="alice"))
     edit(win, "about", "x")
     win.buttons["save"].click()
-    assert "signer app" in win._saving_label.text()
+    assert "key app" in win._saving_label.text()
     local, net2 = window(signs_locally=True)
     net2.reads[0](found(name="alice"))
     edit(local, "about", "x")

@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from email.utils import format_datetime
 from typing import List, Optional, Sequence, Tuple
 
+from ...rss.clean import one_line
 
 # An outline's tag runs to the first ">" outside a quoted value. A value
 # never holds a "<" (XML writes it "&lt;"), so a quote left open ends at
@@ -94,7 +95,7 @@ def parse_opml(text: str) -> OpmlDocument:
         seen.add(key)
         feeds.append(OpmlFeed(
             xml_url=xml_url,
-            title=(attrs.get("title") or attrs.get("text") or xml_url).strip(),
+            title=one_line(attrs.get("title") or attrs.get("text")) or xml_url,
             html_url=attrs.get("htmlurl", "").strip() or None,
         ))
     title_match = _TITLE_RE.search(src)

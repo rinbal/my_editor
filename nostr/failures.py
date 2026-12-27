@@ -45,10 +45,10 @@ CAUSE_WORDS = {CONNECTION: CHECK_CONNECTION, SERVER: SERVER_TROUBLE}
 # The servers an account publishes to (its relays) answered, and turned
 # it down: the connection is not the cause.
 TURNED_DOWN = N_("The servers your posts go to turned it down: try again later.")
-SIGNER_SILENT = N_("Your signer app didn’t answer: open it and try again.")
-SIGNER_DECLINED = N_("Your signer app declined the request: allow it there and try again.")
+SIGNER_SILENT = N_("Your key app didn’t answer: open it and try again.")
+SIGNER_DECLINED = N_("Your key app declined the request: allow it there and try again.")
 # The signer app answered with an error of its own.
-SIGNER_FAILED = N_("Your signer app ran into a problem: open it and try again.")
+SIGNER_FAILED = N_("Your key app ran into a problem: open it and try again.")
 
 
 # NIP-01: a relay that turns an event down says why with one of these

@@ -38,6 +38,7 @@ import copy
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional
 
+from ..rss.clean import one_line
 from .constants import FEED_LIST_DTAG, LEGACY_FEED_LIST_DTAG
 from .registry import can_resolve_source
 
@@ -111,7 +112,7 @@ class FeedList:
             url = row["url"].strip()
             if not can_resolve_source(url):
                 continue
-            out.append(FeedSubscription(url=url, title=_text(row.get("title")),
+            out.append(FeedSubscription(url=url, title=one_line(_text(row.get("title"))),
                                         last_fetched_at=_fetched_at(row)))
         return out
 

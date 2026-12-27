@@ -152,7 +152,8 @@ def test_the_list_has_three_sections_one_word_a_row_and_done_closed_with_its_cou
     assert window.rows() == [
         ("header", "Your Turn", ""), ("row", "Ein Jahr", "Changes requested"),
         ("header", "In Progress", ""), ("row", "Steuern", "Submitted"),
-        ("done", "Done (1)", "")]
+        ("done", "Done", "")]
+    assert window.view.items()[4].spoken == "Done, 1, collapsed"
     turn = window.view.items()[1]
     assert turn.unread and turn.turn and turn.rest == "Anna: Bitte kürzen."
     assert turn.spoken.endswith("New")                  # the dot, to a screen reader
@@ -160,9 +161,9 @@ def test_the_list_has_three_sections_one_word_a_row_and_done_closed_with_its_cou
     # never said "activated" for it), and Space closes it again.
     window.view.list.setCurrentIndex(window.view.list.model().index(4))
     QTest.keyClick(window.view.list, Qt.Key.Key_Return)
-    assert window.rows()[-2:] == [("done", "Done (1)", ""), ("row", "Wallets", "Declined")]
+    assert window.rows()[-2:] == [("done", "Done", ""), ("row", "Wallets", "Declined")]
     QTest.keyClick(window.view.list, Qt.Key.Key_Space)
-    assert window.rows()[-1] == ("done", "Done (1)", "")
+    assert window.rows()[-1] == ("done", "Done", "")
 
 
 def test_a_title_that_is_one_long_word_goes_on_in_the_second_line_and_ends_in_an_ellipsis():
@@ -204,15 +205,13 @@ def test_a_cover_is_decoded_once_and_one_too_large_shows_the_symbol(monkeypatch)
 def test_an_empty_list_says_how_to_submit_and_offers_it(window):
     window.host.follow()
     # Not read yet: not said to be empty.
-    assert window.view.empty_title.text() == "Loading…"
-    assert not window.view.empty_action.isVisibleTo(window.view)
+    assert window.view.empty.line.text() == "Loading…"
+    assert not window.view.empty.button.isVisibleTo(window.view)
     window.world.settle()
-    assert window.view.empty_title.text() == "No Submissions Yet"
-    assert window.view.empty_body.text() == (
-        "Follow here what you submit to publications. Open a text and choose "
-        "“Submit to a Publication…” in the Nostr menu.")
+    assert window.view.empty.title.text() == "An editorial team can read along"
+    assert window.view.empty.line.text() == "Before a text is public."
     window.current = "the article in front"
-    window.view.empty_action.click()
+    window.view.empty.button.click()
     assert window.submits == ["the article in front"]
 
 
@@ -224,7 +223,7 @@ def test_a_search_finds_whatever_the_case_and_says_the_words_back_as_they_were_t
     assert [item.title for item in window.view.items() if item.kind == "row"] == ["Ein Jahr"]
     window.view.set_search_text("Steuern Auf Sats")
     assert window.view.items() == []
-    assert window.view.empty_title.text() == "No Results for “Steuern Auf Sats”"
+    assert window.view.empty.title.text() == "No Results for “Steuern Auf Sats”"
 
 
 def test_with_the_submissions_view_the_panel_opens_wide_enough_for_all_three_names(window):
@@ -294,15 +293,15 @@ def test_a_dot_at_the_views_name_says_that_something_in_it_is_unread_until_it_is
     window.follow()
     switch = panel._view_switch
     [segment] = [s for s in switch.segments if s.key == PANEL_VIEW]
-    assert not segment.is_marked() and segment.accessibleName() == "Submissions"
+    assert not segment.is_marked() and segment.accessibleName() == "Submitted"
     world.message(prepared["text"], "Noch da?")
     window.following.refresh()
     world.settle()
-    assert segment.is_marked() and segment.accessibleName() == "Submissions, New"
+    assert segment.is_marked() and segment.accessibleName() == "Submitted, New"
     # Where the names are a pop-up, its menu marks the view too.
-    assert [a.text() for a in switch.popup.menu().actions()] == ["Drafts", "Submissions  •"]
+    assert [a.text() for a in switch.popup.menu().actions()] == ["Drafts", "Submitted  •"]
     opened(window, entries["text"])                     # read
-    assert not segment.is_marked() and segment.accessibleName() == "Submissions"
+    assert not segment.is_marked() and segment.accessibleName() == "Submitted"
     window.writer.stop()                                # the account goes: no dot stays
     world.message(prepared["text"], "Und jetzt?")
     world.settle()
@@ -827,7 +826,7 @@ def test_an_action_that_waits_in_the_signer_app_says_so_in_place_until_it_is_ans
     world.confirm(seed, prepared)
     window.follow()
     detail = opened(window, entry)
-    waiting = "Waiting for your signer app. Confirm the request there."
+    waiting = "Waiting for your key app. Confirm the request there."
     profile = window.accounts[ME].profile
     profile.signer = "remote"
     detail.reminder_buttons()[0].click()
@@ -1269,7 +1268,7 @@ def test_a_withdrawal_names_its_real_cause_or_shows_what_was_decided_meanwhile(
     monkeypatch.setattr(window.following.api_for(entries["text"].sid), "withdraw",
                         lambda sid, ok, failed: failed(StandupError(Code.SIGNER_DECLINED)))
     detail.withdraw_action.trigger()
-    assert asked == ["Your signer app declined the request: allow it there and try again."]
+    assert asked == ["Your key app declined the request: allow it there and try again."]
     monkeypatch.undo()
     monkeypatch.setattr(submission_detail, "confirm_destructive", lambda *a, **k: True)
     monkeypatch.setattr(submission_detail, "ask_try_again", lambda *a, **k: asked.append(k))
@@ -1488,6 +1487,6 @@ def test_letting_the_account_go_empties_the_view_the_pill_and_the_notice(window)
     window.writer.stop()                                # sign-out, or another account
     assert window.view.items() == [] and not window.view.showing_detail()
     assert window.pill.isHidden() and tab.notice.isHidden()
-    assert window.view.empty_title.text() == "No account in use"
+    assert window.view.empty.title.text() == "No account in use"
     world.settle()
     assert window.view.items() == []

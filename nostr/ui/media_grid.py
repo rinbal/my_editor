@@ -112,7 +112,8 @@ class Tile:
     pixmap: Optional[QPixmap] = None
     # A picture that cannot be drawn here (HEIC on most systems).
     no_picture: bool = False
-    # A submission's encrypted file: shown apart, never inserted.
+    # The encrypted file of a draft or a submission: shown apart, never
+    # inserted.
     submission: bool = False
     # Whether it is one is not told yet (its first bytes are being read
     # from its server, or could not be): neither inserted nor deleted as

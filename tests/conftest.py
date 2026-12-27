@@ -61,7 +61,8 @@ PERSONS_CONFIG = home_guard.persons_config()
 PERSONS_CONFIG_AT_START = home_guard.snapshot(PERSONS_CONFIG)
 RUN_HOME = home_guard.isolate()
 
-from tests.app_process import offscreen_fonts, release_clipboard  # noqa: E402
+from tests.app_process import (  # noqa: E402
+    keep_off_relays, offscreen_fonts, release_clipboard)
 
 # Offscreen unless the run chose another platform (the Windows job uses
 # Windows' own), with the system's fonts also on Windows, so a run on a
@@ -88,6 +89,7 @@ _APP = QApplication.instance() or QApplication(sys.argv[:1])
 import theme  # noqa: E402
 
 theme.install_style_sheet_guard(_APP)
+keep_off_relays()
 
 gc.disable()
 

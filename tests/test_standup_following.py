@@ -536,7 +536,7 @@ def test_a_message_that_waits_in_the_signer_app_says_to_confirm_it_there():
     _prepared, entry = world.submit(account, d="signer")
     following = world.following(account)
     opened(world, following, entry)
-    for signer, waiting in (("remote", "Waiting for your signer app. Confirm the request "
+    for signer, waiting in (("remote", "Waiting for your key app. Confirm the request "
                                        "there."), ("local", "Sending…")):
         account.profile.signer = signer
         account.signer.held = []                        # asked, and no answer yet

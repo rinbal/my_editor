@@ -83,7 +83,7 @@ def test_the_list_follows_the_new_signer(tmp_path):
     assert pool.asked and set(pool.asked) == {"remote"}
     assert relay.published
     # Nothing was reloaded: the same account keeps its list.
-    assert controller.is_followed("https://blog.example/feed")
+    assert controller.followed("https://blog.example/feed")
     controller.account_changed(None)
 
 

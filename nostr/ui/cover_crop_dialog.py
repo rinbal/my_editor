@@ -201,8 +201,10 @@ class CoverCropDialog(QDialog):
         muted = appearance.roles(is_dark).muted
         self.note.setStyleSheet(f"color: {muted};")
         column.addWidget(self.note)
-        self.disclosure = disclosure = QLabel(_("This uploads a new still cover image. The original stays in your library. "
-                              "Other Nostr apps may frame covers differently."))
+        self.disclosure = disclosure = QLabel(_("This uploads a new still cover image. The "
+                                                "original stays in your library. Other "
+                                                "apps for Nostr may frame covers "
+                                                "differently."))
         disclosure.setWordWrap(True)
         disclosure.setStyleSheet(f"color: {muted};")
         column.addWidget(disclosure)

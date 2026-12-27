@@ -94,6 +94,7 @@ import url_safety
 from . import appearance
 from i18n import _, ngettext
 
+from ..draft_files import for_showing
 from ..draft_store import DraftRecord, DraftState
 from ..drafts import flatten_markdown_inline
 from .drafts_common import (
@@ -104,6 +105,7 @@ from .drafts_common import (
     format_absolute_date,
     format_absolute_time,
     format_count,
+    published_at,
     scaled,
     secondary_font,
     source_host,
@@ -266,6 +268,16 @@ class BodyDigest(NamedTuple):
     opening: str
 
 
+def as_previewed(record, text: str) -> str:
+    """``text`` of a draft, or of a published post, as a preview draws it: a
+    draft's own files named as previews know pictures and players
+    (draft_files.for_showing)."""
+    files = getattr(record, "files", {})
+    return for_showing(text, lambda sha: files[sha].mime if sha in files else "",
+                       lambda sha: files[sha].name if sha in files else "",
+                       plain=getattr(record, "is_note", False))
+
+
 def article_image_url(record: DraftRecord) -> str:
     """The hero image URL from the ``image`` tag, or '' when refused.
 
@@ -284,7 +296,7 @@ def article_image_url(record: DraftRecord) -> str:
     re-applies its own policy, and its re-validation after redirects, on
     top of this.
     """
-    url = first_tag(record, "image").strip()
+    url = as_previewed(record, first_tag(record, "image").strip())
     if not url:
         return ""
     try:
@@ -353,14 +365,6 @@ def article_hashtags(record: DraftRecord) -> List[str]:
         seen.add(key)
         out.append(value)
     return out
-
-
-def published_at(record: DraftRecord) -> int:
-    """The NIP-23 ``published_at`` tag as a unix time, or 0."""
-    try:
-        return int(float(first_tag(record, "published_at")))
-    except (TypeError, ValueError):
-        return 0
 
 
 def expiry_phrase(expiration: Optional[int], *, now: int) -> str:
@@ -1173,9 +1177,9 @@ class PreviewPopover(QWidget):
         reader_height = bar_height = 0
         if self._full:
             if int(getattr(record, "inner_kind", 0) or 0) == 30023:
-                self._reader.show_markdown(record.content or "")
+                self._reader.show_markdown(as_previewed(record, record.content))
             else:
-                self._reader.show_note(record.content or "")
+                self._reader.show_note(as_previewed(record, record.content))
             self._bar.set_actions(tuple(actions))
             # Never narrower than its commands: a longer language's words
             # (Weiter bearbeiten) are shown whole, not clipped.
@@ -1445,7 +1449,7 @@ class PreviewController(QObject):
         self._loader = None
         # The text's pictures (set_pictures): a lookup and the signal that
         # names one that arrived, or nothing, and frames.
-        self._pictures: tuple = (None, None)
+        self._pictures: tuple = (None, None, None)
         self._is_dark = True
 
         self._pending_id = ""
@@ -1507,13 +1511,13 @@ class PreviewController(QObject):
             loader.url_ready.connect(self._on_image_ready)
             loader.url_failed.connect(self._on_image_failed)
 
-    def set_pictures(self, lookup, arrived=None) -> None:
+    def set_pictures(self, lookup, arrived=None, play=None) -> None:
         """Where the full preview finds the pictures in the text
         (PreviewReader.set_pictures), or ``None`` for frames only: the
         default, so a panel built in a test fetches nothing."""
-        self._pictures = (lookup, arrived)
+        self._pictures = (lookup, arrived, play)
         if self._popover is not None:
-            self._popover.reader().set_pictures(lookup, arrived)
+            self._popover.reader().set_pictures(*self._pictures)
 
     def _disconnect_loader(self) -> None:
         if self._loader is None:
@@ -1966,7 +1970,7 @@ class PreviewController(QObject):
         host = self._panel_ref
         window = ReaderWindow(
             fields=popover.fields(), kind=int(getattr(record, "inner_kind", 0) or 0),
-            content=record.content or "",
+            content=as_previewed(record, record.content),
             actions=tuple(self._panel.preview_actions(identifier)),
             size=popover.card_size(), is_dark=self._is_dark, parent=self._panel.window())
         window.reader.set_pictures(*self._pictures)

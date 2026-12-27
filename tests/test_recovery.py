@@ -105,6 +105,7 @@ def _window_stub():
         _width_changed=lambda *a: None,
         _asset_manager=types.SimpleNamespace(adopt_data_uri=lambda uri: None),
         _watcher=types.SimpleNamespace(addPath=lambda p: None),
+        _reach=types.SimpleNamespace(restore=lambda ed, short_post: None),
         is_dark_theme=False,
         show_line_numbers=False,
         tabs=_Tabs(),

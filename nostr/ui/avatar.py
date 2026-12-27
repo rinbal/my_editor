@@ -3,7 +3,7 @@
 """Shared avatar + chevron rendering helpers.
 
 Used by both ``profile_chip`` (header) and ``publish_sheet`` (the
-publish sheets' "Publishing as …" switcher and people). Keeping these in
+publish sheets' account menu and people). Keeping these in
 one place guarantees the chip looks identical wherever it's drawn.
 """
 

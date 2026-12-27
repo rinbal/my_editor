@@ -1,10 +1,10 @@
 # EINUNDZWANZIG membership
 
-EINUNDZWANZIG is a Bitcoin association whose members get Nostr services of their own. **Nostr > EINUNDZWANZIG Membership…** lets you apply, pay the yearly fee with Lightning, and set up what membership brings, without leaving MyEditor.
+EINUNDZWANZIG is a Bitcoin association whose members get services of their own. **Publish > EINUNDZWANZIG Membership…** lets you apply, pay the yearly fee with Lightning, and set up what membership brings, without leaving MyEditor.
 
 ## Become a member
 
-1. Choose **Nostr > EINUNDZWANZIG Membership…** with your Nostr account in use. If none is in use, the window offers **Connect Signer App…**.
+1. Choose **Publish > EINUNDZWANZIG Membership…** with your account in use. If none is, the window leads to one first.
 2. **Become an EINUNDZWANZIG Member** shows what membership includes and the yearly fee, in sats first, then in Swiss francs and euros. The amount the association sets is exact; the others are converted with today's Bitcoin price and say "about". The invoice's sats are always exact.
 3. Fill in the application, read the statutes (**Open Statutes**), and pay the Lightning invoice: scan it with your wallet, **Copy Invoice**, or **Pay in Browser**. **I’ve Paid** checks for your payment.
 
@@ -17,7 +17,7 @@ The member page shows each service as a row, as System Settings shows iCloud+. A
 - **Members' relay**: added to your relay list, so your posts reach it.
 - **Nostr address**: **Choose…** a name, and MyEditor offers to show it on your profile (**Add to Profile**). **Not Now** keeps the button there for later.
 - **Media storage**: 5 GB on the members' media server, used by your [Media Library](media.md). The row says how much is used and opens the library.
-- **STANDUP**: the association's publishing platform. There is nothing to set up: **Open Submissions** shows what you [handed in to its publications](publish.md#submit-to-a-publication).
+- **STANDUP**: the association's publishing platform. There is nothing to set up: **Open Submissions** shows what you [handed in to its publications](publish.md#send-a-text-to-an-editorial-team).
 
 Services you set up on the association's website, such as the watchtower and the community group, have a row with **Open Guide**.
 

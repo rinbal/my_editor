@@ -107,6 +107,7 @@ class TestIngest:
                  for n, t in enumerate(("a", "b", "c"))]
         result = store.ingest(KEY, posts)
         assert (result.older, result.error) == (2, "")
+        assert store.source(KEY).full           # the list says that these are not all
         assert sorted(view_titles(store, View(OLDER_POSTS))) == ["a", "b"]
         clock.now += 900
         later = store.ingest(KEY, [make_item("d", guid="g-d", published_at=T0 + 10)])
@@ -114,11 +115,12 @@ class TestIngest:
         assert store.source(KEY).error == INBOX_FULL
         assert MAX_STORED_POSTS == 5000
 
-    def test_a_long_answer_keeps_its_newest_five_hundred(self, store):
-        posts = [make_item(f"p{n}", guid=f"g{n}", published_at=T0 - n) for n in range(600)]
-        assert store.ingest(KEY, posts).older == 500
-        kept = set(view_titles(store, View(OLDER_POSTS), limit=600))
-        assert "p0" in kept and "p599" not in kept
+    def test_every_post_of_a_long_answer_is_kept(self, store):
+        """An answer kept its newest 500 only, and nothing said so."""
+        posts = [make_item(f"p{n}", guid=f"g{n}", published_at=T0 - n) for n in range(800)]
+        assert store.ingest(KEY, posts).older == 800
+        assert len(view_titles(store, View(OLDER_POSTS), limit=900)) == 800
+        assert not store.source(KEY).full
 
     def test_a_post_dated_ahead_is_read_again(self, store, clock):
         """Review L6: the validators of an answer that left a post

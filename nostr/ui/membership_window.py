@@ -97,11 +97,11 @@ PAY = "pay"
 MEMBER = "member"
 
 _QR_SIZE = 216
-_ASK_SIGNER = _("Approve the request in your signer app.")
+_ASK_SIGNER = _("Approve the request in your key app.")
 _ONE_MOMENT = _("One moment.")
-_SIGNER_MAY_ASK = _("Your signer app may ask you to approve.")
-_DEFAULT_NOTE = _("Membership belongs to your Nostr account and runs for a calendar "
-                  "year. You renew it yourself; nothing is charged automatically.")
+_SIGNER_MAY_ASK = _("Your key app may ask you to approve.")
+_DEFAULT_NOTE = _("Membership belongs to your account and runs for a calendar year. You "
+                  "renew it yourself; nothing is charged automatically.")
 _CALENDAR_NOTE = _("Membership runs for a calendar year. You renew it yourself; nothing "
                    "is charged automatically.")
 
@@ -344,7 +344,7 @@ class MembershipWindow(AssistantWindow):
         self._set_overview_note(note)
         if not self._pubkey:
             buttons = [("not_now", _("Not Now"), NORMAL, self.reject),
-                       ("connect", _("Connect Signer App\u2026"), DEFAULT,
+                       ("connect", _("Connect Key App…"), DEFAULT,
                         self._ask_to_connect)]
         elif self._service == "unavailable":
             buttons = [("not_now", _("Not Now"), NORMAL, self.reject),
@@ -358,8 +358,8 @@ class MembershipWindow(AssistantWindow):
 
     def _set_overview_note(self, note: str) -> None:
         if not self._pubkey:
-            note = note or _("Membership belongs to a Nostr account. Connect your "
-                             "signer app, or create an account, to join.")
+            note = note or _("Membership belongs to an account. Set one up, or sign in "
+                             "with yours, to join.")
         elif self._service == "unavailable":
             note = note or _("Joining in the app isn’t available right now. "
                              "You can join on the EINUNDZWANZIG website.")
@@ -962,7 +962,7 @@ class MembershipWindow(AssistantWindow):
         mine = ListGroup(is_dark=self._is_dark)
         self._relay_row = mine.add_row(ListRow(
             _("Members’ relay"), symbol="relay", tint=_RELAY_TINT))
-        self._relay_row.set_detail(_("Readers find your notes and articles at {relay}.").format(
+        self._relay_row.set_detail(_("Readers find your posts at {relay}.").format(
             relay=_host(MEMBER_RELAY)))
         # Each row starts as a member's who has set up nothing yet; the page
         # says where things stand whenever it shows (_show_member).

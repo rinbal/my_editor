@@ -1,29 +1,28 @@
 # SPDX-FileCopyrightText: 2026 rinbal
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Source Settings: one source's name, checks, defaults and Unsubscribe.
+"""Website Settings: one website's name, checks, defaults and Stop
+Following, and the menu of a website that leads there.
 
 What the sheet shows comes from the controller; Done keeps what changed
-(the name and the defaults go with the list of sources, whether checks
-run stays on this computer), Cancel nothing; Check Now and Unsubscribe
-act at once, Unsubscribe after asking.
+(the name and the defaults go with the list of websites, whether checks
+run stays on this computer), Cancel nothing; Check Now and Stop
+Following act at once, Stop Following after asking.
 """
 
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMenu
+from PySide6.QtWidgets import QApplication, QMenu, QWidget
 
 from nostr.imports.checker import interval_for
 from nostr.imports.feed_list import source_key
 from nostr.imports.inbox_store import CHECK_INTERVAL, InboxStore
-from nostr.ui.imports_sidebar import SOURCE
 from nostr.ui.imports_source_settings import SourceSettingsSheet
-from nostr.ui.imports_window import ImportsWindow
+from nostr.ui.imports_websites import Websites
 from tests.accessibility import unnamed_controls
 from tests.outbox_fakes import settle
 from tests.test_imports_controller import NOSTR_AUTHOR
-from tests.test_imports_window import FIELD, JOURNAL, controller_for, entries, fill
+from tests.test_imports_tab import FIELD, JOURNAL, controller_for, fill
 from tests.widget_lifetime import delete_new_windows
 
 
@@ -79,7 +78,7 @@ class TestWhatItShows:
     def test_a_source_read_when_opened_has_no_checks(self, controller):
         controller.subscriptions.add_feed(NOSTR_AUTHOR, "An author")
         sheet = sheet_for(controller, NOSTR_AUTHOR)
-        assert sheet.status.text() == "MyEditor reads this source when you open it."
+        assert sheet.status.text() == "MyEditor reads this website when you open it."
         assert not sheet.automatic.isVisibleTo(sheet)
         assert not sheet.check_now_button.isVisibleTo(sheet)
         assert not sheet.website.isVisibleTo(sheet)      # no website to open
@@ -206,28 +205,25 @@ class TestCheckNow:
         assert checker._interval() == interval_for(50) == CHECK_INTERVAL
 
 
-class TestUnsubscribe:
+class TestStopFollowing:
     def test_it_asks_first(self, controller):
         asked = []
         sheet = sheet_for(controller, JOURNAL, confirm=lambda **kw: asked.append(kw) or False)
-        sheet.buttons["unsubscribe"].click()
-        assert asked == [dict(title="Unsubscribe from “A thoughtful journal”?",
-                              message="Its posts leave Imports. Drafts you already created "
+        sheet.buttons["stop"].click()
+        assert asked == [dict(title="Stop following “A thoughtful journal”?",
+                              message="Its posts leave the import. Drafts you already have "
                                       "stay.",
-                              action="Unsubscribe")]
-        assert controller.is_followed(JOURNAL)
+                              action="Stop Following")]
+        assert controller.followed(JOURNAL)
         assert sheet.isVisible()
 
     def test_yes_unfollows_and_closes(self, controller):
-        gone = []
         sheet = sheet_for(controller, JOURNAL, confirm=lambda **kw: True)
-        sheet.unsubscribed.connect(gone.append)
         finished = []
         sheet.finished.connect(finished.append)
-        sheet.buttons["unsubscribe"].click()
-        assert not controller.is_followed(JOURNAL)
+        sheet.buttons["stop"].click()
+        assert not controller.followed(JOURNAL)
         assert controller.source(source_key(JOURNAL)) is None
-        assert gone == [source_key(JOURNAL)]
         assert not sheet.isVisible()
         assert len(finished) == 1           # closed once, not twice
 
@@ -238,36 +234,58 @@ class TestUnsubscribe:
         assert not sheet.isVisible()
 
 
-class TestFromTheWindow:
+class TestTheMenuOfAWebsite:
     @pytest.fixture
-    def window(self, controller):
-        win = ImportsWindow(controller, load_settings=lambda: {},
-                            save_settings=lambda value: None)
-        win.show()
-        settle()
-        yield win
-        win.close()
+    def websites(self, controller):
+        host = QWidget()
+        opened, asked = [], []
+        websites = Websites(controller, host, open_url=lambda url: opened.append(url.toString()),
+                            confirm=lambda **kw: asked.append(kw) or websites.sure)
+        websites.sure, websites.opened, websites.asked = False, opened, asked
+        yield websites
 
-    def test_the_source_menu_opens_it(self, window):
-        entry = next(e for e in entries(window) if e.kind == SOURCE and e.url == JOURNAL)
+    def choose(self, websites, text, key=source_key(JOURNAL)):
         menu = QMenu()
-        menu.triggered.connect(window._on_source_command)
-        window._source_actions(menu, entry)
-        labels = [a.text() for a in menu.actions() if a.text()]
-        assert labels[-2:] == ["Source Settings…", "Unsubscribe…"]
-        next(a for a in menu.actions() if a.text() == "Source Settings…").trigger()
-        assert isinstance(window.sheet(), SourceSettingsSheet)
-        window.sheet().reject()
-        settle()
-        assert window.sheet() is None
+        websites.fill(menu, key)
+        next(a for a in menu.actions() if a.text() == text).trigger()
+        return [a.text() for a in menu.actions() if a.text()]
 
-    def test_a_source_with_checks_off_shows_a_pause(self, window, controller):
+    def test_it_leads_to_the_settings(self, websites):
+        assert self.choose(websites, "Settings…") == [
+            "Check Now", "Open Website", "Copy Address", "Settings…", "Stop Following…"]
+        assert isinstance(websites.sheet, SourceSettingsSheet)
+        websites.sheet.reject()
+        settle()
+        assert websites.sheet is None
+
+    def test_open_website_opens_the_site_not_the_feed(self, websites, controller):
+        self.choose(websites, "Open Website")
+        assert websites.opened == ["https://journal.example"]
+        controller.inbox.set_site(source_key(JOURNAL), site_url="https://journal.example/blog/")
+        self.choose(websites, "Open Website")
+        assert websites.opened[-1] == "https://journal.example/blog/"
+        self.choose(websites, "Copy Address")
+        assert QApplication.clipboard().text() == JOURNAL
+
+    def test_stop_following_asks_first(self, websites, controller):
+        self.choose(websites, "Stop Following…")
+        assert websites.asked and controller.followed(JOURNAL)
+        websites.sure = True
+        self.choose(websites, "Stop Following…")
+        assert not controller.followed(JOURNAL)
+
+    def test_a_check_that_comes_too_soon_says_so(self, websites):
+        said = []
+        websites.check_refused.connect(said.append)
+        self.choose(websites, "Check Now")
+        assert said == ["You can check again in a minute."]
+
+    def test_the_rows_say_what_is_new_failed_or_paused(self, websites, controller):
         controller.save_settings(source_key(JOURNAL), name="", checking=False,
                                  copy_images=True, full_text=True)
         settle()
-        entry = next(e for e in entries(window) if e.kind == SOURCE and e.url == JOURNAL)
-        assert entry.paused
-        model = window.sidebar.model_
-        text = model.data(model.index(model.row_of(SOURCE, entry.key)),
-                          Qt.ItemDataRole.AccessibleTextRole)
-        assert "Not checked automatically" in text
+        rows = {row.key: row for row in websites.rows()}
+        journal, field = rows[source_key(JOURNAL)], rows[source_key(FIELD)]
+        assert (journal.count, journal.paused, journal.failed) == (2, True, False)
+        assert (field.count, field.paused, field.failed) == (1, False, True)
+        assert "Host not found" in field.tooltip
